@@ -6,7 +6,7 @@ const os = require('os');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '11.0';
+const APP_VERSION = '12.0';
 
 app.use(cors());
 app.use(express.json());
@@ -1130,46 +1130,46 @@ app.get('/api/sports', async (req, res) => {
   });
 });
 
-// Verified TV Show Seeds with exact TVMaze, TMDB, and IMDb IDs (zero 429 drops, zero wrong-show matches)
+// Verified TV Show Seeds with exact TVMaze, TMDB, IMDb, and Trailer IDs (zero 429 drops, zero wrong-show matches)
 const SHOW_SEEDS = [
   { query: 'The Game', year: 2006, mazeId: 333, tmdbId: '4601', imdbId: 'tt0772137', network: 'BET', country: 'USA' },
-  { query: 'Abbott Elementary', year: 2021, mazeId: 55350, tmdbId: '125988', imdbId: 'tt14218830', network: 'ABC', country: 'USA' },
-  { query: 'Power Book II: Ghost', year: 2020, mazeId: 43170, tmdbId: '97890', imdbId: 'tt10732104', network: 'STARZ', country: 'USA' },
-  { query: 'Snowfall', year: 2017, mazeId: 2415, tmdbId: '71912', imdbId: 'tt6439752', network: 'FX', country: 'USA' },
+  { query: 'Abbott Elementary', year: 2021, mazeId: 55350, tmdbId: '125988', imdbId: 'tt14218830', network: 'ABC', country: 'USA', trailerId: 'u6hvPQ8g1fU' },
+  { query: 'Power Book II: Ghost', year: 2020, mazeId: 43170, tmdbId: '97890', imdbId: 'tt10732104', network: 'STARZ', country: 'USA', trailerId: 'm0kK6G6m7nM' },
+  { query: 'Snowfall', year: 2017, mazeId: 2415, tmdbId: '71912', imdbId: 'tt6439752', network: 'FX', country: 'USA', trailerId: 'PmLpbrAFEFI' },
   { query: 'The Rookie', year: 2018, mazeId: 32938, tmdbId: '79744', imdbId: 'tt7587890', network: 'ABC', country: 'USA' },
-  { query: 'Ted Lasso', year: 2020, mazeId: 44458, tmdbId: '97546', imdbId: 'tt10986410', network: 'Apple TV+', country: 'UK' },
+  { query: 'Ted Lasso', year: 2020, mazeId: 44458, tmdbId: '97546', imdbId: 'tt10986410', network: 'Apple TV+', country: 'UK', trailerId: '3u7EIiohs6U' },
   { query: 'Dexter', year: 2006, mazeId: 161, tmdbId: '1405', imdbId: 'tt0773262', network: 'HBO', country: 'USA' },
-  { query: 'Breaking Bad', year: 2008, mazeId: 169, tmdbId: '1396', imdbId: 'tt0903747', network: 'AMC', country: 'USA' },
+  { query: 'Breaking Bad', year: 2008, mazeId: 169, tmdbId: '1396', imdbId: 'tt0903747', network: 'AMC', country: 'USA', trailerId: 'HhesaQXLuRY' },
   { query: 'Bel-Air', year: 2022, mazeId: 50270, tmdbId: '135647', imdbId: 'tt12878838', network: 'Peacock', country: 'USA' },
   { query: 'S.W.A.T.', year: 2017, mazeId: 21532, tmdbId: '71790', imdbId: 'tt6111130', network: 'CBS', country: 'USA' },
   { query: 'The Office', year: 2005, mazeId: 526, tmdbId: '2316', imdbId: 'tt0386676', network: 'NBC', country: 'USA' },
   { query: 'Insecure', year: 2016, mazeId: 5967, tmdbId: '65322', imdbId: 'tt5024912', network: 'HBO', country: 'USA' },
   { query: 'Atlanta', year: 2016, mazeId: 6508, tmdbId: '65495', imdbId: 'tt4288182', network: 'FX', country: 'USA' },
   { query: 'The Fresh Prince of Bel-Air', year: 1990, mazeId: 582, tmdbId: '1892', imdbId: 'tt0098800', network: 'NBC', country: 'USA' },
-  { query: 'Power', year: 2014, mazeId: 299, tmdbId: '54650', imdbId: 'tt3281796', network: 'STARZ', country: 'USA' },
+  { query: 'Power', year: 2014, mazeId: 299, tmdbId: '54650', imdbId: 'tt3281796', network: 'STARZ', country: 'USA', trailerId: '4x58z7A5cXQ' },
   { query: 'Power Book III: Raising Kanan', year: 2021, mazeId: 46211, tmdbId: '114410', imdbId: 'tt11761176', network: 'STARZ', country: 'USA' },
   { query: 'Power Book IV: Force', year: 2022, mazeId: 46213, tmdbId: '126279', imdbId: 'tt11761194', network: 'STARZ', country: 'USA' },
   { query: 'The Chi', year: 2018, mazeId: 24371, tmdbId: '75758', imdbId: 'tt6294706', network: 'Showtime', country: 'USA' },
   { query: 'BMF', year: 2021, mazeId: 53266, tmdbId: '126280', imdbId: 'tt3850598', network: 'STARZ', country: 'USA' },
   { query: 'Top Boy', year: 2011, mazeId: 1770, tmdbId: '41889', imdbId: 'tt1830379', network: 'Netflix', country: 'UK' },
   { query: 'Yellowstone', year: 2018, mazeId: 27848, tmdbId: '73586', imdbId: 'tt4236770', network: 'CBS', country: 'USA' },
-  { query: 'The Bear', year: 2022, mazeId: 54198, tmdbId: '136315', imdbId: 'tt14452776', network: 'FX', country: 'USA' },
-  { query: 'Severance', year: 2022, mazeId: 44933, tmdbId: '95396', imdbId: 'tt11280740', network: 'Apple TV+', country: 'USA' },
+  { query: 'The Bear', year: 2022, mazeId: 54198, tmdbId: '136315', imdbId: 'tt14452776', network: 'FX', country: 'USA', trailerId: 'y-cqqAJIXhs' },
+  { query: 'Severance', year: 2022, mazeId: 44933, tmdbId: '95396', imdbId: 'tt11280740', network: 'Apple TV+', country: 'USA', trailerId: 'xEQP4VVuyrY' },
   { query: 'Tulsa King', year: 2022, mazeId: 59344, tmdbId: '153312', imdbId: 'tt16358384', network: 'Paramount+', country: 'USA' },
   { query: 'Mayor of Kingstown', year: 2021, mazeId: 45840, tmdbId: '97951', imdbId: 'tt11712058', network: 'Paramount+', country: 'USA' }
 ];
 
 const VERIFIED_MOVIES = [
-  { id: '533535', tmdbId: '533535', imdbId: 'tt6263850', type: 'movie', title: 'Deadpool & Wolverine', year: 2024, rating: '84%', ageRating: 'R', genres: ['Action', 'Comedy', 'Sci-Fi'], country: 'USA', network: 'Disney+', cast: ['Ryan Reynolds', 'Hugh Jackman', 'Emma Corrin'], creator: 'Shawn Levy', poster: 'https://image.tmdb.org/t/p/w500/8cdWjvZQUExUUTzyp4t6EDMubfO.jpg', backdrop: 'https://image.tmdb.org/t/p/original/yDHYTfA3R0jFYba16jBB1ef8oIt.jpg', desc: 'A listless Wade Wilson toils away in civilian life with his days as the morally flexible mercenary, Deadpool, behind him.' },
-  { id: '912649', tmdbId: '912649', imdbId: 'tt16366836', type: 'movie', title: 'Venom: The Last Dance', year: 2024, rating: '79%', ageRating: 'PG-13', genres: ['Action', 'Sci-Fi'], country: 'USA', network: 'Netflix', cast: ['Tom Hardy', 'Chiwetel Ejiofor', 'Juno Temple'], creator: 'Kelly Marcel', poster: 'https://image.tmdb.org/t/p/w500/aosm8NMQ3UyoBVpSxyimorCQykC.jpg', backdrop: 'https://image.tmdb.org/t/p/original/3V4kLQg0kSqPLctI5ziYWabAZYF.jpg', desc: 'Eddie and Venom are on the run. Hunted by both of their worlds and with the net closing in, the duo are forced into a devastating decision.' },
-  { id: '558449', tmdbId: '558449', imdbId: 'tt9218128', type: 'movie', title: 'Gladiator II', year: 2024, rating: '82%', ageRating: 'R', genres: ['Action', 'Drama'], country: 'USA', network: 'AMC', cast: ['Paul Mescal', 'Denzel Washington', 'Pedro Pascal'], creator: 'Ridley Scott', poster: 'https://image.tmdb.org/t/p/w500/2cxhvwyEwRlysAmRH4iodkvo0z5.jpg', backdrop: 'https://image.tmdb.org/t/p/original/euYIwmwkmz95mnXvufEmbL6ovhZ.jpg', desc: 'Years after witnessing the death of the revered hero Maximus at the hands of his uncle, Lucius is forced to enter the Colosseum.' },
+  { id: '533535', tmdbId: '533535', imdbId: 'tt6263850', type: 'movie', title: 'Deadpool & Wolverine', year: 2024, rating: '84%', ageRating: 'R', genres: ['Action', 'Comedy', 'Sci-Fi'], country: 'USA', network: 'Disney+', cast: ['Ryan Reynolds', 'Hugh Jackman', 'Emma Corrin'], creator: 'Shawn Levy', trailerId: '73_1biulkYk', poster: 'https://image.tmdb.org/t/p/w500/8cdWjvZQUExUUTzyp4t6EDMubfO.jpg', backdrop: 'https://image.tmdb.org/t/p/original/yDHYTfA3R0jFYba16jBB1ef8oIt.jpg', desc: 'A listless Wade Wilson toils away in civilian life with his days as the morally flexible mercenary, Deadpool, behind him.' },
+  { id: '912649', tmdbId: '912649', imdbId: 'tt16366836', type: 'movie', title: 'Venom: The Last Dance', year: 2024, rating: '79%', ageRating: 'PG-13', genres: ['Action', 'Sci-Fi'], country: 'USA', network: 'Netflix', cast: ['Tom Hardy', 'Chiwetel Ejiofor', 'Juno Temple'], creator: 'Kelly Marcel', trailerId: '__2bjWbetsA', poster: 'https://image.tmdb.org/t/p/w500/aosm8NMQ3UyoBVpSxyimorCQykC.jpg', backdrop: 'https://image.tmdb.org/t/p/original/3V4kLQg0kSqPLctI5ziYWabAZYF.jpg', desc: 'Eddie and Venom are on the run. Hunted by both of their worlds and with the net closing in, the duo are forced into a devastating decision.' },
+  { id: '558449', tmdbId: '558449', imdbId: 'tt9218128', type: 'movie', title: 'Gladiator II', year: 2024, rating: '82%', ageRating: 'R', genres: ['Action', 'Drama'], country: 'USA', network: 'AMC', cast: ['Paul Mescal', 'Denzel Washington', 'Pedro Pascal'], creator: 'Ridley Scott', trailerId: '4rgYUipGJNo', poster: 'https://image.tmdb.org/t/p/w500/2cxhvwyEwRlysAmRH4iodkvo0z5.jpg', backdrop: 'https://image.tmdb.org/t/p/original/euYIwmwkmz95mnXvufEmbL6ovhZ.jpg', desc: 'Years after witnessing the death of the revered hero Maximus at the hands of his uncle, Lucius is forced to enter the Colosseum.' },
   { id: '762441', tmdbId: '762441', imdbId: 'tt13433802', type: 'movie', title: 'A Quiet Place: Day One', year: 2024, rating: '80%', ageRating: 'PG-13', genres: ['Horror', 'Sci-Fi'], country: 'USA', network: 'Netflix', cast: ['Lupita Nyong\'o', 'Joseph Quinn', 'Djimon Hounsou'], creator: 'Michael Sarnoski', poster: 'https://image.tmdb.org/t/p/w500/hU42CRk14JuPEdqZG3AWmagiPAP.jpg', backdrop: 'https://image.tmdb.org/t/p/original/2RVcJbWFmICRDsVxRI8F5xRmRsK.jpg', desc: 'As New York City is invaded by alien creatures who hunt by sound, a woman named Sam fights to survive with her cat.' },
   { id: '519182', tmdbId: '519182', imdbId: 'tt7510222', type: 'movie', title: 'Despicable Me 4', year: 2024, rating: '81%', ageRating: 'PG', genres: ['Comedy', 'Action'], country: 'USA', network: 'Peacock', cast: ['Steve Carell', 'Kristen Wiig', 'Will Ferrell'], creator: 'Chris Renaud', poster: 'https://image.tmdb.org/t/p/w500/wWba3TaojhK7NdycRhoQpsG0FaH.jpg', backdrop: 'https://image.tmdb.org/t/p/original/lgkPzcOSnTvjeMnuFzozRO5HHw1.jpg', desc: 'Gru and Lucy and their girls welcome a new member to the Gru family, Gru Jr., who is intent on tormenting his dad.' },
-  { id: '1022789', tmdbId: '1022789', imdbId: 'tt22022452', type: 'movie', title: 'Inside Out 2', year: 2024, rating: '89%', ageRating: 'PG', genres: ['Comedy', 'Drama'], country: 'USA', network: 'Disney+', cast: ['Amy Poehler', 'Maya Hawke', 'Kensington Tallman'], creator: 'Kelsey Mann', poster: 'https://image.tmdb.org/t/p/w500/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg', desc: 'Teenager Riley’s mind headquarters is undergoing a sudden demolition to make room for something entirely unexpected: new Emotions!' },
+  { id: '1022789', tmdbId: '1022789', imdbId: 'tt22022452', type: 'movie', title: 'Inside Out 2', year: 2024, rating: '89%', ageRating: 'PG', genres: ['Comedy', 'Drama'], country: 'USA', network: 'Disney+', cast: ['Amy Poehler', 'Maya Hawke', 'Kensington Tallman'], creator: 'Kelsey Mann', trailerId: 'LEjhY15eCx0', poster: 'https://image.tmdb.org/t/p/w500/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg', desc: 'Teenager Riley’s mind headquarters is undergoing a sudden demolition to make room for something entirely unexpected: new Emotions!' },
   { id: '573435', tmdbId: '573435', imdbId: 'tt4919268', type: 'movie', title: 'Bad Boys: Ride or Die', year: 2024, rating: '83%', ageRating: 'R', genres: ['Action', 'Comedy', 'Crime'], country: 'USA', network: 'Netflix', cast: ['Will Smith', 'Martin Lawrence', 'Vanessa Hudgens'], creator: 'Adil El Arbi', poster: 'https://image.tmdb.org/t/p/w500/oGythE98MYleE6mZlGs5oBGkux1.jpg', backdrop: 'https://image.tmdb.org/t/p/original/ga4OLm4qLxPqKLMzjJlqHxV9oiR.jpg', desc: 'After their late former Captain is framed, Lowrey and Burnett try to clear his name, only to end up on the run themselves.' },
   { id: '748783', tmdbId: '748783', imdbId: 'tt5779228', type: 'movie', title: 'The Garfield Movie', year: 2024, rating: '77%', ageRating: 'PG', genres: ['Comedy'], country: 'USA', network: 'Netflix', cast: ['Chris Pratt', 'Samuel L. Jackson', 'Hannah Waddingham'], creator: 'Mark Dindal', poster: 'https://image.tmdb.org/t/p/w500/p6AbOJvMQhBmffd0PIv0u8ghWeY.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg', desc: 'Garfield, the world-famous, Monday-hating, lasagna-loving indoor cat, is about to have a wild outdoor adventure!' },
-  { id: '693134', tmdbId: '693134', imdbId: 'tt15239678', type: 'movie', title: 'Dune: Part Two', year: 2024, rating: '92%', ageRating: 'PG-13', genres: ['Sci-Fi', 'Drama', 'Action'], country: 'USA', network: 'HBO', cast: ['Timothée Chalamet', 'Zendaya', 'Rebecca Ferguson'], creator: 'Denis Villeneuve', poster: 'https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg', desc: 'Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a warpath of revenge.' },
-  { id: '872585', tmdbId: '872585', imdbId: 'tt15398776', type: 'movie', title: 'Oppenheimer', year: 2023, rating: '91%', ageRating: 'R', genres: ['Drama'], country: 'USA', network: 'Peacock', cast: ['Cillian Murphy', 'Emily Blunt', 'Robert Downey Jr.'], creator: 'Christopher Nolan', poster: 'https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', backdrop: 'https://image.tmdb.org/t/p/original/fm6KqXpk3M2HVveHwCrBSSBaO0V.jpg', desc: 'The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb.' },
+  { id: '693134', tmdbId: '693134', imdbId: 'tt15239678', type: 'movie', title: 'Dune: Part Two', year: 2024, rating: '92%', ageRating: 'PG-13', genres: ['Sci-Fi', 'Drama', 'Action'], country: 'USA', network: 'HBO', cast: ['Timothée Chalamet', 'Zendaya', 'Rebecca Ferguson'], creator: 'Denis Villeneuve', trailerId: 'Way9Dexny3w', poster: 'https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg', desc: 'Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a warpath of revenge.' },
+  { id: '872585', tmdbId: '872585', imdbId: 'tt15398776', type: 'movie', title: 'Oppenheimer', year: 2023, rating: '91%', ageRating: 'R', genres: ['Drama'], country: 'USA', network: 'Peacock', cast: ['Cillian Murphy', 'Emily Blunt', 'Robert Downey Jr.'], creator: 'Christopher Nolan', trailerId: 'uYPbbksJxIg', poster: 'https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', backdrop: 'https://image.tmdb.org/t/p/original/fm6KqXpk3M2HVveHwCrBSSBaO0V.jpg', desc: 'The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb.' },
   { id: '299534', tmdbId: '299534', imdbId: 'tt4154796', type: 'movie', title: 'Avengers: Endgame', year: 2019, rating: '94%', ageRating: 'PG-13', genres: ['Action', 'Sci-Fi'], country: 'USA', network: 'Disney+', cast: ['Robert Downey Jr.', 'Chris Evans', 'Scarlett Johansson'], creator: 'Anthony Russo', poster: 'https://image.tmdb.org/t/p/w500/or06FN3Dka5tukK1e9sl16pB3iy.jpg', backdrop: 'https://image.tmdb.org/t/p/original/7RyHsO4yDXtBv1zUU3mTpHeQ0d5.jpg', desc: 'Adrift in space with no food or water, Tony Stark sends a message to Pepper Potts as his oxygen supply starts to dwindle.' },
   { id: '155', tmdbId: '155', imdbId: 'tt0468569', type: 'movie', title: 'The Dark Knight', year: 2008, rating: '96%', ageRating: 'PG-13', genres: ['Action', 'Crime', 'Drama'], country: 'USA', network: 'HBO', cast: ['Christian Bale', 'Heath Ledger', 'Aaron Eckhart'], creator: 'Christopher Nolan', poster: 'https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg', backdrop: 'https://image.tmdb.org/t/p/original/hkBaDkMWbLaf8B1lsWsKX7Ew3Xq.jpg', desc: 'Batman raises the stakes in his war on crime with the help of Lt. Jim Gordon and District Attorney Harvey Dent.' },
   { id: '603692', tmdbId: '603692', imdbId: 'tt10366206', type: 'movie', title: 'John Wick: Chapter 4', year: 2023, rating: '90%', ageRating: 'R', genres: ['Action', 'Crime'], country: 'USA', network: 'STARZ', cast: ['Keanu Reeves', 'Donnie Yen', 'Bill Skarsgård'], creator: 'Chad Stahelski', poster: 'https://image.tmdb.org/t/p/w500/vZloFAK7NmvMGKE7VkF5UHaz0I.jpg', backdrop: 'https://image.tmdb.org/t/p/original/7I6VUdPj6tQECNHdviJkUHD2u89.jpg', desc: 'With the price on his head ever increasing, John Wick uncovers a path to defeating The High Table.' },
@@ -1236,6 +1236,7 @@ function formatTvmazeShow(show, seed = null) {
     network: seed?.network || show?.network?.name || show?.webChannel?.name || 'TV',
     cast: ['Ensemble Cast'],
     creator: seed?.network || show?.network?.name || show?.webChannel?.name || 'TV Series',
+    trailerId: seed?.trailerId || '',
     poster: show?.image?.medium || show?.image?.original || '',
     backdrop: show?.image?.original || show?.image?.medium || '',
     desc: stripHtml(show?.summary) || `Stream full seasons and episodes of ${seed?.query || show?.name || 'this series'} on Fubustreams.`
@@ -1555,6 +1556,181 @@ app.get('/api/vod-links', async (req, res) => {
       ];
 
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb } });
+});
+
+// Live EPG ("What's On Now / Next / Later") with real-time progress % + live ESPN game injection
+const EPG_LINEUPS = {
+  espn: ['SportsCenter Live', 'First Take', 'NBA Today', 'NFL Live', 'Pardon the Interruption', 'Around the Horn'],
+  espn2: ['ESPN2 Live Studio', 'College GameDay', 'UFC Unleashed', 'SportsCenter Rewind', '30 for 30 Classic', 'Get Up!'],
+  tnt: ['Inside the NBA', 'TNT Pregame Show', 'NBA on TNT Showcase', 'Prime Time Cinema', 'All Elite Wrestling', 'TNT Overtime'],
+  nbatv: ['NBA GameTime Live', 'NBA Hardwood Classics', 'The Starters', 'NBA Action Weekly', 'Shaqtin a Fool', 'Open Court'],
+  tsn1: ['SportsCentre', 'OverDrive Live', 'TSN Hockey Tonight', 'CFL / NHL Feature', 'SC With Jay Onrait', 'TSN Original'],
+  tsn2: ['TSN2 Live Event', 'Pardon the Interruption', 'SportsCentre', 'NBA / Tennis Highlights', 'Curling & Racing', 'TSN Rewind'],
+  tsn3: ['SportsCentre Live', 'That’s Hockey', 'NHL On TSN', 'SportsCentre Top 10', 'TSN Feature', 'Late SportsCentre'],
+  tsn4: ['TSN4 Live Desk', 'Leafs / Raptors Coverage', 'SportsCentre', 'OverDrive', 'TSN Rewind', 'SportsCentre Late'],
+  tsn5: ['TSN5 Sports Desk', 'Hockey Night Feature', 'SportsCentre', 'Formula 1 Highlights', 'ESPN 30 for 30', 'TSN Late'],
+  sportsnet: ['Sportsnet Central', 'Tim & Friends', 'Hockey Central', 'Blue Jays / Raptors Central', 'NHL Highlights', 'SN Plays of the Month'],
+  sportsnet1: ['Sportsnet One Live', 'Hockey Central at Noon', 'Sportsnet Central', 'NBA Courtside', 'Misplays of the Month', 'SN Rewind'],
+  sportsnet360: ['WWE / UFC Tonight', 'Sportsnet Central', 'Hockey Central', 'Top 50 Plays', 'Sportsnet 360 Desk', 'SN Rewind'],
+  skysports: ['Sky Sports Main Event Live', 'Premier League Review', 'Monday Night Football', 'Sky Sports News HQ', 'F1 Show', 'Golf Central'],
+  fs1: ['First Things First', 'The Herd with Colin Cowherd', 'Speak', 'NASCAR Race Hub', 'FS1 Live Event', 'TMZ Sports'],
+  yes: ['YES CenterStage', 'Yankees Classics', 'Nets Pregame Live', 'The Michael Kay Show', 'Brooklyn Nets Magazine', 'YES Encore'],
+  msg: ['Knicks / Rangers Live', 'MSG 150', 'MSG PM', 'Beginnings', 'Classic Knicks Moments', 'MSG Vault'],
+  abc: ['ABC News Live', 'Good Morning America', 'World News Tonight', 'Abbott Elementary Encore', 'The Rookie', 'Nightline'],
+  cbs: ['CBS Mornings', 'CBS Evening News', '60 Minutes', 'S.W.A.T.', 'FBI Prime', 'CBS News 24/7'],
+  nbc: ['TODAY Live', 'NBC News NOW', 'NBC Nightly News', 'Law & Order', 'Chicago P.D.', 'The Tonight Show'],
+  fox: ['FOX LiveNOW', 'FOX Prime Showcase', 'The Masked Singer', '9-1-1', 'Local News at 10', 'FOX Late Night'],
+  disney: ['Big City Greens', 'Phineas and Ferb', 'Kiff', 'Bluey Marathon', 'Wizards Beyond Waverly Place', 'Disney Channel Original Movie'],
+  disneyxd: ['Gravity Falls', 'DuckTales', 'Marvel Spidey & Friends', 'Star vs. the Forces of Evil', 'Beyblade X', 'Amphibia'],
+  disneyjr: ['Bluey', 'Mickey Mouse Clubhouse', 'Spidey and His Amazing Friends', 'SuperKitties', 'Pupstruction', 'Doc McStuffins'],
+  cartoonnetwork: ['Teen Titans Go!', 'The Amazing World of Gumball', 'Adventure Time', 'Regular Show', 'We Bare Bears', 'Steven Universe'],
+  nickelodeon: ['SpongeBob SquarePants', 'The Loud House', 'Rugrats Classics', 'Hey Arnold!', 'Avatar: The Last Airbender', 'iCarly'],
+  nicktoons: ['SpongeBob Marathon', 'The Fairly OddParents', 'Danny Phantom', 'Jimmy Neutron', 'Teenage Mutant Ninja Turtles', 'Avatar Classics'],
+  adultswim: ['Rick and Morty', 'Family Guy', 'Bob’s Burgers', 'American Dad!', 'Robot Chicken', 'Smiling Friends'],
+  bet: ['The Game', 'Martin', 'House of Payne', 'Sistas', 'BET Hip Hop Countdown', 'BET Movie Showcase'],
+  hgtv: ['House Hunters', 'Fixer Upper', 'Property Brothers', 'Home Town', 'Love It or List It', 'My Lottery Dream Home'],
+  foodnetwork: ['Chopped', 'Beat Bobby Flay', 'Diners, Drive-Ins and Dives', 'Guy’s Grocery Games', 'Tournament of Champions', 'Iron Chef America'],
+  id: ['See No Evil', 'Evil Lives Here', 'On the Case with Paula Zahn', 'Disappeared', 'The First 48', 'Homicide Hunter'],
+  hallmark: ['Hallmark Original Movie', 'When Calls the Heart', 'The Golden Girls', 'Hallmark Mystery Feature', 'Good Witch', 'Hallmark Encore'],
+  amc: ['AMC Thrillers Feature', 'The Walking Dead Universe', 'Breaking Bad Encore', 'Better Call Saul', 'AMC Blockbuster Night', 'Stories by AMC'],
+  hbo: ['HBO Feature Presentation', 'The Sopranos', 'The Wire', 'Succession', 'House of the Dragon', 'Last Week Tonight'],
+  cnn: ['CNN News Central', 'The Lead with Jake Tapper', 'The Situation Room', 'Erin Burnett OutFront', 'Anderson Cooper 360', 'CNN Headlines'],
+  cnbc: ['Squawk Box', 'Power Lunch', 'Closing Bell', 'Fast Money', 'Mad Money', 'Shark Tank'],
+  foxnews: ['America’s Newsroom', 'The Five', 'Special Report', 'Jesse Watters Primetime', 'Hannity', 'Fox News @ Night']
+};
+
+function formatClock(dateObj) {
+  let h = dateObj.getHours();
+  const m = String(dateObj.getMinutes()).padStart(2, '0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+}
+
+app.get('/api/epg', async (req, res) => {
+  const now = new Date();
+  const slotMs = 60 * 60 * 1000;
+  const slotStartMs = Math.floor(now.getTime() / slotMs) * slotMs;
+  const elapsedMs = now.getTime() - slotStartMs;
+  const progressPct = Math.max(5, Math.min(98, Math.round((elapsedMs / slotMs) * 100)));
+  const remainingMins = Math.max(1, Math.round((slotMs - elapsedMs) / 60000));
+  const hourIndex = now.getHours();
+
+  const startLabel = formatClock(new Date(slotStartMs));
+  const nextLabel = formatClock(new Date(slotStartMs + slotMs));
+  const laterLabel = formatClock(new Date(slotStartMs + slotMs * 2));
+
+  // Optional live sports overlay for matching broadcast channels
+  const liveSportsBySlug = {};
+  try {
+    const leagues = [
+      { url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
+      { url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
+      { url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' }
+    ];
+    await Promise.all(leagues.map(async (lg) => {
+      const data = await fetchJsonWithRetry(lg.url, { timeoutMs: 2500, retries: 0 });
+      for (const ev of data?.events || []) {
+        const comp = ev.competitions?.[0];
+        if (!comp) continue;
+        const st = ev.status?.type?.state;
+        if (st === 'post') continue;
+        const away = comp.competitors?.find(c => c.homeAway === 'away');
+        const home = comp.competitors?.find(c => c.homeAway === 'home');
+        const bNames = (comp.broadcasts || []).flatMap(b => b.names || []);
+        const targetCh = resolveBroadcastChannel(bNames.join(' '), getChannelBySlug(lg.defaultSlug));
+        if (!liveSportsBySlug[targetCh.slug] || st === 'in') {
+          liveSportsBySlug[targetCh.slug] = {
+            title: `${away?.team?.shortDisplayName || 'Away'} @ ${home?.team?.shortDisplayName || 'Home'}`,
+            detail: ev.status?.type?.shortDetail || 'Live',
+            isLive: st === 'in'
+          };
+        }
+      }
+    }));
+  } catch (_) {}
+
+  const epg = {};
+  for (const ch of VERIFIED_CHANNELS) {
+    const lineup = EPG_LINEUPS[ch.slug] || [`${ch.name} Live Broadcast`, `${ch.name} Prime Edition`, `${ch.name} Late Show`];
+    const baseNow = lineup[hourIndex % lineup.length];
+    const baseNext = lineup[(hourIndex + 1) % lineup.length];
+    const baseLater = lineup[(hourIndex + 2) % lineup.length];
+    const liveGame = liveSportsBySlug[ch.slug];
+
+    epg[ch.slug] = {
+      slug: ch.slug,
+      name: ch.name,
+      now: liveGame ? `${liveGame.isLive ? 'LIVE: ' : ''}${liveGame.title}` : baseNow,
+      nowSubtitle: liveGame ? liveGame.detail : `${startLabel} – ${nextLabel}`,
+      next: liveGame ? baseNow : baseNext,
+      later: liveGame ? baseNext : baseLater,
+      startTime: startLabel,
+      nextTime: nextLabel,
+      laterTime: laterLabel,
+      progressPct,
+      remainingMins,
+      isLiveGame: Boolean(liveGame?.isLive)
+    };
+  }
+
+  res.json({ updatedAt: now.toISOString(), progressPct, remainingMins, epg });
+});
+
+// Smart "More Like This" similar shows & movies recommender (franchise + genre + network + type scoring)
+const FRANCHISE_GROUPS = [
+  ['power', 'power book ii: ghost', 'power book iii: raising kanan', 'power book iv: force', 'bmf', 'snowfall', 'the chi', 'top boy', 'the wire', 'tulsa king', 'mayor of kingstown'],
+  ['abbott elementary', 'the office', 'ted lasso', 'the fresh prince of bel-air', 'bel-air', 'insecure', 'atlanta', 'the game'],
+  ['breaking bad', 'dexter', 'severance', 'the bear', 'yellowstone', 'mayor of kingstown'],
+  ['deadpool & wolverine', 'avengers: endgame', 'spider-man: across the spider-verse', 'the dark knight', 'venom: the last dance'],
+  ['john wick: chapter 4', 'the equalizer 3', 'bad boys: ride or die', 'fast x', 'gladiator ii'],
+  ['dune: part two', 'oppenheimer', 'a quiet place: day one', 'gladiator ii']
+];
+
+app.get('/api/similar', async (req, res) => {
+  const { id = '', type = '', title = '', genres = '', network = '' } = req.query;
+  const pool = hydratedCatalogCache.items || [...SHOW_SEEDS.map(s => formatTvmazeShow(null, s)), ...VERIFIED_MOVIES];
+
+  const targetTitleNorm = normalizeTitle(title);
+  const targetGenres = String(genres || '').split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+  const targetNetwork = String(network || '').trim().toLowerCase();
+  const targetGroup = FRANCHISE_GROUPS.find(grp => grp.some(name => normalizeTitle(name) === targetTitleNorm || targetTitleNorm.includes(normalizeTitle(name))));
+
+  const scored = pool
+    .filter(item => String(item.id) !== String(id) && normalizeTitle(item.title) !== targetTitleNorm)
+    .map(item => {
+      let score = 0;
+      const reasons = [];
+      const itemNorm = normalizeTitle(item.title);
+      const itemGenres = (item.genres || []).map(g => g.toLowerCase());
+
+      if (targetGroup && targetGroup.some(name => normalizeTitle(name) === itemNorm)) {
+        score += 120;
+        reasons.push(itemNorm.startsWith('power') && targetTitleNorm.startsWith('power') ? 'Power Universe' : 'Top Similar Pick');
+      }
+      if (type && item.type === type) {
+        score += 35;
+      }
+      const sharedGenres = itemGenres.filter(g => targetGenres.includes(g));
+      if (sharedGenres.length > 0) {
+        score += sharedGenres.length * 28;
+        reasons.push(sharedGenres[0].replace(/^\w/, c => c.toUpperCase()));
+      }
+      if (targetNetwork && item.network && item.network.toLowerCase() === targetNetwork) {
+        score += 22;
+        reasons.push(item.network);
+      }
+      score += (parseInt(item.rating, 10) || 80) * 0.25;
+
+      const matchPct = Math.min(99, Math.max(76, Math.round(74 + Math.min(score, 170) * 0.14)));
+      const matchReason = reasons.slice(0, 2).join(' • ') || `${matchPct}% Match`;
+      return { ...item, matchPct, matchReason, _score: score };
+    })
+    .sort((a, b) => b._score - a._score)
+    .slice(0, 10)
+    .map(({ _score, ...rest }) => rest);
+
+  res.json({ items: scored });
 });
 
 app.get('*', (req, res) => {

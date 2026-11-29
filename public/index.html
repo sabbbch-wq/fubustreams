@@ -22,7 +22,21 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .spoiler-blur { filter: blur(9px); user-select: none; cursor: pointer; transition: filter 0.2s; }
     .spoiler-blur.revealed { filter: none; }
-    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2.5px solid #06b6d4; outline-offset: 2px; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+      outline: 3px solid #06b6d4;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px rgba(6, 182, 212, 0.25);
+    }
+    [tabindex="0"]:focus-visible {
+      transform: scale(1.03);
+      z-index: 15;
+      border-color: #22d3ee !important;
+    }
+    @keyframes kenBurns {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.07); }
+    }
+    .spotlight-zoom { animation: kenBurns 12s ease-out forwards; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -61,6 +75,10 @@
 
         <button id="headerSpoilerBtn" onclick="toggleSpoilerMode()" class="hidden sm:flex px-2.5 py-1.5 rounded-full text-xs font-bold border transition items-center gap-1.5 bg-[#161b30] border-white/10 text-slate-300" title="Spoiler Mode">
           <span>👁️ Spoilers</span>
+        </button>
+
+        <button onclick="toggleShortcutsModal()" id="shortcutsHeaderBtn" class="hidden md:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="Keyboard & TV Remote Shortcuts (?)">
+          ⌨️
         </button>
 
         <button onclick="toggleWideMode()" id="wideModeBtn" class="hidden md:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="Full-Width Mode">
@@ -120,16 +138,43 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v11.0</div>
-      Verified Multi-Source Sports & TV • Resilient HLS Recovery • IMDb/TMDB Search • 4-Cam MultiView.
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v12.0</div>
+      Spotlight Previews • Live EPG & Mini-Guide • TV D-Pad & Theater Mode • 4-Cam MultiView.
     </div>
   </aside>
 
-  <!-- SIDE-BY-SIDE PLAYER -->
+  <!-- KEYBOARD & TV REMOTE SHORTCUTS MODAL -->
+  <div id="shortcutsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)toggleShortcutsModal(false)">
+    <div class="w-full max-w-lg rounded-2xl bg-[#0f1221] border border-indigo-500/35 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-black text-white">Keyboard & TCL Google TV Shortcuts</h2>
+          <p class="text-xs text-slate-400">Works with laptop keyboards and Android/Google TV D-pad remotes.</p>
+        </div>
+        <button onclick="toggleShortcutsModal(false)" class="px-2.5 py-1 rounded-lg bg-[#161b30] hover:bg-rose-600 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">D-Pad / Navigate</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">↑ ↓ ← →</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Select / Open</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Enter</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Play / Pause</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Space / K</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Mute / Unmute</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">M</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Theater Mode</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">T</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Picture-in-Picture</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">P</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Live Mini-Guide</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">G</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Fullscreen</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">F</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Prev / Next CH</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">[ / ]</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Focus Search</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">/</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Close / Back</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Esc</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Shortcuts Help</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">?</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDE-BY-SIDE / THEATER PLAYER -->
   <section id="playerSection" class="hidden bg-[#05060b] border-b border-indigo-500/25">
     <div id="playerContainer" class="max-w-[1600px] mx-auto px-3 sm:px-5 py-4">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-8 flex flex-col">
+      <div id="playerGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div id="playerVideoCol" class="lg:col-span-8 flex flex-col">
           <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-indigo-500/30 shadow-2xl">
             <iframe id="mainIframe" class="w-full h-full border-0"
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; gyroscope"
@@ -140,24 +185,56 @@
             <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/50 via-transparent to-transparent">
               <span class="px-4 py-1.5 rounded-full bg-[#0f1221]/95 border border-cyan-400/50 text-xs font-bold text-cyan-300">🛡️ Tap once to start & block popup ad</span>
             </div>
+
+            <!-- LIVE TV MINI-GUIDE OVERLAY (FuboTV-style Channel Surf without leaving stream) -->
+            <div id="miniGuideOverlay" class="hidden absolute inset-0 z-30 bg-[#07080f]/92 backdrop-blur-md p-3 sm:p-4 flex flex-col gap-2.5 overflow-hidden">
+              <div class="flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded fubu-gradient text-[10px] font-black uppercase text-white shrink-0">LIVE GUIDE</span>
+                  <span class="text-xs sm:text-sm font-black text-white truncate">What's On Now • Instant Channel Surf</span>
+                </div>
+                <button onclick="toggleMiniGuide(false)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-rose-600 text-xs font-bold text-white shrink-0">✕ Close (G)</button>
+              </div>
+              <div id="miniGuideCats" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
+              <div id="miniGuideList" class="flex-1 overflow-y-auto no-scrollbar grid grid-cols-1 sm:grid-cols-2 gap-2 pr-0.5"></div>
+            </div>
           </div>
           <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-            <div class="flex items-center gap-2">
-              <span id="playerBadge" class="px-2 py-0.5 rounded fubu-gradient text-white font-black uppercase">LIVE</span>
-              <span id="playerTitle" class="font-bold text-white text-sm">Loading...</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="playerBadge" class="px-2 py-0.5 rounded fubu-gradient text-white font-black uppercase shrink-0">LIVE</span>
+              <span id="playerTitle" class="font-bold text-white text-sm truncate">Loading...</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              <button id="miniGuideBtn" onclick="toggleMiniGuide()" class="hidden px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-600 hover:text-white font-bold" title="Live Mini-Guide (G)">📺 Guide</button>
+              <button id="chPrevBtn" onclick="prevChannel()" class="hidden px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Previous Channel ([)">CH -</button>
+              <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Next Channel (])">CH +</button>
+              <button id="theaterBtn" onclick="toggleTheaterMode()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Theater Mode (T)">🎭 Theater</button>
+              <button id="pipBtn" onclick="togglePip()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Picture-in-Picture (P)">⧉ PiP</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold" title="Auto-switch if stream stalls">⚡ Failover: ON</button>
               <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">🔊 +6dB</button>
               <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">📐 Fit</button>
-              <button id="pipBtn" onclick="togglePip()" class="hidden px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">⧉ PiP</button>
-              <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">CH +</button>
               <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-semibold">↗ Direct Tab</a>
+            </div>
+          </div>
+          <!-- LIVE EPG NOW / NEXT BAR INSIDE PLAYER -->
+          <div id="playerEpgBar" class="hidden mt-2 p-2.5 rounded-xl bg-[#0f1221] border border-indigo-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">ON NOW</span>
+                <span id="playerEpgNow" class="font-bold text-white truncate">Live Broadcast</span>
+                <span id="playerEpgRem" class="text-[11px] text-cyan-300 font-mono shrink-0">--m left</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1.5">
+                <div id="playerEpgProgress" class="h-full fubu-gradient transition-all duration-500" style="width: 35%"></div>
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-400 shrink-0">
+              <span class="uppercase font-bold text-slate-500">Up Next:</span> <span id="playerEpgNext" class="text-slate-200 font-semibold">--</span>
             </div>
           </div>
         </div>
 
-        <div class="lg:col-span-4 bg-[#0f1221] border border-indigo-500/20 rounded-xl p-3.5 flex flex-col gap-3.5 max-h-[580px] overflow-y-auto no-scrollbar">
+        <div id="playerSideCol" class="lg:col-span-4 bg-[#0f1221] border border-indigo-500/20 rounded-xl p-3.5 flex flex-col gap-3.5 max-h-[580px] overflow-y-auto no-scrollbar">
           <div class="grid grid-cols-7 gap-1.5">
             <button onclick="restartCurrentStream()" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 flex justify-center" title="Reload Server">↺</button>
             <button onclick="playNextEpisode()" id="nextEpBtn" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-white flex justify-center" title="Next Episode">⏭</button>
@@ -233,6 +310,13 @@
       detailSeason: 1,
       detailLoading: false,
       detailError: '',
+      detailSimilar: [],
+      epg: {},
+      spotlightIdx: 0,
+      spotlightPreviewActive: false,
+      theaterMode: false,
+      miniGuideOpen: false,
+      miniGuideCat: 'All',
       searchQuery: '',
       searchResults: { matchedChannels: [], allVod: [] },
       searchLoading: false,
@@ -289,11 +373,208 @@
       }
     }, true);
 
+    // TCL Google TV D-Pad Spatial Navigation & Laptop Keyboard Shortcuts
+    function toggleShortcutsModal(force) {
+      const modal = document.getElementById('shortcutsModal');
+      if (!modal) return;
+      if (typeof force === 'boolean') modal.classList.toggle('hidden', !force);
+      else modal.classList.toggle('hidden');
+    }
+
+    function toggleTheaterMode(force) {
+      state.theaterMode = typeof force === 'boolean' ? force : !state.theaterMode;
+      const videoCol = document.getElementById('playerVideoCol');
+      const sideCol = document.getElementById('playerSideCol');
+      const btn = document.getElementById('theaterBtn');
+      const container = document.getElementById('playerContainer');
+      if (videoCol && sideCol) {
+        videoCol.classList.toggle('lg:col-span-8', !state.theaterMode);
+        videoCol.classList.toggle('lg:col-span-12', state.theaterMode);
+        sideCol.classList.toggle('lg:col-span-4', !state.theaterMode);
+        sideCol.classList.toggle('lg:col-span-12', state.theaterMode);
+        sideCol.classList.toggle('max-h-[580px]', !state.theaterMode);
+      }
+      if (container) container.classList.toggle('max-w-[1600px]', !state.theaterMode && !state.wideMode);
+      if (btn) {
+        btn.classList.toggle('fubu-gradient', state.theaterMode);
+        btn.textContent = state.theaterMode ? '🎭 Theater ON' : '🎭 Theater';
+      }
+    }
+
+    function toggleMiniGuide(force) {
+      const overlay = document.getElementById('miniGuideOverlay');
+      if (!overlay) return;
+      state.miniGuideOpen = typeof force === 'boolean' ? force : !state.miniGuideOpen;
+      overlay.classList.toggle('hidden', !state.miniGuideOpen);
+      if (state.miniGuideOpen) renderMiniGuide();
+    }
+
+    function renderMiniGuide() {
+      const catsEl = document.getElementById('miniGuideCats');
+      const listEl = document.getElementById('miniGuideList');
+      if (!catsEl || !listEl) return;
+      const cats = ['All', ...new Set(state.channels.map(c => c.category))];
+      catsEl.innerHTML = cats.map(c => `
+        <button onclick="state.miniGuideCat='${c}';renderMiniGuide()"
+          class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition ${state.miniGuideCat === c ? 'fubu-gradient text-white' : 'bg-[#161b30] hover:bg-indigo-600/40 text-slate-300'}">${c}</button>
+      `).join('');
+
+      const filtered = state.miniGuideCat === 'All'
+        ? state.channels
+        : state.channels.filter(c => c.category === state.miniGuideCat);
+
+      listEl.innerHTML = filtered.map(ch => {
+        const globalIdx = state.channels.findIndex(x => x.slug === ch.slug);
+        const isCurrent = state.currentStream?.channelIndex === globalIdx;
+        const epgInfo = state.epg[ch.slug] || { now: `${ch.name} Live`, next: `${ch.name} Up Next`, progressPct: 40, remainingMins: 30 };
+        return `
+        <button onclick="playChannelByIndex(${globalIdx}); toggleMiniGuide(false);"
+          class="w-full text-left p-2.5 rounded-xl border transition flex items-center gap-3 ${isCurrent ? 'bg-indigo-600/35 border-cyan-400' : 'bg-[#0f1221]/90 border-white/10 hover:border-cyan-400/70'}">
+          <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="w-12 h-7 object-contain shrink-0" />
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-black text-white truncate">${ch.name}</span>
+              <span class="text-[10px] font-mono text-cyan-300 shrink-0">${epgInfo.remainingMins}m left</span>
+            </div>
+            <div class="text-[11px] text-emerald-300 font-semibold truncate">${epgInfo.now}</div>
+            <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full fubu-gradient" style="width:${epgInfo.progressPct}%"></div>
+            </div>
+            <div class="text-[10px] text-slate-400 truncate">Next: ${epgInfo.next}</div>
+          </div>
+        </button>`;
+      }).join('');
+    }
+
+    function moveSpatialFocus(direction) {
+      const focusables = [...document.querySelectorAll('button, a[href], [tabindex="0"], select, input')]
+        .filter(el => {
+          if (el.disabled || el.offsetParent === null) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        });
+      if (!focusables.length) return;
+      const active = document.activeElement;
+      if (!active || !focusables.includes(active)) {
+        focusables[0].focus({ preventScroll: false });
+        focusables[0].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+        return;
+      }
+      const cur = active.getBoundingClientRect();
+      const cx = cur.left + cur.width / 2;
+      const cy = cur.top + cur.height / 2;
+
+      let best = null;
+      let bestScore = Infinity;
+      for (const el of focusables) {
+        if (el === active) continue;
+        const r = el.getBoundingClientRect();
+        const ex = r.left + r.width / 2;
+        const ey = r.top + r.height / 2;
+        const dx = ex - cx;
+        const dy = ey - cy;
+
+        if (direction === 'ArrowRight' && dx <= 6) continue;
+        if (direction === 'ArrowLeft' && dx >= -6) continue;
+        if (direction === 'ArrowDown' && dy <= 6) continue;
+        if (direction === 'ArrowUp' && dy >= -6) continue;
+
+        const primary = (direction === 'ArrowLeft' || direction === 'ArrowRight') ? Math.abs(dx) : Math.abs(dy);
+        const secondary = (direction === 'ArrowLeft' || direction === 'ArrowRight') ? Math.abs(dy) : Math.abs(dx);
+        const score = primary + secondary * 2.4;
+        if (score < bestScore) {
+          bestScore = score;
+          best = el;
+        }
+      }
+      if (best) {
+        best.focus({ preventScroll: true });
+        best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      }
+    }
+
     document.addEventListener('keydown', (e) => {
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+      const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
+
       if (e.key === 'Escape') {
-        toggleDrawer(false);
-        toggleProfileMenu(false);
-        document.getElementById('searchDropdown').classList.add('hidden');
+        const shortcutsModal = document.getElementById('shortcutsModal');
+        if (shortcutsModal && !shortcutsModal.classList.contains('hidden')) {
+          toggleShortcutsModal(false);
+        } else if (state.miniGuideOpen) {
+          toggleMiniGuide(false);
+        } else if (!document.getElementById('searchDropdown').classList.contains('hidden')) {
+          document.getElementById('searchDropdown').classList.add('hidden');
+        } else if (!document.getElementById('drawerOverlay').classList.contains('hidden')) {
+          toggleDrawer(false);
+        } else if (!document.getElementById('profileMenu').classList.contains('hidden')) {
+          toggleProfileMenu(false);
+        } else if (playerOpen) {
+          closePlayer();
+        }
+        return;
+      }
+
+      if (isTyping) return;
+
+      // TCL Google TV Remote / D-Pad directional navigation
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        moveSpatialFocus(e.key);
+        return;
+      }
+      if (e.key === 'Enter' && document.activeElement?.getAttribute('tabindex') === '0') {
+        e.preventDefault();
+        document.activeElement.click();
+        return;
+      }
+
+      if (e.key === '/') {
+        e.preventDefault();
+        document.getElementById('globalSearch')?.focus();
+        return;
+      }
+      if (e.key === '?') {
+        e.preventDefault();
+        toggleShortcutsModal();
+        return;
+      }
+
+      if (!playerOpen) return;
+
+      const video = document.getElementById('hlsVideoPlayer');
+      const k = e.key.toLowerCase();
+      if (e.key === ' ' || k === 'k') {
+        if (video && !video.classList.contains('hidden')) {
+          e.preventDefault();
+          if (video.paused) video.play().catch(() => {});
+          else video.pause();
+        }
+      } else if (k === 'm') {
+        if (video && !video.classList.contains('hidden')) {
+          e.preventDefault();
+          video.muted = !video.muted;
+          document.getElementById('unmutePill')?.classList.toggle('hidden', !video.muted);
+        }
+      } else if (k === 'f') {
+        e.preventDefault();
+        fullscreenPlayer();
+      } else if (k === 't') {
+        e.preventDefault();
+        toggleTheaterMode();
+      } else if (k === 'p') {
+        e.preventDefault();
+        togglePip();
+      } else if (k === 'g' && state.currentStream?.kind === 'live') {
+        e.preventDefault();
+        toggleMiniGuide();
+      } else if ((e.key === ']' || e.key === 'PageUp') && state.currentStream?.kind === 'live') {
+        e.preventDefault();
+        nextChannel();
+      } else if ((e.key === '[' || e.key === 'PageDown') && state.currentStream?.kind === 'live') {
+        e.preventDefault();
+        prevChannel();
       }
     });
 
@@ -395,11 +676,25 @@
 
     async function togglePip() {
       const video = document.getElementById('hlsVideoPlayer');
-      if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture();
-      } else if (video && !video.classList.contains('hidden')) {
-        await video.requestPictureInPicture().catch(() => {});
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+        } else if (video && !video.classList.contains('hidden') && document.pictureInPictureEnabled) {
+          await video.requestPictureInPicture();
+        } else {
+          setStreamStatus('PiP requires Direct HLS mode (switch to an HLS source)', true);
+        }
+      } catch (_) {
+        setStreamStatus('Picture-in-Picture unavailable on this stream', true);
       }
+    }
+
+    function removeFromContinueWatching(id, e) {
+      if (e) e.stopPropagation();
+      state.continueWatching = state.continueWatching.filter(c => String(c.id) !== String(id));
+      localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      updateHeaderBadges();
+      renderView();
     }
 
     function renderNavigationBars() {
@@ -522,6 +817,20 @@
       return merged;
     }
 
+    async function fetchSimilarShows(item) {
+      const qs = new URLSearchParams({
+        id: String(item.id || ''),
+        type: item.type || 'tv',
+        title: item.title || '',
+        genres: (item.genres || []).join(','),
+        network: item.network || ''
+      });
+      const r = await fetch(`/api/similar?${qs.toString()}`);
+      if (!r.ok) return [];
+      const d = await r.json();
+      return d.items || [];
+    }
+
     async function openDetailsById(id, resumeSaved = false) {
       const item = itemRegistry[String(id)];
       if (!item) return;
@@ -530,21 +839,32 @@
       state.detailSeason = resumeSaved ? (item.lastSeason || 1) : 1;
       state.detailEpisodes = [];
       state.detailEpisodesForId = String(item.id);
+      state.detailSimilar = [];
       state.detailLoading = item.type === 'tv';
       state.detailError = '';
       state.view = 'details';
       renderView();
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
+      const similarPromise = fetchSimilarShows(item).catch(() => []);
+
       if (item.type === 'tv') {
         try {
-          const data = await fetchShowEpisodes(item);
+          const [data, similarItems] = await Promise.all([fetchShowEpisodes(item), similarPromise]);
           if (reqId !== detailRequestSeq) return;
           if (data.show) {
             state.detailItem = mergeEnrichedShow(state.detailItem, data.show);
           }
           state.detailEpisodes = data.episodes || [];
           state.detailEpisodesForId = String(state.detailItem.id);
+          // Re-score similar shows if enriched genres/network arrived
+          state.detailSimilar = similarItems.length
+            ? similarItems
+            : await fetchSimilarShows(state.detailItem).catch(() => []);
+          if (data.show && (data.show.genres?.length || data.show.network)) {
+            const refined = await fetchSimilarShows(state.detailItem).catch(() => []);
+            if (reqId === detailRequestSeq && refined.length) state.detailSimilar = refined;
+          }
           const validSeasons = [...new Set(state.detailEpisodes.map(e => e.season))].sort((a, b) => a - b);
           if (validSeasons.length > 0 && !validSeasons.includes(state.detailSeason)) {
             state.detailSeason = validSeasons[0];
@@ -553,10 +873,16 @@
           renderView();
         } catch (_) {
           if (reqId !== detailRequestSeq) return;
+          state.detailSimilar = await similarPromise;
           state.detailLoading = false;
           state.detailError = 'Could not load seasons right now. Tap Retry to try again.';
           renderView();
         }
+      } else {
+        const similarItems = await similarPromise;
+        if (reqId !== detailRequestSeq) return;
+        state.detailSimilar = similarItems;
+        renderView();
       }
     }
 
@@ -571,14 +897,15 @@
     function playChannelByIndex(idx) {
       const ch = state.channels[idx];
       if (!ch) return;
-      state.currentStream = { kind: 'live', title: ch.name, links: ch.links, badge: `LIVE TV • CH ${ch.id}`, activeIdx: 0, channelIndex: idx, runtime: 60 };
+      state.currentStream = { kind: 'live', slug: ch.slug, title: ch.name, links: ch.links, badge: `LIVE TV • CH ${ch.id}`, activeIdx: 0, channelIndex: idx, runtime: 60 };
       openPlayerUI();
     }
 
     function playSportsByIndex(idx) {
       const ev = state.sports[idx];
       if (!ev) return;
-      state.currentStream = { kind: 'live', title: ev.title, links: ev.links, badge: `${ev.sport} • ${ev.network || 'LIVE'}`, activeIdx: 0, channelIndex: -1, runtime: 150 };
+      const chIdx = state.channels.findIndex(c => c.slug === ev.channelSlug);
+      state.currentStream = { kind: 'live', slug: ev.channelSlug || '', title: ev.title, links: ev.links, badge: `${ev.sport} • ${ev.network || 'LIVE'}`, activeIdx: 0, channelIndex: chIdx, runtime: 150 };
       openPlayerUI();
     }
 
@@ -586,6 +913,13 @@
       if (!state.channels.length) return;
       const nextIdx = ((state.currentStream?.channelIndex ?? -1) + 1) % state.channels.length;
       playChannelByIndex(nextIdx);
+    }
+
+    function prevChannel() {
+      if (!state.channels.length) return;
+      const curIdx = state.currentStream?.channelIndex ?? 0;
+      const prevIdx = (curIdx - 1 + state.channels.length) % state.channels.length;
+      playChannelByIndex(prevIdx);
     }
 
     async function playVodById(id, season = 1, episode = 1) {
@@ -632,7 +966,23 @@
         state.watchedEpisodes[`${item.id}-S${season}E${episode}`] = true;
         localStorage.setItem('fubu_watched_eps', JSON.stringify(state.watchedEpisodes));
       }
-      const updatedItem = { ...item, lastSeason: season, lastEpisode: episode };
+      const prevCw = state.continueWatching.find(c => String(c.id) === String(item.id));
+      const sameEp = prevCw && Number(prevCw.lastSeason) === Number(season) && Number(prevCw.lastEpisode) === Number(episode);
+      const totalSeasonEps = state.detailEpisodesForId === String(item.id)
+        ? state.detailEpisodes.filter(e => e.season == season).length
+        : 0;
+      const computedPct = item.type === 'tv'
+        ? (totalSeasonEps > 0 ? Math.min(96, Math.max(18, Math.round((Number(episode) / totalSeasonEps) * 100))) : (sameEp ? Math.min(92, (prevCw.progressPct || 35) + 15) : 35))
+        : (sameEp ? Math.min(92, (prevCw.progressPct || 32) + 18) : 32);
+
+      const updatedItem = {
+        ...item,
+        lastSeason: Number(season),
+        lastEpisode: Number(episode),
+        lastEpisodeName: epObj?.name || '',
+        progressPct: computedPct,
+        updatedAt: Date.now()
+      };
       registerItem(updatedItem);
 
       state.continueWatching = [
@@ -690,7 +1040,21 @@
       document.getElementById('nowWatchingTitle').textContent = cur.title;
       document.getElementById('playerBadge').textContent = cur.badge;
       document.getElementById('chPlusBtn').classList.toggle('hidden', cur.kind !== 'live');
+      document.getElementById('chPrevBtn').classList.toggle('hidden', cur.kind !== 'live');
+      document.getElementById('miniGuideBtn').classList.toggle('hidden', cur.kind !== 'live');
       document.getElementById('playerFavBtn').textContent = cur.item && isFavorited(cur.item.id) ? '❤️' : '♡';
+
+      const epgBar = document.getElementById('playerEpgBar');
+      const epgEntry = cur.kind === 'live' && cur.slug ? state.epg[cur.slug] : null;
+      if (epgBar && epgEntry) {
+        epgBar.classList.remove('hidden');
+        document.getElementById('playerEpgNow').textContent = epgEntry.now;
+        document.getElementById('playerEpgRem').textContent = `${epgEntry.remainingMins}m left`;
+        document.getElementById('playerEpgProgress').style.width = `${epgEntry.progressPct}%`;
+        document.getElementById('playerEpgNext').textContent = `${epgEntry.next} (${epgEntry.nextTime})`;
+      } else if (epgBar) {
+        epgBar.classList.add('hidden');
+      }
 
       if (cur.kind === 'live') {
         document.getElementById('nwStat1').textContent = 'LIVE';
@@ -941,6 +1305,7 @@
       video.pause();
       video.removeAttribute('src');
       video.load();
+      toggleMiniGuide(false);
       document.getElementById('unmutePill').classList.add('hidden');
       setStreamStatus('');
       document.getElementById('mainIframe').src = 'about:blank';
@@ -1046,8 +1411,10 @@
       }
 
       if (state.view === 'tvguide') {
-        const nowHour = new Date().getHours();
-        const slots = [`${nowHour}:00`, `${(nowHour + 1) % 24}:00`, `${(nowHour + 2) % 24}:00`];
+        const sampleEpg = Object.values(state.epg)[0];
+        const slots = sampleEpg
+          ? [sampleEpg.startTime, sampleEpg.nextTime, sampleEpg.laterTime]
+          : (() => { const h = new Date().getHours(); return [`${h}:00`, `${(h + 1) % 24}:00`, `${(h + 2) % 24}:00`]; })();
         const cats = ['All', ...new Set(state.channels.map(c => c.category))];
         const filteredCh = state.epgCategory === 'All' ? state.channels : state.channels.filter(c => c.category === state.epgCategory);
 
@@ -1072,16 +1439,25 @@
                 <tbody class="divide-y divide-white/5">
                   ${filteredCh.map(ch => {
                     const globalIdx = state.channels.findIndex(x => x.name === ch.name);
+                    const epgInfo = state.epg[ch.slug] || { now: `Live ${ch.category} Broadcast`, next: `${ch.name} Prime Coverage`, later: `${ch.name} Late Edition`, progressPct: 45, remainingMins: 33 };
                     return `
-                    <tr onclick="playChannelByIndex(${globalIdx})" class="hover:bg-indigo-600/20 cursor-pointer">
+                    <tr tabindex="0" onclick="playChannelByIndex(${globalIdx})" class="hover:bg-indigo-600/20 cursor-pointer">
                       <td class="p-3 font-bold flex items-center gap-2.5">
                         <span class="text-slate-500 font-mono w-8">${ch.id}</span>
-                        <img src="${ch.logo}" onerror="this.style.display='none'" class="h-5 w-10 object-contain" />
+                        <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="h-5 w-10 object-contain" />
                         <span>${ch.name}</span>
                       </td>
-                      <td class="p-3 font-semibold text-white">Live ${ch.category} Broadcast <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px]">LIVE</span></td>
-                      <td class="p-3 text-slate-400">${ch.name} Prime Coverage</td>
-                      <td class="p-3 text-slate-500">${ch.name} Late Edition</td>
+                      <td class="p-3 min-w-[210px]">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-semibold text-white truncate">${epgInfo.now}</span>
+                          <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] shrink-0">${epgInfo.remainingMins}m left</span>
+                        </div>
+                        <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden mt-1.5">
+                          <div class="h-full fubu-gradient" style="width:${epgInfo.progressPct}%"></div>
+                        </div>
+                      </td>
+                      <td class="p-3 text-slate-300">${epgInfo.next}</td>
+                      <td class="p-3 text-slate-500">${epgInfo.later}</td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -1242,9 +1618,12 @@
             ` : ''}
 
             <section>
-              <h2 class="text-xl font-black mb-4">More like this</h2>
-              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3.5">
-                ${related.map(r => renderMediaCard(r)).join('')}
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-black">More Like This</h2>
+                <span class="text-xs text-cyan-400 font-semibold">Similar to ${item.title}</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3.5">
+                ${(state.detailSimilar.length ? state.detailSimilar : related).slice(0, 8).map(r => renderSimilarCard(r)).join('')}
               </div>
             </section>
           </div>`;
@@ -1326,7 +1705,9 @@
             <h1 class="text-3xl font-black flex items-center gap-3">${titleMap[state.view]} <span class="px-2.5 py-0.5 rounded-full fubu-gradient text-sm">${items.length}</span></h1>
             ${items.length === 0
               ? `<div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">Nothing here yet. Click "+ Favorite" or play any title to populate this list.</div>`
-              : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">${items.map(item => renderMediaCard(item, state.view === 'continue')).join('')}</div>`}
+              : state.view === 'continue'
+                ? `<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${items.map(item => renderContinueWatchingCard(item)).join('')}</div>`
+                : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">${items.map(item => renderMediaCard(item, false)).join('')}</div>`}
           </div>`;
         return;
       }
@@ -1433,41 +1814,78 @@
         return;
       }
 
-      // HOME VIEW
+      // HOME VIEW — Spotlight Carousel, Persistent Continue Watching, Live TV w/ EPG, Top 10 Carousel
       const favAnchor = state.favorites[0];
       if (favAnchor) registerItem(favAnchor);
-      const hero = favAnchor
-        ? { ...favAnchor, badge: `PICKED FOR YOU • BASED ON ${favAnchor.title.toUpperCase()}`, isVod: true }
-        : state.sports[0]
-        ? { title: state.sports[0].title, badge: `${state.sports[0].sport} • ${state.sports[0].score || state.sports[0].time}`, desc: `Live on ${state.sports[0].network || 'TV'} — stream with Direct HLS, StreamEast, FreeLiveSports & DaddyLive mirrors.`, backdrop: 'https://images.unsplash.com/photo-1504450758481-7338eba7524a?auto=format&fit=crop&w=1600&q=80', sportsIdx: 0 }
-        : state.catalog[0];
+      const spotlightSlides = getSpotlightSlides();
+      if (state.spotlightIdx >= spotlightSlides.length) state.spotlightIdx = 0;
+      const hero = spotlightSlides[state.spotlightIdx] || state.catalog[0];
+      if (hero?.id) registerItem(hero);
 
       const networks = ['All', ...new Set(state.catalog.map(c => c.network).filter(Boolean))];
       const filteredNetCatalog = state.selectedNetwork === 'All' ? state.catalog : state.catalog.filter(c => c.network === state.selectedNetwork);
 
       main.innerHTML = `
-        <section class="relative rounded-2xl overflow-hidden border border-indigo-500/25 min-h-[300px] sm:min-h-[370px] flex items-end p-5 sm:p-10">
-          <img src="${hero?.backdrop || hero?.poster || ''}" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover opacity-45" />
-          <div class="absolute inset-0 bg-gradient-to-t from-[#07080f] via-[#07080f]/65 to-transparent"></div>
-          <div class="relative z-10 max-w-2xl space-y-2.5">
-            <span class="inline-block px-2.5 py-1 rounded fubu-gradient text-xs font-black tracking-wide">${hero?.badge || 'FEATURED'}</span>
-            <h1 class="text-2xl sm:text-5xl font-black tracking-tight">${hero?.title || 'Fubustreams'}</h1>
-            <p class="text-xs sm:text-sm text-slate-300 line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${hero?.desc || ''}</p>
-            <div class="flex items-center gap-3 pt-1">
-              <button id="heroWatchBtn" class="px-5 py-2.5 rounded-xl fubu-gradient font-bold text-xs sm:text-sm shadow-lg shadow-indigo-500/30 flex items-center gap-2">▶ Watch Now</button>
-              ${hero?.isVod ? `<button onclick="openDetailsById('${hero.id}')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">Details</button>` : `<button onclick="switchView('livetv')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">All Live TV</button>`}
+        <section id="spotlightHero" class="relative rounded-2xl overflow-hidden border border-indigo-500/25 min-h-[320px] sm:min-h-[410px] flex items-end p-5 sm:p-10 bg-[#0b0e1a]">
+          ${state.spotlightPreviewActive && hero?.trailerId ? `
+            <iframe id="spotlightTrailerFrame"
+              src="https://www.youtube-nocookie.com/embed/${hero.trailerId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${hero.trailerId}"
+              class="absolute inset-0 w-full h-full border-0 scale-105"
+              allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#07080f] via-[#07080f]/45 to-transparent pointer-events-none"></div>
+          ` : `
+            <img src="${hero?.backdrop || hero?.poster || ''}" onerror="this.style.display='none'" alt="${(hero?.title || 'Spotlight').replace(/"/g, '&quot;')}" class="absolute inset-0 w-full h-full object-cover opacity-50 spotlight-zoom" />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#07080f] via-[#07080f]/65 to-transparent"></div>
+          `}
+
+          ${spotlightSlides.length > 1 ? `
+            <button onclick="stepSpotlight(-1)" aria-label="Previous Spotlight" class="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-indigo-600 border border-white/15 text-white font-black flex items-center justify-center">‹</button>
+            <button onclick="stepSpotlight(1)" aria-label="Next Spotlight" class="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-indigo-600 border border-white/15 text-white font-black flex items-center justify-center">›</button>
+          ` : ''}
+
+          <div class="relative z-10 w-full flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div class="max-w-2xl space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-block px-2.5 py-1 rounded fubu-gradient text-xs font-black tracking-wide">${hero?.badge || 'FEATURED'}</span>
+                ${hero?.rating ? `<span class="px-2 py-0.5 rounded bg-black/70 text-emerald-400 text-xs font-bold">${hero.rating}</span>` : ''}
+                ${hero?.year ? `<span class="px-2 py-0.5 rounded bg-black/70 text-slate-200 text-xs font-semibold">${hero.year}</span>` : ''}
+                ${hero?.network ? `<span class="px-2 py-0.5 rounded bg-black/70 text-cyan-300 text-xs font-semibold">${hero.network}</span>` : ''}
+              </div>
+              <h1 class="text-2xl sm:text-5xl font-black tracking-tight">${hero?.title || 'Fubustreams'}</h1>
+              <p class="text-xs sm:text-sm text-slate-300 line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${hero?.desc || ''}</p>
+              <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                <button id="heroWatchBtn" class="px-5 py-2.5 rounded-xl fubu-gradient font-bold text-xs sm:text-sm shadow-lg shadow-indigo-500/30 flex items-center gap-2">▶ Quick Play</button>
+                ${hero?.trailerId ? `
+                  <button onclick="toggleSpotlightPreview()" class="px-4 py-2.5 rounded-xl ${state.spotlightPreviewActive ? 'bg-rose-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'} font-semibold text-xs sm:text-sm flex items-center gap-1.5">
+                    ${state.spotlightPreviewActive ? '✕ Stop Trailer' : '🎬 Live Trailer'}
+                  </button>
+                ` : ''}
+                ${hero?.isVod ? `
+                  <button onclick="openDetailsById('${hero.id}')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">ℹ Details</button>
+                  <button onclick="toggleFavoriteById('${hero.id}')" class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">${isFavorited(hero.id) ? '❤️' : '🤍'}</button>
+                ` : `<button onclick="switchView('livetv')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">All Live TV</button>`}
+              </div>
             </div>
+
+            ${spotlightSlides.length > 1 ? `
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${spotlightSlides.map((_, si) => `
+                  <button onclick="setSpotlightSlide(${si})" aria-label="Spotlight slide ${si + 1}"
+                    class="h-2 rounded-full transition-all ${si === state.spotlightIdx ? 'w-7 fubu-gradient' : 'w-2 bg-white/30 hover:bg-white/60'}"></button>
+                `).join('')}
+              </div>
+            ` : ''}
           </div>
         </section>
 
         ${state.continueWatching.length > 0 ? `
-          <section>
+          <section id="continueWatchingRow">
             <div class="flex items-center justify-between mb-3">
-              <h2 class="text-lg sm:text-xl font-black">Continue Watching</h2>
-              <button onclick="switchView('continue')" class="text-xs font-bold text-cyan-400 hover:underline">History →</button>
+              <h2 class="text-lg sm:text-xl font-black flex items-center gap-2">▶️ Continue Watching <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-cyan-300">${state.continueWatching.length}</span></h2>
+              <button onclick="switchView('continue')" class="text-xs font-bold text-cyan-400 hover:underline">Manage All →</button>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3.5">
-              ${state.continueWatching.slice(0, 8).map(item => renderMediaCard(item, true)).join('')}
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+              ${state.continueWatching.slice(0, 8).map(item => renderContinueWatchingCard(item)).join('')}
             </div>
           </section>
         ` : ''}
@@ -1486,30 +1904,38 @@
 
         <section>
           <div class="flex items-center justify-between mb-3">
-            <h2 class="text-lg sm:text-xl font-black flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> Live TV Channels</h2>
+            <h2 class="text-lg sm:text-xl font-black flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> Live TV Channels • On Now</h2>
             <button onclick="switchView('livetv')" class="text-xs font-bold text-cyan-400 hover:underline">View All (${state.channels.length}) →</button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3">${renderChannelCards(state.channels.slice(0, 8))}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">${renderChannelCards(state.channels.slice(0, 8))}</div>
         </section>
 
         <section>
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-lg sm:text-xl font-black">Trending Today</h2>
-            <div class="flex bg-[#0f1221] p-1 rounded-full border border-indigo-500/25 text-xs font-bold">
-              <button onclick="state.top10Tab='all';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='all'?'fubu-gradient text-white':'text-slate-400'}">All</button>
-              <button onclick="state.top10Tab='movie';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='movie'?'fubu-gradient text-white':'text-slate-400'}">Movies</button>
-              <button onclick="state.top10Tab='tv';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='tv'?'fubu-gradient text-white':'text-slate-400'}">Series</button>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-lg sm:text-xl font-black">Trending Today • Top 10</h2>
+            <div class="flex items-center gap-2">
+              <div class="flex bg-[#0f1221] p-1 rounded-full border border-indigo-500/25 text-xs font-bold">
+                <button onclick="state.top10Tab='all';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='all'?'fubu-gradient text-white':'text-slate-400'}">All</button>
+                <button onclick="state.top10Tab='movie';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='movie'?'fubu-gradient text-white':'text-slate-400'}">Movies</button>
+                <button onclick="state.top10Tab='tv';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='tv'?'fubu-gradient text-white':'text-slate-400'}">Series</button>
+              </div>
+              <div class="hidden sm:flex items-center gap-1">
+                <button onclick="scrollCarousel('top10Carousel', -480)" aria-label="Scroll Top 10 Left" class="w-8 h-8 rounded-full bg-[#161b30] hover:bg-indigo-600 text-white font-black">‹</button>
+                <button onclick="scrollCarousel('top10Carousel', 480)" aria-label="Scroll Top 10 Right" class="w-8 h-8 rounded-full bg-[#161b30] hover:bg-indigo-600 text-white font-black">›</button>
+              </div>
             </div>
           </div>
-          <div class="flex gap-5 overflow-x-auto no-scrollbar pb-3">
+          <div id="top10Carousel" class="flex gap-5 overflow-x-auto no-scrollbar pb-3 scroll-smooth">
             ${state.catalog.filter(c => state.top10Tab === 'all' || c.type === state.top10Tab).slice(0, 10).map((item, idx) => {
               const itemId = registerItem(item);
               return `
               <div tabindex="0" class="rank-card shrink-0 flex items-end cursor-pointer group" onclick="openDetailsById('${itemId}')">
                 <span class="rank-number -mr-4 z-10">${idx + 1}</span>
-                <div class="w-32 sm:w-36 aspect-[2/3] rounded-xl overflow-hidden bg-[#0f1221] border border-white/10 group-hover:border-cyan-400 transition relative">
+                <div class="w-32 sm:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-[#0f1221] border border-white/10 group-hover:border-cyan-400 transition relative">
                   ${posterImg(item)}
                   <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-emerald-400">${item.rating}</span>
+                  <button onclick="event.stopPropagation(); playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})" title="Quick Play ${item.title}"
+                    class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg fubu-gradient text-white text-[10px] font-black shadow-lg opacity-95 group-hover:scale-105 transition">▶ Play</button>
                 </div>
               </div>`;
             }).join('')}
@@ -1530,9 +1956,122 @@
       `;
 
       document.getElementById('heroWatchBtn').onclick = () => {
+        state.spotlightPreviewActive = false;
         if (typeof hero?.sportsIdx === 'number') playSportsByIndex(hero.sportsIdx);
         else if (hero) playVodById(hero.id, hero.lastSeason || 1, hero.lastEpisode || 1);
       };
+    }
+
+    function getSpotlightSlides() {
+      const slides = [];
+      const topCatalog = state.catalog.filter(c => c.backdrop || c.poster);
+      const trailerPicks = topCatalog.filter(c => c.trailerId).slice(0, 4);
+      const picks = trailerPicks.length >= 3 ? trailerPicks : topCatalog.slice(0, 4);
+
+      if (state.sports[0]) {
+        slides.push({
+          title: state.sports[0].title,
+          badge: `● LIVE SPORTS • ${state.sports[0].sport}`,
+          desc: `${state.sports[0].score || state.sports[0].time} on ${state.sports[0].network || 'TV'} — stream instantly with Direct HLS & multi-source failover.`,
+          backdrop: 'https://images.unsplash.com/photo-1504450758481-7338eba7524a?auto=format&fit=crop&w=1600&q=80',
+          network: state.sports[0].network || 'LIVE',
+          sportsIdx: 0,
+          isVod: false
+        });
+      }
+      picks.forEach((item, i) => {
+        slides.push({
+          ...item,
+          badge: `🔥 #${i + 1} TRENDING TODAY • ${item.type === 'tv' ? 'TV SERIES' : 'MOVIE'}`,
+          isVod: true
+        });
+      });
+      return slides;
+    }
+
+    function stepSpotlight(delta) {
+      const slides = getSpotlightSlides();
+      if (!slides.length) return;
+      state.spotlightPreviewActive = false;
+      state.spotlightIdx = (state.spotlightIdx + delta + slides.length) % slides.length;
+      renderView();
+    }
+
+    function setSpotlightSlide(idx) {
+      state.spotlightPreviewActive = false;
+      state.spotlightIdx = idx;
+      renderView();
+    }
+
+    function toggleSpotlightPreview() {
+      state.spotlightPreviewActive = !state.spotlightPreviewActive;
+      renderView();
+    }
+
+    function scrollCarousel(id, delta) {
+      const el = document.getElementById(id);
+      if (el) el.scrollBy({ left: delta, behavior: 'smooth' });
+    }
+
+    function renderContinueWatchingCard(item) {
+      const itemId = registerItem(item);
+      const season = item.lastSeason || 1;
+      const episode = item.lastEpisode || 1;
+      const pct = Math.max(10, Math.min(98, Number(item.progressPct) || 35));
+      const badgeLabel = item.type === 'tv' ? `S${season} • E${episode}` : `MOVIE • ${pct}%`;
+      const resumeLabel = item.type === 'tv' ? `Resume S${season} E${episode}` : 'Resume Movie';
+      const thumb = item.backdrop || item.poster;
+      const fallbackSvg = episodeThumbSvg(item.title, season, episode);
+      return `
+        <div tabindex="0" onclick="playVodById('${itemId}', ${season}, ${episode})"
+          class="group rounded-xl overflow-hidden bg-[#0f1221] border border-indigo-500/25 hover:border-cyan-400 transition flex flex-col cursor-pointer">
+          <div class="aspect-video relative bg-[#161b30] overflow-hidden">
+            <img src="${thumb || fallbackSvg}" onerror="this.onerror=null;this.src='${fallbackSvg}'" alt="${(item.title || '').replace(/"/g, '&quot;')}" class="w-full h-full object-cover group-hover:scale-105 transition" loading="lazy" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border border-cyan-400/40 text-[10px] font-black text-cyan-300">${badgeLabel}</span>
+            <div class="absolute top-2 right-2 flex items-center gap-1">
+              <button onclick="event.stopPropagation(); openDetailsById('${itemId}', true)" class="w-6 h-6 rounded-full bg-black/75 hover:bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center" title="Details">ℹ</button>
+              <button onclick="removeFromContinueWatching('${itemId}', event)" class="w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center" title="Remove from Continue Watching">✕</button>
+            </div>
+            <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-lg fubu-gradient text-white text-[11px] font-black shadow">▶ ${resumeLabel}</span>
+              <span class="text-[10px] font-mono text-slate-200 bg-black/70 px-1.5 py-0.5 rounded">${pct}%</span>
+            </div>
+            <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-800/90">
+              <div class="h-full fubu-gradient" style="width:${pct}%"></div>
+            </div>
+          </div>
+          <div class="p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate group-hover:text-cyan-400">${item.title}</div>
+              <div class="text-[11px] text-slate-400 truncate">${item.lastEpisodeName ? item.lastEpisodeName : `${item.network || 'VOD'} • ${item.year}`}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderSimilarCard(item) {
+      const itemId = registerItem(item);
+      const fav = isFavorited(itemId);
+      const matchTag = item.matchReason || `${item.matchPct || 90}% Match`;
+      return `
+        <div tabindex="0" onclick="openDetailsById('${itemId}')" class="group rounded-xl overflow-hidden bg-[#0f1221] border border-white/10 hover:border-cyan-400 transition flex flex-col cursor-pointer">
+          <div class="aspect-[2/3] relative overflow-hidden">
+            ${posterImg(item)}
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border border-emerald-400/35 text-[9px] font-black text-emerald-300 max-w-[90%] truncate">${matchTag}</span>
+            <button onclick="event.stopPropagation(); playVodById('${itemId}', 1, 1)" title="Quick Play ${item.title}"
+              class="absolute bottom-2 right-2 px-2 py-1 rounded-lg fubu-gradient text-white text-[10px] font-black shadow opacity-95 group-hover:scale-105 transition">▶</button>
+          </div>
+          <div class="p-2.5 flex items-center justify-between gap-2">
+            <div class="truncate">
+              <div class="text-xs font-bold truncate group-hover:text-cyan-400">${item.title}</div>
+              <div class="text-[11px] text-slate-400">${item.year} • ${item.network || item.rating}</div>
+            </div>
+            <button onclick="event.stopPropagation(); toggleFavoriteById('${itemId}')" class="p-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/40 text-xs shrink-0" title="Favorite">
+              ${fav ? '❤️' : '🤍'}
+            </button>
+          </div>
+        </div>`;
     }
 
     function renderMediaCard(item, isContinue = false) {
@@ -1563,16 +2102,30 @@
       return list.map(ch => {
         const globalIdx = state.channels.findIndex(x => x.name === ch.name);
         const hasHls = ch.links.some(l => l.isHls);
+        const epgInfo = state.epg[ch.slug] || null;
         return `
         <div tabindex="0" onclick="playChannelByIndex(${globalIdx})"
-          class="cursor-pointer p-3 rounded-xl bg-[#0f1221] border border-white/10 hover:border-cyan-400 transition flex flex-col items-center text-center gap-2">
-          <div class="h-9 flex items-center justify-center">
+          class="cursor-pointer p-3 rounded-xl bg-[#0f1221] border border-white/10 hover:border-cyan-400 transition flex flex-col items-center text-center gap-1.5">
+          <div class="h-8 flex items-center justify-center">
             <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="max-h-8 max-w-[85px] object-contain brightness-110" />
           </div>
           <div class="text-xs font-bold truncate w-full">${ch.name}</div>
-          <span class="text-[10px] px-2 py-0.5 rounded-full ${hasHls ? 'bg-emerald-500/20 text-emerald-300' : 'bg-indigo-500/20 text-cyan-300'} font-semibold">
-            ${hasHls ? '● HLS + ' : ''}${ch.links.length} Sources
-          </span>
+          ${epgInfo ? `
+            <div class="w-full text-left space-y-1 pt-0.5">
+              <div class="text-[10px] font-semibold text-cyan-300 truncate" title="${epgInfo.now}">${epgInfo.now}</div>
+              <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-full fubu-gradient" style="width:${epgInfo.progressPct}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[9px] text-slate-400">
+                <span class="truncate max-w-[68%]">Next: ${epgInfo.next}</span>
+                <span class="font-mono text-emerald-400 shrink-0">${epgInfo.remainingMins}m</span>
+              </div>
+            </div>
+          ` : `
+            <span class="text-[10px] px-2 py-0.5 rounded-full ${hasHls ? 'bg-emerald-500/20 text-emerald-300' : 'bg-indigo-500/20 text-cyan-300'} font-semibold">
+              ${hasHls ? '● HLS + ' : ''}${ch.links.length} Sources
+            </span>
+          `}
         </div>`;
       }).join('');
     }
@@ -1691,18 +2244,39 @@
       }, 220);
     });
 
+    async function refreshEpg() {
+      try {
+        const res = await fetch('/api/epg');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.epg) {
+          state.epg = data.epg;
+          if (state.miniGuideOpen) renderMiniGuide();
+          if (state.currentStream?.kind === 'live' && state.currentStream.slug && state.epg[state.currentStream.slug]) {
+            const e = state.epg[state.currentStream.slug];
+            const prog = document.getElementById('playerEpgProgress');
+            const rem = document.getElementById('playerEpgRem');
+            if (prog) prog.style.width = `${e.progressPct}%`;
+            if (rem) rem.textContent = `${e.remainingMins}m left`;
+          }
+        }
+      } catch (_) {}
+    }
+
     async function init() {
-      const [healthRes, chRes, spRes, catRes] = await Promise.all([
+      const [healthRes, chRes, spRes, catRes, epgRes] = await Promise.all([
         fetch('/api/health').then(r => r.json()).catch(() => ({ mode: 'Cloud' })),
         fetch('/api/channels').then(r => r.json()),
         fetch('/api/sports').then(r => r.json()),
-        fetch('/api/catalog').then(r => r.json())
+        fetch('/api/catalog').then(r => r.json()),
+        fetch('/api/epg').then(r => r.json()).catch(() => ({ epg: {} }))
       ]);
 
       state.healthInfo = healthRes;
       document.getElementById('modeBadgeText').textContent = state.tunnelUrl ? 'Residential Tunnel' : (healthRes.mode || 'Cloud');
       state.channels = chRes.channels || [];
       state.sports = spRes.events || [];
+      state.epg = epgRes.epg || {};
       const baseCatalog = catRes.items || [];
       const baseById = new Map(baseCatalog.map(i => [String(i.id), i]));
       baseCatalog.forEach(registerItem);
@@ -1741,6 +2315,21 @@
       `).join('');
 
       renderView();
+
+      // Refresh live EPG progress bars every 60 seconds
+      setInterval(() => {
+        refreshEpg().then(() => {
+          if (state.view === 'livetv' || state.view === 'tvguide') renderView();
+        });
+      }, 60000);
+
+      // Gentle Spotlight Carousel auto-rotation (pauses when preview or player is open)
+      setInterval(() => {
+        const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
+        if (state.view === 'home' && !state.spotlightPreviewActive && !playerOpen) {
+          stepSpotlight(1);
+        }
+      }, 8500);
     }
     init();
   </script>
