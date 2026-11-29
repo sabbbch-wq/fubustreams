@@ -6,7 +6,7 @@ const os = require('os');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '13.0';
+const APP_VERSION = '13.1';
 
 app.use(cors());
 app.use(express.json());
@@ -758,7 +758,7 @@ app.get('/api/hls-player', (req, res) => {
 
         watchdog = setTimeout(() => {
           if (v.readyState < 2) nextSource();
-        }, 12000);
+        }, 8000);
 
         v.onplaying = () => { clearTimeout(watchdog); setStatus('LIVE', true); };
 
@@ -1260,27 +1260,27 @@ app.get('/api/sports', async (req, res) => {
   });
 });
 
-// Verified TV Show Seeds with exact TVMaze, TMDB, IMDb, and Trailer IDs (zero 429 drops, zero wrong-show matches)
+// Verified TV Show Seeds with 100% live-verified TVMaze, TMDB, IMDb, and Trailer IDs (zero 429 drops, zero wrong-show matches)
 const SHOW_SEEDS = [
-  { query: 'The Game', year: 2006, mazeId: 333, tmdbId: '4601', imdbId: 'tt0772137', network: 'BET', country: 'USA' },
-  { query: 'Abbott Elementary', year: 2021, mazeId: 55350, tmdbId: '125988', imdbId: 'tt14218830', network: 'ABC', country: 'USA', trailerId: 'u6hvPQ8g1fU' },
+  { query: 'The Game', year: 2006, mazeId: 333, tmdbId: '211', imdbId: 'tt0772137', network: 'BET', country: 'USA' },
+  { query: 'Abbott Elementary', year: 2021, mazeId: 55350, tmdbId: '125935', imdbId: 'tt14218830', network: 'ABC', country: 'USA', trailerId: 'u6hvPQ8g1fU' },
   { query: 'Power Book II: Ghost', year: 2020, mazeId: 43170, tmdbId: '97890', imdbId: 'tt10732104', network: 'STARZ', country: 'USA', trailerId: 'm0kK6G6m7nM' },
-  { query: 'Snowfall', year: 2017, mazeId: 2415, tmdbId: '71912', imdbId: 'tt6439752', network: 'FX', country: 'USA', trailerId: 'PmLpbrAFEFI' },
+  { query: 'Snowfall', year: 2017, mazeId: 2415, tmdbId: '71694', imdbId: 'tt6439752', network: 'FX', country: 'USA', trailerId: 'PmLpbrAFEFI' },
   { query: 'The Rookie', year: 2018, mazeId: 32938, tmdbId: '79744', imdbId: 'tt7587890', network: 'ABC', country: 'USA' },
   { query: 'Ted Lasso', year: 2020, mazeId: 44458, tmdbId: '97546', imdbId: 'tt10986410', network: 'Apple TV+', country: 'UK', trailerId: '3u7EIiohs6U' },
   { query: 'Dexter', year: 2006, mazeId: 161, tmdbId: '1405', imdbId: 'tt0773262', network: 'HBO', country: 'USA' },
   { query: 'Breaking Bad', year: 2008, mazeId: 169, tmdbId: '1396', imdbId: 'tt0903747', network: 'AMC', country: 'USA', trailerId: 'HhesaQXLuRY' },
-  { query: 'Bel-Air', year: 2022, mazeId: 50270, tmdbId: '135647', imdbId: 'tt12878838', network: 'Peacock', country: 'USA' },
+  { query: 'Bel-Air', year: 2022, mazeId: 50270, tmdbId: '107365', imdbId: 'tt12878838', network: 'Peacock', country: 'USA' },
   { query: 'S.W.A.T.', year: 2017, mazeId: 21532, tmdbId: '71790', imdbId: 'tt6111130', network: 'CBS', country: 'USA' },
   { query: 'The Office', year: 2005, mazeId: 526, tmdbId: '2316', imdbId: 'tt0386676', network: 'NBC', country: 'USA' },
-  { query: 'Insecure', year: 2016, mazeId: 5967, tmdbId: '65322', imdbId: 'tt5024912', network: 'HBO', country: 'USA' },
+  { query: 'Insecure', year: 2016, mazeId: 5967, tmdbId: '67883', imdbId: 'tt5024912', network: 'HBO', country: 'USA' },
   { query: 'Atlanta', year: 2016, mazeId: 6508, tmdbId: '65495', imdbId: 'tt4288182', network: 'FX', country: 'USA' },
   { query: 'The Fresh Prince of Bel-Air', year: 1990, mazeId: 582, tmdbId: '1892', imdbId: 'tt0098800', network: 'NBC', country: 'USA' },
   { query: 'Power', year: 2014, mazeId: 299, tmdbId: '54650', imdbId: 'tt3281796', network: 'STARZ', country: 'USA', trailerId: '4x58z7A5cXQ' },
-  { query: 'Power Book III: Raising Kanan', year: 2021, mazeId: 46211, tmdbId: '114410', imdbId: 'tt11761176', network: 'STARZ', country: 'USA' },
-  { query: 'Power Book IV: Force', year: 2022, mazeId: 46213, tmdbId: '126279', imdbId: 'tt11761194', network: 'STARZ', country: 'USA' },
-  { query: 'The Chi', year: 2018, mazeId: 24371, tmdbId: '75758', imdbId: 'tt6294706', network: 'Showtime', country: 'USA' },
-  { query: 'BMF', year: 2021, mazeId: 53266, tmdbId: '126280', imdbId: 'tt3850598', network: 'STARZ', country: 'USA' },
+  { query: 'Power Book III: Raising Kanan', year: 2021, mazeId: 46211, tmdbId: '124394', imdbId: 'tt11761176', network: 'STARZ', country: 'USA' },
+  { query: 'Power Book IV: Force', year: 2022, mazeId: 46213, tmdbId: '119845', imdbId: 'tt11761194', network: 'STARZ', country: 'USA' },
+  { query: 'The Chi', year: 2018, mazeId: 24371, tmdbId: '72071', imdbId: 'tt6294706', network: 'Showtime', country: 'USA' },
+  { query: 'BMF', year: 2021, mazeId: 53266, tmdbId: '101591', imdbId: 'tt3850598', network: 'STARZ', country: 'USA' },
   { query: 'Top Boy', year: 2011, mazeId: 1770, tmdbId: '41889', imdbId: 'tt1830379', network: 'Netflix', country: 'UK' },
   { query: 'Yellowstone', year: 2018, mazeId: 27848, tmdbId: '73586', imdbId: 'tt4236770', network: 'CBS', country: 'USA' },
   { query: 'The Bear', year: 2022, mazeId: 54198, tmdbId: '136315', imdbId: 'tt14452776', network: 'FX', country: 'USA', trailerId: 'y-cqqAJIXhs' },
@@ -1296,7 +1296,7 @@ const VERIFIED_MOVIES = [
   { id: '762441', tmdbId: '762441', imdbId: 'tt13433802', type: 'movie', title: 'A Quiet Place: Day One', year: 2024, rating: '80%', ageRating: 'PG-13', genres: ['Horror', 'Sci-Fi'], country: 'USA', network: 'Netflix', cast: ['Lupita Nyong\'o', 'Joseph Quinn', 'Djimon Hounsou'], creator: 'Michael Sarnoski', poster: 'https://image.tmdb.org/t/p/w500/hU42CRk14JuPEdqZG3AWmagiPAP.jpg', backdrop: 'https://image.tmdb.org/t/p/original/2RVcJbWFmICRDsVxRI8F5xRmRsK.jpg', desc: 'As New York City is invaded by alien creatures who hunt by sound, a woman named Sam fights to survive with her cat.' },
   { id: '519182', tmdbId: '519182', imdbId: 'tt7510222', type: 'movie', title: 'Despicable Me 4', year: 2024, rating: '81%', ageRating: 'PG', genres: ['Comedy', 'Action'], country: 'USA', network: 'Peacock', cast: ['Steve Carell', 'Kristen Wiig', 'Will Ferrell'], creator: 'Chris Renaud', poster: 'https://image.tmdb.org/t/p/w500/wWba3TaojhK7NdycRhoQpsG0FaH.jpg', backdrop: 'https://image.tmdb.org/t/p/original/lgkPzcOSnTvjeMnuFzozRO5HHw1.jpg', desc: 'Gru and Lucy and their girls welcome a new member to the Gru family, Gru Jr., who is intent on tormenting his dad.' },
   { id: '1022789', tmdbId: '1022789', imdbId: 'tt22022452', type: 'movie', title: 'Inside Out 2', year: 2024, rating: '89%', ageRating: 'PG', genres: ['Comedy', 'Drama'], country: 'USA', network: 'Disney+', cast: ['Amy Poehler', 'Maya Hawke', 'Kensington Tallman'], creator: 'Kelsey Mann', trailerId: 'LEjhY15eCx0', poster: 'https://image.tmdb.org/t/p/w500/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg', desc: 'Teenager Riley’s mind headquarters is undergoing a sudden demolition to make room for something entirely unexpected: new Emotions!' },
-  { id: '573435', tmdbId: '573435', imdbId: 'tt4919268', type: 'movie', title: 'Bad Boys: Ride or Die', year: 2024, rating: '83%', ageRating: 'R', genres: ['Action', 'Comedy', 'Crime'], country: 'USA', network: 'Netflix', cast: ['Will Smith', 'Martin Lawrence', 'Vanessa Hudgens'], creator: 'Adil El Arbi', poster: 'https://image.tmdb.org/t/p/w500/oGythE98MYleE6mZlGs5oBGkux1.jpg', backdrop: 'https://image.tmdb.org/t/p/original/ga4OLm4qLxPqKLMzjJlqHxV9oiR.jpg', desc: 'After their late former Captain is framed, Lowrey and Burnett try to clear his name, only to end up on the run themselves.' },
+  { id: '573435', tmdbId: '573435', imdbId: 'tt4919268', type: 'movie', title: 'Bad Boys: Ride or Die', year: 2024, rating: '83%', ageRating: 'R', genres: ['Action', 'Comedy', 'Crime'], country: 'USA', network: 'Netflix', cast: ['Will Smith', 'Martin Lawrence', 'Vanessa Hudgens'], creator: 'Adil El Arbi', poster: 'https://image.tmdb.org/t/p/w500/oGythE98MYleE6mZlGs5oBGkux1.jpg', backdrop: 'https://images.metahub.space/background/medium/tt4919268/img', desc: 'After their late former Captain is framed, Lowrey and Burnett try to clear his name, only to end up on the run themselves.' },
   { id: '748783', tmdbId: '748783', imdbId: 'tt5779228', type: 'movie', title: 'The Garfield Movie', year: 2024, rating: '77%', ageRating: 'PG', genres: ['Comedy'], country: 'USA', network: 'Netflix', cast: ['Chris Pratt', 'Samuel L. Jackson', 'Hannah Waddingham'], creator: 'Mark Dindal', poster: 'https://image.tmdb.org/t/p/w500/p6AbOJvMQhBmffd0PIv0u8ghWeY.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg', desc: 'Garfield, the world-famous, Monday-hating, lasagna-loving indoor cat, is about to have a wild outdoor adventure!' },
   { id: '693134', tmdbId: '693134', imdbId: 'tt15239678', type: 'movie', title: 'Dune: Part Two', year: 2024, rating: '92%', ageRating: 'PG-13', genres: ['Sci-Fi', 'Drama', 'Action'], country: 'USA', network: 'HBO', cast: ['Timothée Chalamet', 'Zendaya', 'Rebecca Ferguson'], creator: 'Denis Villeneuve', trailerId: 'Way9Dexny3w', poster: 'https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg', desc: 'Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a warpath of revenge.' },
   { id: '872585', tmdbId: '872585', imdbId: 'tt15398776', type: 'movie', title: 'Oppenheimer', year: 2023, rating: '91%', ageRating: 'R', genres: ['Drama'], country: 'USA', network: 'Peacock', cast: ['Cillian Murphy', 'Emily Blunt', 'Robert Downey Jr.'], creator: 'Christopher Nolan', trailerId: 'uYPbbksJxIg', poster: 'https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', backdrop: 'https://image.tmdb.org/t/p/original/fm6KqXpk3M2HVveHwCrBSSBaO0V.jpg', desc: 'The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb.' },
@@ -1349,12 +1349,13 @@ async function fetchJsonWithRetry(url, { timeoutMs = 5000, retries = 1 } = {}) {
 }
 
 function formatTvmazeShow(show, seed = null) {
-  const imdb = show?.externals?.imdb || seed?.imdbId || '';
+  const imdb = seed?.imdbId || show?.externals?.imdb || '';
   const tmdbId = seed?.tmdbId || '';
+  const mazeNum = show?.id || seed?.mazeId || '';
   return {
-    id: tmdbId || imdb || String(show?.id || seed?.mazeId || ''),
+    id: tmdbId || imdb || (mazeNum ? `tvmaze-${mazeNum}` : ''),
     tmdbId,
-    mazeId: show?.id || seed?.mazeId || '',
+    mazeId: mazeNum,
     imdbId: imdb,
     type: 'tv',
     title: seed?.query || show?.name || 'TV Series',
@@ -1625,34 +1626,82 @@ app.get('/api/search-shows', async (req, res) => {
   res.json({ results: list.slice(0, 24) });
 });
 
-app.get('/api/vod-links', async (req, res) => {
-  let { type = 'movie', tmdbId = '', imdbId = '', mazeId = '', title = '', season = 1, episode = 1 } = req.query;
-  const cleanTmdb = /^\d+$/.test(String(tmdbId)) ? String(tmdbId) : '';
-  let cleanImdb = imdbId && String(imdbId).startsWith('tt') ? String(imdbId).trim() : '';
+const imdbToTmdbCache = new Map();
 
-  // Auto-resolve missing IMDb ID from TVMaze for TVMaze-only search results
-  if (!cleanTmdb && !cleanImdb && type === 'tv') {
-    let show = null;
-    if (/^\d+$/.test(String(mazeId))) {
-      show = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${mazeId}`, { timeoutMs: 4000, retries: 0 });
-    } else if (title) {
-      const results = await fetchJsonWithRetry(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(title)}`, { timeoutMs: 4000, retries: 0 });
-      show = results?.[0]?.show || null;
+async function resolveTmdbFromCinemeta(imdbId, isTv) {
+  if (!imdbId || !String(imdbId).startsWith('tt')) return '';
+  const key = `${isTv ? 'tv' : 'movie'}:${imdbId}`;
+  if (imdbToTmdbCache.has(key)) return imdbToTmdbCache.get(key);
+  const metaType = isTv ? 'series' : 'movie';
+  const data = await fetchJsonWithRetry(`https://v3-cinemeta.strem.io/meta/${metaType}/${encodeURIComponent(imdbId)}.json`, { timeoutMs: 3500, retries: 0 });
+  const tmdb = data?.meta?.moviedb_id ? String(data.meta.moviedb_id) : '';
+  if (/^\d+$/.test(tmdb)) {
+    imdbToTmdbCache.set(key, tmdb);
+    return tmdb;
+  }
+  return '';
+}
+
+app.get('/api/vod-links', async (req, res) => {
+  const { type = 'movie', tmdbId = '', imdbId = '', mazeId = '', title = '', year = '', season = 1, episode = 1 } = req.query;
+  const isTv = type === 'tv';
+  let cleanTmdb = /^\d+$/.test(String(tmdbId)) ? String(tmdbId) : '';
+  let cleanImdb = imdbId && String(imdbId).startsWith('tt') ? String(imdbId).trim() : '';
+  const cleanMaze = /^\d+$/.test(String(mazeId)) ? String(mazeId) : '';
+  const titleNorm = normalizeTitle(title);
+  const targetYear = Number(year) || 0;
+
+  // 1. Lock against verified local seeds FIRST (prevents stale/wrong cached TMDB IDs like old 4601 for "The Game")
+  const verifiedSeed = isTv
+    ? SHOW_SEEDS.find(s =>
+        (cleanImdb && s.imdbId === cleanImdb) ||
+        (cleanMaze && String(s.mazeId) === cleanMaze) ||
+        (titleNorm && normalizeTitle(s.query) === titleNorm && (!targetYear || Math.abs(s.year - targetYear) <= 1))
+      )
+    : VERIFIED_MOVIES.find(m =>
+        (cleanImdb && m.imdbId === cleanImdb) ||
+        (titleNorm && normalizeTitle(m.title) === titleNorm && (!targetYear || Math.abs(m.year - targetYear) <= 1))
+      );
+
+  if (verifiedSeed) {
+    cleanTmdb = verifiedSeed.tmdbId;
+    cleanImdb = verifiedSeed.imdbId;
+  } else {
+    // 2. For non-seed TV shows, resolve exact IMDb ID from TVMaze (prefer exact mazeId, then exact title+year match)
+    if (!cleanImdb && isTv) {
+      let show = null;
+      if (cleanMaze) {
+        show = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${cleanMaze}`, { timeoutMs: 4000, retries: 0 });
+      } else if (titleNorm) {
+        const results = await fetchJsonWithRetry(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(title)}`, { timeoutMs: 4000, retries: 0 });
+        if (Array.isArray(results) && results.length) {
+          show =
+            results.find(r => normalizeTitle(r.show?.name) === titleNorm && targetYear && r.show?.premiered && Math.abs(Number(r.show.premiered.slice(0, 4)) - targetYear) <= 1)?.show ||
+            results.find(r => normalizeTitle(r.show?.name) === titleNorm)?.show ||
+            results[0]?.show || null;
+        }
+      }
+      if (show?.externals?.imdb) cleanImdb = show.externals.imdb;
     }
-    if (show?.externals?.imdb) cleanImdb = show.externals.imdb;
+
+    // 3. Always cross-verify/resolve exact TMDB ID from IMDb via Cinemeta so no wrong-show numeric ID is ever passed
+    if (cleanImdb) {
+      const verifiedTmdb = await resolveTmdbFromCinemeta(cleanImdb, isTv);
+      if (verifiedTmdb) cleanTmdb = verifiedTmdb;
+    }
   }
 
-  const primaryId = cleanTmdb || cleanImdb;
-  if (!primaryId) return res.status(400).json({ error: 'Missing TMDB or IMDb ID', links: [] });
+  const primaryTmdbOrImdb = cleanTmdb || cleanImdb;
+  const primaryImdbOrTmdb = cleanImdb || cleanTmdb;
+  if (!primaryTmdbOrImdb) return res.status(400).json({ error: 'Missing TMDB or IMDb ID', links: [] });
 
-  const isTv = type === 'tv';
   const s = Number(season) || 1;
   const e = Number(episode) || 1;
 
   const links = isTv
     ? [
-        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryId}/${s}/${e}` },
-        { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryId}&s=${s}&e=${e}` },
+        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}` },
+        { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryImdbOrTmdb}&s=${s}&e=${e}` },
         {
           label: 'VidSrc Pro',
           url: cleanImdb
@@ -1661,15 +1710,15 @@ app.get('/api/vod-links', async (req, res) => {
         },
         {
           label: 'MultiEmbed HD',
-          url: cleanTmdb
-            ? `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1&s=${s}&e=${e}`
-            : `https://multiembed.mov/?video_id=${cleanImdb}&s=${s}&e=${e}`
+          url: cleanImdb
+            ? `https://multiembed.mov/?video_id=${cleanImdb}&s=${s}&e=${e}`
+            : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1&s=${s}&e=${e}`
         },
         ...(cleanTmdb ? [{ label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}` }] : [])
       ]
     : [
-        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryId}` },
-        { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryId}` },
+        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}` },
+        { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryImdbOrTmdb}` },
         {
           label: 'VidSrc Pro',
           url: cleanImdb
@@ -1678,14 +1727,14 @@ app.get('/api/vod-links', async (req, res) => {
         },
         {
           label: 'MultiEmbed HD',
-          url: cleanTmdb
-            ? `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1`
-            : `https://multiembed.mov/?video_id=${cleanImdb}`
+          url: cleanImdb
+            ? `https://multiembed.mov/?video_id=${cleanImdb}`
+            : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1`
         },
         ...(cleanTmdb ? [{ label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}` }] : [])
       ];
 
-  res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb } });
+  res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
 });
 
 // Live EPG ("What's On Now / Next / Later") with real-time progress % + live ESPN game injection

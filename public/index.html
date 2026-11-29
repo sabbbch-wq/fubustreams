@@ -154,8 +154,8 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v13.0</div>
-      PWA App Mode • Self-Healing Auto-Failover • Cmd+K & Voice Search • Auto-Next & Profile Sync.
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v13.1</div>
+      Verified VOD IDs • PWA App Mode • Self-Healing HLS • Cmd+K & Voice • Profile Sync.
     </div>
   </aside>
 
@@ -1266,8 +1266,8 @@
     }
 
     function shareCurrentItem() {
-      if (navigator.clipboard) navigator.clipboard.writeText(window.location.href);
-      alert('Fubustreams link copied!');
+      if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(() => {});
+      showToast('🔗 Fubustreams link copied to clipboard!');
     }
 
     function episodeThumbSvg(title, season, number) {
@@ -1294,7 +1294,7 @@
         ...item,
         mazeId: enriched.mazeId || item.mazeId || '',
         imdbId: enriched.imdbId || item.imdbId || '',
-        tmdbId: item.tmdbId || enriched.tmdbId || '',
+        tmdbId: enriched.tmdbId || item.tmdbId || '',
         poster: item.poster || enriched.poster || '',
         backdrop: item.backdrop || enriched.backdrop || enriched.poster || '',
         rating: (item.rating && item.rating !== '86%') ? item.rating : (enriched.rating || item.rating || '86%'),
@@ -1434,10 +1434,11 @@
 
       const qs = new URLSearchParams({
         type: item.type || 'movie',
-        tmdbId: item.tmdbId || (/^\d+$/.test(String(item.id)) ? String(item.id) : ''),
+        tmdbId: item.tmdbId || '',
         imdbId: item.imdbId || (String(item.id).startsWith('tt') ? String(item.id) : ''),
         mazeId: item.mazeId ? String(item.mazeId) : '',
         title: item.title || '',
+        year: item.year ? String(item.year) : '',
         season: String(season),
         episode: String(episode)
       });
@@ -1445,7 +1446,18 @@
       const data = await res.json().catch(() => ({ links: [] }));
       if (!res.ok || !data.links?.length) {
         setStreamStatus('No VOD sources found for this title yet.', false);
+        showToast('⚠️ No VOD sources found for this title yet.');
         return;
+      }
+
+      // Lock verified TMDB/IMDb/TVMaze IDs returned by server onto item so future plays & sync stay exact
+      if (data.resolvedIds) {
+        item = {
+          ...item,
+          tmdbId: data.resolvedIds.tmdbId || item.tmdbId || '',
+          imdbId: data.resolvedIds.imdbId || item.imdbId || '',
+          mazeId: data.resolvedIds.mazeId || item.mazeId || ''
+        };
       }
 
       const labelTitle = item.type === 'tv'
@@ -1549,6 +1561,14 @@
         epgBar.classList.add('hidden');
       }
 
+      const isTvVod = cur.kind === 'vod' && cur.item?.type === 'tv';
+      const nextEpBtn = document.getElementById('nextEpBtn');
+      if (nextEpBtn) {
+        nextEpBtn.disabled = !isTvVod;
+        nextEpBtn.classList.toggle('opacity-35', !isTvVod);
+        nextEpBtn.classList.toggle('cursor-not-allowed', !isTvVod);
+      }
+
       if (cur.kind === 'live') {
         document.getElementById('nwStat1').textContent = 'LIVE';
         document.getElementById('nwLabel1').textContent = 'Status';
@@ -1559,8 +1579,8 @@
       } else {
         const mins = cur.runtime || 30;
         const end = new Date(Date.now() + mins * 60000);
-        document.getElementById('nwStat1').textContent = `S${cur.season}E${cur.episode}`;
-        document.getElementById('nwLabel1').textContent = 'Current';
+        document.getElementById('nwStat1').textContent = isTvVod ? `S${cur.season}E${cur.episode}` : 'MOVIE';
+        document.getElementById('nwLabel1').textContent = isTvVod ? 'Current' : 'Format';
         document.getElementById('nwStat2').textContent = `${mins} min`;
         document.getElementById('nwLabel2').textContent = 'Runtime';
         document.getElementById('nwStat3').textContent = end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1856,13 +1876,13 @@
 
     async function testResidentialTunnel() {
       const url = document.getElementById('tunnelInput').value.trim().replace(/\/$/, '');
-      if (!url) return alert('Enter a tunnel URL first.');
+      if (!url) return showToast('⚠️ Enter a tunnel URL first.');
       try {
         const r = await fetch(`${url}/api/health`);
         const d = await r.json();
-        alert(`✅ Connected to Residential Tunnel! Mode: ${d.mode}`);
+        showToast(`✅ Connected to Residential Tunnel! Mode: ${d.mode}`, 3800);
       } catch (_) {
-        alert('❌ Could not reach that Tunnel URL. Make sure cloudflared is running on your PC.');
+        showToast('❌ Could not reach that Tunnel URL. Check that cloudflared is running.', 3800);
       }
     }
 
@@ -2246,7 +2266,7 @@
       }
 
       if (state.view === 'search') {
-        const { matchedChannels = [], allVod = [] } = state.searchResults || {};
+        const { matchedChannels = [], matchedSports = [], allVod = [] } = state.searchResults || {};
         const tvResults = allVod.filter(i => i.type === 'tv');
         const movieResults = allVod.filter(i => i.type === 'movie');
         main.innerHTML = `
@@ -2256,12 +2276,31 @@
               <button onclick="clearSearch()" class="text-xs font-bold text-cyan-400 hover:underline">✕ Clear Search</button>
             </div>
             ${state.searchLoading ? `
-              <div class="p-8 rounded-2xl bg-[#0f1221] border border-indigo-500/20 text-center text-sm text-cyan-300 font-semibold animate-pulse">Searching Live TV, TV Series & Movies...</div>
+              <div class="p-8 rounded-2xl bg-[#0f1221] border border-indigo-500/20 text-center text-sm text-cyan-300 font-semibold animate-pulse">Searching Live TV, Sports, TV Series & Movies...</div>
             ` : `
               ${matchedChannels.length ? `
                 <div>
                   <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">Live Channels (${matchedChannels.length})</h2>
                   <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">${renderChannelCards(matchedChannels)}</div>
+                </div>
+              ` : ''}
+              ${matchedSports.length ? `
+                <div>
+                  <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">Live Sports (${matchedSports.length})</h2>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    ${matchedSports.map(ev => {
+                      const spIdx = state.sports.findIndex(x => x.id === ev.id);
+                      return `
+                      <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-3.5 rounded-xl bg-[#0f1221] border ${ev.isLive ? 'border-cyan-500/40' : 'border-white/10'} hover:border-cyan-400 transition flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="text-[10px] font-bold text-cyan-400 uppercase">${ev.sport} • ${ev.network || 'LIVE'}</div>
+                          <div class="font-bold text-sm text-white truncate">${ev.title}</div>
+                          <div class="text-xs font-mono ${ev.isLive ? 'text-emerald-400' : 'text-slate-400'}">${ev.score || ev.time}</div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg fubu-gradient text-white text-xs font-bold shrink-0">▶ Watch</span>
+                      </div>`;
+                    }).join('')}
+                  </div>
                 </div>
               ` : ''}
               ${tvResults.length ? `
@@ -2276,8 +2315,8 @@
                   <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5">${movieResults.map(item => renderMediaCard(item)).join('')}</div>
                 </div>
               ` : ''}
-              ${!matchedChannels.length && !allVod.length ? `
-                <div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">No matching shows, movies, or live channels found. Try another title.</div>
+              ${!matchedChannels.length && !matchedSports.length && !allVod.length ? `
+                <div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">No matching shows, movies, sports, or live channels found. Try another title.</div>
               ` : ''}
             `}
           </div>`;
@@ -2298,8 +2337,8 @@
 
         main.innerHTML = `
           <div class="space-y-8">
-            <section class="relative rounded-2xl overflow-hidden border border-indigo-500/25 p-5 sm:p-10 min-h-[320px] flex items-end">
-              <img src="${item.backdrop || item.poster}" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover opacity-35" />
+            <section class="relative rounded-2xl overflow-hidden border border-indigo-500/25 p-5 sm:p-10 min-h-[320px] flex items-end bg-[#0b0e1a]">
+              ${(item.backdrop || item.poster) ? `<img src="${item.backdrop || item.poster}" onerror="this.style.display='none'" alt="${(item.title || '').replace(/"/g, '&quot;')}" class="absolute inset-0 w-full h-full object-cover opacity-35" />` : ''}
               <div class="absolute inset-0 bg-gradient-to-t from-[#07080f] via-[#07080f]/80 to-transparent"></div>
               <div class="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
                 <div class="lg:col-span-8 space-y-3">
@@ -2364,7 +2403,7 @@
                       const isEpWatched = Boolean(state.watchedEpisodes[`${itemId}-S${ep.season}E${ep.number}`]);
                       const thumbFallback = episodeThumbSvg(ep.name, ep.season, ep.number);
                       return `
-                      <div onclick="playVodById('${itemId}', ${ep.season}, ${ep.number})"
+                      <div tabindex="0" onclick="playVodById('${itemId}', ${ep.season}, ${ep.number})"
                         class="rounded-xl overflow-hidden bg-[#0f1221] border ${isEpWatched ? 'border-emerald-500/40' : 'border-white/10'} hover:border-cyan-400 transition cursor-pointer group flex flex-col">
                         <div class="aspect-video relative bg-[#161b30] overflow-hidden">
                           <img src="${ep.image || item.backdrop || item.poster || thumbFallback}" onerror="this.onerror=null;this.src='${thumbFallback}'" alt="${(ep.name || '').replace(/"/g, '&quot;')}" class="w-full h-full object-cover group-hover:scale-105 transition ${state.spoilerMode ? 'spoiler-blur' : ''}" loading="lazy" />
@@ -2459,7 +2498,7 @@
               ${list.map(item => {
                 const itemId = registerItem(item);
                 return state.displayMode === 'grid' ? renderMediaCard(item) : `
-                <div onclick="openDetailsById('${itemId}')" class="cursor-pointer p-3 rounded-xl bg-[#0f1221] border border-white/10 hover:border-cyan-400 flex items-center justify-between gap-4">
+                <div tabindex="0" onclick="openDetailsById('${itemId}')" class="cursor-pointer p-3 rounded-xl bg-[#0f1221] border border-white/10 hover:border-cyan-400 flex items-center justify-between gap-4">
                   <div class="flex items-center gap-3">
                     <div class="w-12 h-16 rounded overflow-hidden shrink-0">${posterImg(item)}</div>
                     <div>
@@ -2493,12 +2532,16 @@
       if (state.view === 'multiview') {
         main.innerHTML = `
           <div>
-            <div class="flex items-center justify-between mb-4">
-              <h1 class="text-2xl font-black">4-Screen MultiView</h1>
-              <button onclick="state.multiViewSlots=[null,null,null,null];saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#161b30] text-xs font-bold hover:bg-rose-600">Clear All</button>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h1 class="text-2xl font-black">4-Screen MultiView</h1>
+                <p class="text-xs text-slate-400">Watch up to 4 live channels side-by-side • Tap 🔊 on any screen for solo audio.</p>
+              </div>
+              <button onclick="state.multiViewSlots=[null,null,null,null];state.soloAudioSlot=-1;saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#161b30] text-xs font-bold hover:bg-rose-600">Clear All</button>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               ${state.multiViewSlots.map((slot, idx) => {
+                const matchedCh = slot ? state.channels.find(c => c.name.toLowerCase() === String(slot.title || '').toLowerCase()) : null;
                 const activeLink = slot?.links ? slot.links[slot.linkIdx || 0] : null;
                 let frameSrc = activeLink ? (activeLink.iframeUrl || resolveStreamUrl(activeLink)) : (slot?.url || '');
                 const isSolo = state.soloAudioSlot === idx;
@@ -2507,20 +2550,24 @@
                   frameSrc += '&muted=1';
                 }
                 return `
-                <div class="aspect-video bg-[#0f1221] rounded-xl border ${isSolo ? 'border-cyan-400' : 'border-indigo-500/25'} overflow-hidden flex flex-col">
-                  <div class="px-3 py-2 bg-black/75 flex items-center justify-between gap-2 text-xs">
-                    <span class="font-bold truncate">Screen ${idx + 1}: ${slot ? slot.title : 'Empty'}</span>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      ${slot ? `<button onclick="state.soloAudioSlot=${isSolo ? -1 : idx};renderView()" class="px-2 py-1 rounded text-[11px] font-bold ${isSolo ? 'fubu-gradient text-white' : 'bg-[#161b30] text-slate-300'}" title="Focus Audio">🔊</button>` : ''}
+                <div class="aspect-video bg-[#0f1221] rounded-xl border ${isSolo ? 'border-cyan-400 shadow-lg shadow-cyan-500/15' : 'border-indigo-500/25'} overflow-hidden flex flex-col">
+                  <div class="px-2.5 py-2 bg-black/80 flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      ${matchedCh ? `<img src="${matchedCh.logo}" onerror="this.style.display='none'" alt="${matchedCh.name}" class="h-4 w-8 object-contain shrink-0" />` : ''}
+                      <span class="font-bold truncate">Screen ${idx + 1}: ${slot ? slot.title : 'Empty'}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      ${slot ? `<button onclick="state.soloAudioSlot=${isSolo ? -1 : idx};renderView()" aria-label="Solo audio screen ${idx + 1}" class="px-2 py-1 rounded text-[11px] font-bold ${isSolo ? 'fubu-gradient text-white' : 'bg-[#161b30] text-slate-300'}" title="${isSolo ? 'Un-solo audio' : 'Solo audio on this screen'}">${isSolo ? '🔊 Solo' : (shouldMute ? '🔇' : '🔊')}</button>` : ''}
                       ${slot?.links ? `
-                        <select onchange="switchMultiViewLink(${idx}, this.value)" class="bg-[#161b30] border border-cyan-500/30 rounded px-1.5 py-1 text-[11px] text-cyan-300 font-bold">
+                        <select aria-label="Source screen ${idx + 1}" onchange="switchMultiViewLink(${idx}, this.value)" class="max-w-[125px] bg-[#161b30] border border-cyan-500/30 rounded px-1.5 py-1 text-[11px] text-cyan-300 font-bold">
                           ${slot.links.map((l, li) => `<option value="${li}" ${li === (slot.linkIdx || 0) ? 'selected' : ''}>${l.label}</option>`).join('')}
                         </select>
                       ` : ''}
-                      <select onchange="assignChannelToSlot(${idx}, this.value)" class="bg-[#161b30] border border-white/15 rounded px-2 py-1 text-xs">
+                      <select aria-label="Channel screen ${idx + 1}" onchange="assignChannelToSlot(${idx}, this.value)" class="max-w-[115px] bg-[#161b30] border border-white/15 rounded px-1.5 py-1 text-[11px]">
                         <option value="">+ Channel</option>
                         ${state.channels.map((c, ci) => `<option value="${ci}">${c.name}</option>`).join('')}
                       </select>
+                      ${slot ? `<button onclick="clearMultiViewSlot(${idx})" aria-label="Clear screen ${idx + 1}" class="px-1.5 py-1 rounded bg-[#161b30] hover:bg-rose-600 text-[11px] font-bold text-slate-300 hover:text-white" title="Clear Screen ${idx + 1}">✕</button>` : ''}
                     </div>
                   </div>
                   ${slot
@@ -2575,7 +2622,7 @@
               ${filteredSports.map(ev => {
                 const spIdx = state.sports.findIndex(x => x.id === ev.id);
                 return `
-                <div class="p-4 rounded-xl bg-[#0f1221] border ${ev.isLive ? 'border-cyan-500/40' : 'border-indigo-500/20'} hover:border-cyan-400 transition flex flex-col justify-between gap-3">
+                <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-4 rounded-xl bg-[#0f1221] border ${ev.isLive ? 'border-cyan-500/40' : 'border-indigo-500/20'} hover:border-cyan-400 transition flex flex-col justify-between gap-3">
                   <div>
                     <div class="flex items-center justify-between text-xs mb-1">
                       <span class="font-bold text-cyan-400 uppercase">${ev.sport}</span>
@@ -2928,6 +2975,13 @@
       renderView();
     }
 
+    function clearMultiViewSlot(slotIdx) {
+      state.multiViewSlots[slotIdx] = null;
+      if (state.soloAudioSlot === slotIdx) state.soloAudioSlot = -1;
+      saveMultiView();
+      renderView();
+    }
+
     let searchTimer;
     let searchRequestSeq = 0;
     const searchInput = document.getElementById('globalSearch');
@@ -3103,7 +3157,35 @@
       state.epg = epgRes.epg || {};
       const baseCatalog = catRes.items || [];
       const baseById = new Map(baseCatalog.map(i => [String(i.id), i]));
+      const baseByImdb = new Map(baseCatalog.filter(i => i.imdbId).map(i => [String(i.imdbId), i]));
+      const baseByMaze = new Map(baseCatalog.filter(i => i.mazeId).map(i => [String(i.mazeId), i]));
+      const baseByTitle = new Map(baseCatalog.map(i => [`${i.type}:${(i.title || '').toLowerCase().trim()}`, i]));
       baseCatalog.forEach(registerItem);
+
+      const healStoredItem = (stored) => {
+        if (!stored) return stored;
+        const fresh =
+          (stored.imdbId && baseByImdb.get(String(stored.imdbId))) ||
+          (stored.mazeId && baseByMaze.get(String(stored.mazeId))) ||
+          baseById.get(String(stored.id)) ||
+          baseByTitle.get(`${stored.type || 'tv'}:${(stored.title || '').toLowerCase().trim()}`);
+        const merged = fresh
+          ? {
+              ...stored,
+              ...fresh,
+              id: fresh.id,
+              tmdbId: fresh.tmdbId || stored.tmdbId || '',
+              imdbId: fresh.imdbId || stored.imdbId || '',
+              mazeId: fresh.mazeId || stored.mazeId || '',
+              poster: fresh.poster || stored.poster || '',
+              backdrop: fresh.backdrop || stored.backdrop || '',
+              ...(stored.lastSeason ? { lastSeason: stored.lastSeason, lastEpisode: stored.lastEpisode, lastEpisodeName: stored.lastEpisodeName || '', progressPct: stored.progressPct || 35, updatedAt: stored.updatedAt || Date.now() } : {}),
+              ...(stored.watchedAt ? { watchedAt: stored.watchedAt } : {})
+            }
+          : stored;
+        registerItem(merged);
+        return merged;
+      };
 
       if (legacyWatchlist.length && !state.favorites.length) {
         state.favorites = baseCatalog.filter(i => legacyWatchlist.includes(String(i.id)));
@@ -3111,23 +3193,35 @@
       }
 
       const seen = new Set();
-      state.favorites = state.favorites.filter(f => {
+      state.favorites = state.favorites.map(healStoredItem).filter(f => {
+        if (!f || !f.id) return false;
         const k = String(f.id);
         if (seen.has(k)) return false;
         seen.add(k);
         return true;
-      }).map(f => {
-        const fresh = baseById.get(String(f.id));
-        const merged = fresh ? { ...fresh, ...f, poster: fresh.poster || f.poster, backdrop: fresh.backdrop || f.backdrop, mazeId: fresh.mazeId || f.mazeId, imdbId: fresh.imdbId || f.imdbId } : f;
-        registerItem(merged);
-        return merged;
       });
-      state.continueWatching = state.continueWatching.map(c => {
-        const fresh = baseById.get(String(c.id));
-        const merged = fresh ? { ...fresh, ...c, poster: fresh.poster || c.poster, backdrop: fresh.backdrop || c.backdrop, mazeId: fresh.mazeId || c.mazeId, imdbId: fresh.imdbId || c.imdbId } : c;
-        registerItem(merged);
-        return merged;
+      const seenCw = new Set();
+      state.continueWatching = state.continueWatching.map(healStoredItem).filter(c => {
+        if (!c || !c.id) return false;
+        const k = String(c.id);
+        if (seenCw.has(k)) return false;
+        seenCw.add(k);
+        return true;
       });
+      state.history = state.history.map(healStoredItem).filter(Boolean);
+      localStorage.setItem('fubu_favorites', JSON.stringify(state.favorites));
+      localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      localStorage.setItem('fubu_history', JSON.stringify(state.history));
+
+      // Refresh persisted 4-Cam MultiView slots with fresh health-ranked HLS links
+      if (state.channels.length) {
+        state.multiViewSlots = state.multiViewSlots.map(slot => {
+          if (!slot || !slot.title) return null;
+          const ch = state.channels.find(c => c.name.toLowerCase() === String(slot.title).toLowerCase());
+          return ch ? { title: ch.name, links: ch.links, linkIdx: Math.min(slot.linkIdx || 0, ch.links.length - 1) } : slot;
+        });
+        saveMultiView();
+      }
       state.catalog = [...state.favorites, ...baseCatalog.filter(i => !seen.has(String(i.id)))];
 
       document.getElementById('tickerItems').innerHTML = state.sports.slice(0, 10).map((ev, idx) => `
