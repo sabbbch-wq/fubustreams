@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fubustreams — Live TV, Sports, Movies & Series</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --bg: #07080f;
+      --surface: #0f1221;
+      --surface-2: #161b30;
+      --primary: #6366f1;
+      --cyan: #06b6d4;
+    }
+    body { background: var(--bg); color: #f1f5f9; font-family: Inter, system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+    .fubu-gradient { background: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%); }
+    .rank-number { font-size: 6rem; line-height: 0.8; font-weight: 900; color: var(--bg); -webkit-text-stroke: 2.5px #475569; user-select: none; transition: -webkit-text-stroke 0.2s; }
+    .rank-card:hover .rank-number { -webkit-text-stroke: 2.5px #06b6d4; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .spoiler-blur { filter: blur(9px); user-select: none; cursor: pointer; transition: filter 0.2s; }
+    .spoiler-blur.revealed { filter: none; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2.5px solid #06b6d4; outline-offset: 2px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 bg-[#07080f]/95 backdrop-blur-md border-b border-indigo-500/20">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button id="drawerToggle" onclick="toggleDrawer(true)" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-white" title="Menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <a href="#" onclick="switchView('home')" class="flex items-center gap-2 font-black tracking-tight text-lg sm:text-xl">
+          <span class="fubu-gradient text-white px-2.5 py-0.5 rounded-md text-xs sm:text-sm shadow-lg shadow-indigo-500/30">FUBU</span>
+          <span class="bg-gradient-to-r from-white to-cyan-300 bg-clip-text text-transparent">STREAMS</span>
+        </a>
+        <button onclick="switchView('settings')" id="modeBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#161b30] border border-cyan-500/30 text-cyan-300" title="WiFi & Residential Tunnel Info">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="modeBadgeText">Connecting...</span>
+        </button>
+      </div>
+
+      <form onsubmit="submitFullSearch(event)" class="flex-1 max-w-xl relative">
+        <input id="globalSearch" type="text" autocomplete="off" placeholder="Search movies, series, live TV, sports..."
+          class="w-full bg-[#0f1221] border border-indigo-500/25 rounded-full pl-10 pr-9 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400" />
+        <svg class="w-4 h-4 text-cyan-400 absolute left-3.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="hidden z-10 absolute right-3 top-2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
+        <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-2 bg-[#0f1221] border border-indigo-500/30 rounded-xl shadow-2xl overflow-hidden z-50"></div>
+      </form>
+
+      <div class="flex items-center gap-2 shrink-0 relative">
+        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-indigo-600/20 border-indigo-500/40 text-cyan-300" title="Popup & Redirect Blocker">
+          <span>Shield</span>
+          <span id="adsPillDot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        </button>
+
+        <button id="headerSpoilerBtn" onclick="toggleSpoilerMode()" class="hidden sm:flex px-2.5 py-1.5 rounded-full text-xs font-bold border transition items-center gap-1.5 bg-[#161b30] border-white/10 text-slate-300" title="Spoiler Mode">
+          <span>👁️ Spoilers</span>
+        </button>
+
+        <button onclick="toggleWideMode()" id="wideModeBtn" class="hidden md:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="Full-Width Mode">
+          ⛶ Wide
+        </button>
+
+        <button onclick="toggleProfileMenu()" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-white relative" title="Preferences & Lists">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0114 0"/></svg>
+          <span id="favBadgeDot" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full fubu-gradient text-[10px] font-black flex items-center justify-center">0</span>
+        </button>
+
+        <div id="profileMenu" class="hidden absolute right-0 top-12 w-64 bg-[#0f1221] border border-indigo-500/30 rounded-xl shadow-2xl p-2 z-50 text-xs space-y-1">
+          <div class="px-3 py-2 flex items-center justify-between rounded-lg hover:bg-white/5 cursor-pointer" onclick="toggleSpoilerMode()">
+            <span class="font-semibold flex items-center gap-2">👁️ Spoiler mode</span>
+            <span id="spoilerTogglePill" class="px-2 py-0.5 rounded-full font-bold bg-slate-800 text-slate-400">OFF</span>
+          </div>
+          <div class="px-3 py-2 flex items-center justify-between rounded-lg hover:bg-white/5 cursor-pointer" onclick="togglePopupShield()">
+            <span class="font-semibold flex items-center gap-2">🛡️ Popup redirect shield</span>
+            <span id="shieldMenuPill" class="px-2 py-0.5 rounded-full font-bold bg-cyan-500 text-black">ON</span>
+          </div>
+          <hr class="border-white/10 my-1" />
+          <button onclick="switchView('continue'); toggleProfileMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 font-medium flex items-center justify-between">
+            <span>▶️ Continue Watching</span>
+            <span class="text-slate-400" id="cwCount">0</span>
+          </button>
+          <button onclick="switchView('history'); toggleProfileMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 font-medium flex items-center justify-between">
+            <span>🕒 History</span>
+            <span class="text-slate-400" id="histCount">0</span>
+          </button>
+          <button onclick="switchView('favorites'); toggleProfileMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 font-medium flex items-center justify-between">
+            <span>❤️ Favorites</span>
+            <span class="px-1.5 py-0.5 rounded fubu-gradient text-white font-bold" id="favCountMenu">0</span>
+          </button>
+          <button onclick="switchView('settings'); toggleProfileMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 font-medium flex items-center justify-between">
+            <span>⚙️ WiFi, Tunnel & Sync Settings</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="topNavPills" class="px-3 sm:px-5 py-1.5 border-t border-white/5 flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
+
+    <div id="sportsTicker" class="bg-[#0b0e1a] border-t border-indigo-500/15 px-3 sm:px-5 py-1.5 flex items-center gap-3 overflow-x-auto no-scrollbar text-xs">
+      <span class="font-bold text-cyan-400 shrink-0 uppercase tracking-wider">Live Scores</span>
+      <div id="tickerItems" class="flex items-center gap-2"></div>
+    </div>
+  </header>
+
+  <!-- COLLAPSIBLE LEFT DRAWER -->
+  <div id="drawerOverlay" class="fixed inset-0 bg-black/75 z-50 hidden" onclick="toggleDrawer(false)"></div>
+  <aside id="navDrawer" class="fixed top-0 left-0 bottom-0 w-72 bg-[#0f1221] border-r border-indigo-500/20 z-50 transform -translate-x-full transition-transform duration-200 p-5 flex flex-col justify-between">
+    <div>
+      <div class="flex items-center justify-between mb-6">
+        <span class="font-black text-lg tracking-tight"><span class="text-cyan-400">FUBU</span>STREAMS</span>
+        <button onclick="toggleDrawer(false)" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15">✕</button>
+      </div>
+      <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
+    </div>
+    <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v11.0</div>
+      Verified Multi-Source Sports & TV • Resilient HLS Recovery • IMDb/TMDB Search • 4-Cam MultiView.
+    </div>
+  </aside>
+
+  <!-- SIDE-BY-SIDE PLAYER -->
+  <section id="playerSection" class="hidden bg-[#05060b] border-b border-indigo-500/25">
+    <div id="playerContainer" class="max-w-[1600px] mx-auto px-3 sm:px-5 py-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 flex flex-col">
+          <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-indigo-500/30 shadow-2xl">
+            <iframe id="mainIframe" class="w-full h-full border-0"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; gyroscope"
+              allowfullscreen></iframe>
+            <video id="hlsVideoPlayer" class="hidden w-full h-full bg-black object-contain" controls playsinline webkit-playsinline crossorigin="anonymous"></video>
+            <div id="streamStatusPill" class="hidden absolute top-3 left-3 z-20 px-3 py-1 rounded-full bg-[#0f1221]/90 border border-cyan-400/40 text-[11px] font-bold text-cyan-300 pointer-events-none">Connecting...</div>
+            <button id="unmutePill" onclick="unmuteMainVideo()" class="hidden absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full fubu-gradient text-white text-xs font-black shadow-lg">🔇 Tap to Unmute</button>
+            <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/50 via-transparent to-transparent">
+              <span class="px-4 py-1.5 rounded-full bg-[#0f1221]/95 border border-cyan-400/50 text-xs font-bold text-cyan-300">🛡️ Tap once to start & block popup ad</span>
+            </div>
+          </div>
+          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <div class="flex items-center gap-2">
+              <span id="playerBadge" class="px-2 py-0.5 rounded fubu-gradient text-white font-black uppercase">LIVE</span>
+              <span id="playerTitle" class="font-bold text-white text-sm">Loading...</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold" title="Auto-switch if stream stalls">⚡ Failover: ON</button>
+              <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">🔊 +6dB</button>
+              <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">📐 Fit</button>
+              <button id="pipBtn" onclick="togglePip()" class="hidden px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">⧉ PiP</button>
+              <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">CH +</button>
+              <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-semibold">↗ Direct Tab</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-[#0f1221] border border-indigo-500/20 rounded-xl p-3.5 flex flex-col gap-3.5 max-h-[580px] overflow-y-auto no-scrollbar">
+          <div class="grid grid-cols-7 gap-1.5">
+            <button onclick="restartCurrentStream()" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 flex justify-center" title="Reload Server">↺</button>
+            <button onclick="playNextEpisode()" id="nextEpBtn" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-white flex justify-center" title="Next Episode">⏭</button>
+            <button onclick="fullscreenPlayer()" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 flex justify-center" title="Fullscreen">⛶</button>
+            <button onclick="favoriteCurrentItem()" id="playerFavBtn" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 flex justify-center" title="Favorite">♡</button>
+            <button onclick="shareCurrentItem()" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 flex justify-center" title="Share">⤴</button>
+            <button onclick="addToMultiViewFromCurrent()" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 flex justify-center" title="Send to MultiView">⊞</button>
+            <button onclick="closePlayer()" class="p-2 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white font-bold flex justify-center" title="Close Player">✕</button>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+              <span>Sources <span class="px-1.5 py-0.5 rounded fubu-gradient text-white text-[9px] ml-1">MULTI-ENGINE</span></span>
+              <span class="text-cyan-400">Switch if slow</span>
+            </div>
+            <div id="serverLinksContainer" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-[#161b30] border border-white/5 space-y-2">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Now Watching</div>
+            <div class="font-bold text-sm text-white truncate" id="nowWatchingTitle">Stream</div>
+            <div class="grid grid-cols-3 gap-2 text-center pt-1">
+              <div class="bg-[#0f1221] rounded-lg p-1.5">
+                <div class="text-xs font-black text-cyan-400" id="nwStat1">HD</div>
+                <div class="text-[9px] text-slate-400 uppercase" id="nwLabel1">Quality</div>
+              </div>
+              <div class="bg-[#0f1221] rounded-lg p-1.5">
+                <div class="text-xs font-black text-white" id="nwStat2">60m</div>
+                <div class="text-[9px] text-slate-400 uppercase" id="nwLabel2">Duration</div>
+              </div>
+              <div class="bg-[#0f1221] rounded-lg p-1.5">
+                <div class="text-xs font-black text-indigo-400" id="nwStat3">--:--</div>
+                <div class="text-[9px] text-slate-400 uppercase" id="nwLabel3">Ends At</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="playerEpisodesSection" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-slate-400">Episodes</span>
+              <select id="playerSeasonSelect" onchange="changePlayerSeason(this.value)" class="bg-[#161b30] border border-white/10 rounded px-2 py-1 text-xs font-bold"></select>
+            </div>
+            <div id="playerEpisodesList" class="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="mainContent" class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-6 space-y-9"></main>
+
+  <script>
+    const legacyWatchlist = JSON.parse(localStorage.getItem('fubu_watchlist') || '[]');
+    let savedFavs = JSON.parse(localStorage.getItem('fubu_favorites') || '[]');
+    let hlsInstance = null;
+    let audioCtx = null;
+    let gainNode = null;
+    let failoverTimer = null;
+    let itemRegistry = {};
+
+    let state = {
+      view: 'home',
+      channels: [],
+      channelSearch: '',
+      liveCategory: 'All',
+      sports: [],
+      sportsFilter: 'ALL',
+      catalog: [],
+      healthInfo: { mode: 'Connecting...', lanUrl: '' },
+      detailItem: null,
+      detailEpisodes: [],
+      detailSeason: 1,
+      favorites: savedFavs,
+      continueWatching: JSON.parse(localStorage.getItem('fubu_cw') || '[]'),
+      history: JSON.parse(localStorage.getItem('fubu_history') || '[]'),
+      watchedEpisodes: JSON.parse(localStorage.getItem('fubu_watched_eps') || '{}'),
+      multiViewSlots: JSON.parse(localStorage.getItem('fubu_multiview') || '[null,null,null,null]'),
+      soloAudioSlot: -1,
+      currentStream: null,
+      tunnelUrl: localStorage.getItem('fubu_tunnel_url') || '',
+      autoFailover: true,
+      shieldOn: JSON.parse(localStorage.getItem('fubu_shield') ?? 'true'),
+      spoilerMode: JSON.parse(localStorage.getItem('fubu_spoiler') ?? 'false'),
+      boostOn: false,
+      aspectMode: 'contain',
+      wideMode: false,
+      top10Tab: 'all',
+      selectedNetwork: 'All',
+      epgCategory: 'All',
+      filterGenre: 'All',
+      filterCountry: 'All',
+      filterYear: 'All',
+      filterSort: 'recent',
+      displayMode: 'grid'
+    };
+
+    function registerItem(item) {
+      if (item && item.id) itemRegistry[String(item.id)] = item;
+      return String(item.id);
+    }
+
+    function posterImg(item) {
+      const svgFallback = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="100%" height="100%" fill="#0f1221"/><text x="50%" y="48%" fill="#06b6d4" font-family="sans-serif" font-weight="900" font-size="22" text-anchor="middle">${item.network || 'FUBU'}</text><text x="50%" y="56%" fill="#ffffff" font-family="sans-serif" font-weight="700" font-size="16" text-anchor="middle">${(item.title || '').slice(0, 22)}</text></svg>`)}`;
+      return `<img src="${item.poster || item.backdrop || svgFallback}" onerror="this.onerror=null;this.src='${svgFallback}'" alt="${(item.title || '').replace(/"/g, '&quot;')}" class="w-full h-full object-cover" loading="lazy" />`;
+    }
+
+    // Strict Anti-Popup & Stake.com Redirect Guard
+    let allowIntentionalTab = false;
+    const nativeOpen = window.open;
+    window.open = function(url) {
+      if (allowIntentionalTab && url && url.startsWith('http')) {
+        allowIntentionalTab = false;
+        return nativeOpen.call(window, url, '_blank');
+      }
+      return null;
+    };
+    document.addEventListener('click', (e) => {
+      const anchor = e.target.closest('a[target="_blank"]');
+      if (e.target.closest('#directOpenBtn')) {
+        allowIntentionalTab = true;
+      } else if (anchor && state.shieldOn) {
+        e.preventDefault();
+      }
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        toggleDrawer(false);
+        toggleProfileMenu(false);
+        document.getElementById('searchDropdown').classList.add('hidden');
+      }
+    });
+
+    function toggleDrawer(open) {
+      const drawer = document.getElementById('navDrawer');
+      const overlay = document.getElementById('drawerOverlay');
+      if (open) {
+        drawer.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+      } else {
+        drawer.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function toggleProfileMenu(force) {
+      const menu = document.getElementById('profileMenu');
+      if (typeof force === 'boolean') menu.classList.toggle('hidden', !force);
+      else menu.classList.toggle('hidden');
+    }
+
+    function toggleSpoilerMode() {
+      state.spoilerMode = !state.spoilerMode;
+      localStorage.setItem('fubu_spoiler', JSON.stringify(state.spoilerMode));
+      updateHeaderBadges();
+      renderView();
+    }
+
+    function toggleWideMode() {
+      state.wideMode = !state.wideMode;
+      document.getElementById('mainContent').classList.toggle('max-w-[1600px]', !state.wideMode);
+      document.getElementById('playerContainer').classList.toggle('max-w-[1600px]', !state.wideMode);
+      document.getElementById('wideModeBtn').classList.toggle('fubu-gradient', state.wideMode);
+    }
+
+    function togglePopupShield() {
+      state.shieldOn = !state.shieldOn;
+      localStorage.setItem('fubu_shield', JSON.stringify(state.shieldOn));
+      updateHeaderBadges();
+      if (!state.shieldOn) document.getElementById('clickShieldOverlay').classList.add('hidden');
+    }
+
+    function toggleAutoFailover() {
+      state.autoFailover = !state.autoFailover;
+      const btn = document.getElementById('autoFailoverBtn');
+      btn.textContent = state.autoFailover ? '⚡ Failover: ON' : '⚡ Failover: OFF';
+      btn.className = state.autoFailover
+        ? 'px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold'
+        : 'px-2.5 py-1 rounded bg-[#161b30] text-slate-400 font-bold';
+    }
+
+    function absorbAdClick() {
+      document.getElementById('clickShieldOverlay').classList.add('hidden');
+    }
+
+    function toggleAudioBoost() {
+      state.boostOn = !state.boostOn;
+      const btn = document.getElementById('boostBtn');
+      btn.classList.toggle('fubu-gradient', state.boostOn);
+      btn.textContent = state.boostOn ? '🔊 +6dB ON' : '🔊 +6dB';
+
+      const video = document.getElementById('hlsVideoPlayer');
+      try {
+        if (!audioCtx && video) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContext();
+          const source = audioCtx.createMediaElementSource(video);
+          gainNode = audioCtx.createGain();
+          source.connect(gainNode);
+          gainNode.connect(audioCtx.destination);
+        }
+        if (gainNode) gainNode.gain.value = state.boostOn ? 2.0 : 1.0;
+      } catch (_) {}
+    }
+
+    function applyAspectRatio() {
+      const video = document.getElementById('hlsVideoPlayer');
+      const iframe = document.getElementById('mainIframe');
+      const btn = document.getElementById('aspectBtn');
+      if (state.aspectMode === 'cover') {
+        video.style.objectFit = 'cover';
+        iframe.style.transform = 'scale(1.08)';
+        btn.textContent = '📐 Fill';
+      } else if (state.aspectMode === 'zoom') {
+        video.style.objectFit = 'fill';
+        iframe.style.transform = 'scale(1.18)';
+        btn.textContent = '📐 Zoom';
+      } else {
+        video.style.objectFit = 'contain';
+        iframe.style.transform = 'scale(1)';
+        btn.textContent = '📐 Fit';
+      }
+    }
+
+    function cycleAspectRatio() {
+      state.aspectMode = state.aspectMode === 'contain' ? 'cover' : state.aspectMode === 'cover' ? 'zoom' : 'contain';
+      applyAspectRatio();
+    }
+
+    async function togglePip() {
+      const video = document.getElementById('hlsVideoPlayer');
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (video && !video.classList.contains('hidden')) {
+        await video.requestPictureInPicture().catch(() => {});
+      }
+    }
+
+    function renderNavigationBars() {
+      const navItems = [
+        { id: 'home', label: 'Home', icon: '🏠' },
+        { id: 'sports', label: 'Live Sports', icon: '🏀' },
+        { id: 'livetv', label: 'Live TV', icon: '📺' },
+        { id: 'tvguide', label: 'TV Guide', icon: '📅' },
+        { id: 'multiview', label: '4-Cam MultiView', icon: '⊞' },
+        { id: 'movies', label: 'Movies', icon: '🎬' },
+        { id: 'series', label: 'Series', icon: '🎞️' },
+        { id: 'favorites', label: `Favorites (${state.favorites.length})`, icon: '❤️' },
+        { id: 'settings', label: 'Settings', icon: '⚙️' }
+      ];
+
+      document.getElementById('topNavPills').innerHTML = navItems.map(n => `
+        <button onclick="switchView('${n.id}')"
+          class="shrink-0 px-3 py-1 rounded-full text-xs font-bold transition ${state.view === n.id ? 'fubu-gradient text-white shadow' : 'bg-white/5 hover:bg-indigo-600/30 text-slate-300'}">
+          ${n.id === 'sports' ? '● ' : ''}${n.label}
+        </button>
+      `).join('');
+
+      document.getElementById('drawerNavList').innerHTML = navItems.map(n => `
+        <button onclick="toggleDrawer(false); switchView('${n.id}');"
+          class="w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-3 transition ${state.view === n.id ? 'fubu-gradient text-white font-bold' : 'hover:bg-indigo-600/25 text-slate-200'}">
+          <span>${n.icon}</span><span>${n.label}</span>
+        </button>
+      `).join('');
+    }
+
+    function updateHeaderBadges() {
+      renderNavigationBars();
+      document.getElementById('favCountMenu').textContent = state.favorites.length;
+      document.getElementById('cwCount').textContent = state.continueWatching.length;
+      document.getElementById('histCount').textContent = state.history.length;
+      const dot = document.getElementById('favBadgeDot');
+      dot.textContent = state.favorites.length;
+      dot.classList.toggle('hidden', state.favorites.length === 0);
+
+      document.getElementById('adsPillDot').className = `w-2 h-2 rounded-full ${state.shieldOn ? 'bg-cyan-400' : 'bg-slate-600'}`;
+      const spBtn = document.getElementById('headerSpoilerBtn');
+      spBtn.className = state.spoilerMode
+        ? 'hidden sm:flex px-2.5 py-1.5 rounded-full text-xs font-bold border items-center gap-1.5 fubu-gradient border-transparent text-white'
+        : 'hidden sm:flex px-2.5 py-1.5 rounded-full text-xs font-bold border items-center gap-1.5 bg-[#161b30] border-white/10 text-slate-300';
+
+      const spPill = document.getElementById('spoilerTogglePill');
+      spPill.textContent = state.spoilerMode ? 'ON' : 'OFF';
+      spPill.className = state.spoilerMode ? 'px-2 py-0.5 rounded-full font-bold bg-cyan-500 text-black' : 'px-2 py-0.5 rounded-full font-bold bg-slate-800 text-slate-400';
+
+      const shPill = document.getElementById('shieldMenuPill');
+      shPill.textContent = state.shieldOn ? 'ON' : 'OFF';
+      shPill.className = state.shieldOn ? 'px-2 py-0.5 rounded-full font-bold bg-cyan-500 text-black' : 'px-2 py-0.5 rounded-full font-bold bg-slate-800 text-slate-400';
+    }
+
+    function isFavorited(id) { return state.favorites.some(f => String(f.id) === String(id)); }
+
+    function toggleFavoriteById(id) {
+      const item = itemRegistry[String(id)];
+      if (!item) return;
+      const idx = state.favorites.findIndex(f => String(f.id) === String(id));
+      if (idx >= 0) {
+        state.favorites.splice(idx, 1);
+      } else {
+        state.favorites.unshift(item);
+        if (!state.catalog.some(c => String(c.id) === String(id))) {
+          state.catalog.unshift(item);
+        }
+      }
+      localStorage.setItem('fubu_favorites', JSON.stringify(state.favorites));
+      updateHeaderBadges();
+      renderView();
+    }
+
+    function favoriteCurrentItem() {
+      if (state.currentStream?.item) {
+        toggleFavoriteById(state.currentStream.item.id);
+        document.getElementById('playerFavBtn').textContent = isFavorited(state.currentStream.item.id) ? '❤️' : '♡';
+      }
+    }
+
+    function shareCurrentItem() {
+      if (navigator.clipboard) navigator.clipboard.writeText(window.location.href);
+      alert('Fubustreams link copied!');
+    }
+
+    async function openDetailsById(id, resumeSaved = false) {
+      const item = itemRegistry[String(id)];
+      if (!item) return;
+      state.detailItem = item;
+      state.detailSeason = resumeSaved ? (item.lastSeason || 1) : 1;
+      state.detailEpisodes = [];
+      state.view = 'details';
+      renderView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (item.type === 'tv') {
+        const res = await fetch(`/api/episodes?mazeId=${item.mazeId || ''}&title=${encodeURIComponent(item.title)}`);
+        const data = await res.json();
+        state.detailEpisodes = data.episodes || [];
+        renderView();
+      }
+    }
+
+    function resolveStreamUrl(linkObj) {
+      if (linkObj.isProxy && state.tunnelUrl) {
+        const cleanTunnel = state.tunnelUrl.replace(/\/$/, '');
+        return `${cleanTunnel}/api/stream-frame?url=${encodeURIComponent(linkObj.directUrl)}`;
+      }
+      return linkObj.url;
+    }
+
+    function playChannelByIndex(idx) {
+      const ch = state.channels[idx];
+      if (!ch) return;
+      state.currentStream = { kind: 'live', title: ch.name, links: ch.links, badge: `LIVE TV • CH ${ch.id}`, activeIdx: 0, channelIndex: idx, runtime: 60 };
+      openPlayerUI();
+    }
+
+    function playSportsByIndex(idx) {
+      const ev = state.sports[idx];
+      if (!ev) return;
+      state.currentStream = { kind: 'live', title: ev.title, links: ev.links, badge: `${ev.sport} • ${ev.network || 'LIVE'}`, activeIdx: 0, channelIndex: -1, runtime: 150 };
+      openPlayerUI();
+    }
+
+    function nextChannel() {
+      if (!state.channels.length) return;
+      const nextIdx = ((state.currentStream?.channelIndex ?? -1) + 1) % state.channels.length;
+      playChannelByIndex(nextIdx);
+    }
+
+    async function playVodById(id, season = 1, episode = 1) {
+      const item = itemRegistry[String(id)];
+      if (!item) return;
+      const epObj = state.detailEpisodes.find(e => e.season == season && e.number == episode) || null;
+      const res = await fetch(`/api/vod-links?type=${item.type}&tmdbId=${item.tmdbId || item.id}&imdbId=${item.imdbId || ''}&season=${season}&episode=${episode}`);
+      const data = await res.json();
+      const labelTitle = item.type === 'tv'
+        ? `${item.title} • S${season} E${episode}${epObj ? ': ' + epObj.name : ''}`
+        : item.title;
+
+      if (item.type === 'tv') {
+        state.watchedEpisodes[`${item.id}-S${season}E${episode}`] = true;
+        localStorage.setItem('fubu_watched_eps', JSON.stringify(state.watchedEpisodes));
+      }
+      const updatedItem = { ...item, lastSeason: season, lastEpisode: episode };
+      registerItem(updatedItem);
+
+      state.continueWatching = [
+        updatedItem,
+        ...state.continueWatching.filter(c => String(c.id) !== String(item.id))
+      ].slice(0, 20);
+      state.history = [{ ...updatedItem, watchedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }, ...state.history].slice(0, 40);
+      localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      localStorage.setItem('fubu_history', JSON.stringify(state.history));
+      updateHeaderBadges();
+
+      state.currentStream = {
+        kind: 'vod',
+        item: updatedItem,
+        season,
+        episode,
+        runtime: epObj?.runtime || (item.type === 'tv' ? 30 : 120),
+        title: labelTitle,
+        links: data.links,
+        badge: item.type === 'tv' ? `S${season} • E${episode}` : 'MOVIE',
+        activeIdx: 0
+      };
+      openPlayerUI();
+    }
+
+    function toggleEpisodeWatched(itemId, season, epNum, e) {
+      e.stopPropagation();
+      const k = `${itemId}-S${season}E${epNum}`;
+      if (state.watchedEpisodes[k]) delete state.watchedEpisodes[k];
+      else state.watchedEpisodes[k] = true;
+      localStorage.setItem('fubu_watched_eps', JSON.stringify(state.watchedEpisodes));
+      renderView();
+    }
+
+    function playNextEpisode() {
+      const cur = state.currentStream;
+      if (!cur || cur.kind !== 'vod' || cur.item.type !== 'tv') return;
+      const nextEpNum = Number(cur.episode) + 1;
+      playVodById(cur.item.id, cur.season, nextEpNum);
+    }
+
+    function openPlayerUI() {
+      const cur = state.currentStream;
+      if (!cur || !cur.links?.length) return;
+      const sec = document.getElementById('playerSection');
+      sec.classList.remove('hidden');
+      document.getElementById('playerTitle').textContent = cur.title;
+      document.getElementById('nowWatchingTitle').textContent = cur.title;
+      document.getElementById('playerBadge').textContent = cur.badge;
+      document.getElementById('chPlusBtn').classList.toggle('hidden', cur.kind !== 'live');
+      document.getElementById('playerFavBtn').textContent = cur.item && isFavorited(cur.item.id) ? '❤️' : '♡';
+
+      if (cur.kind === 'live') {
+        document.getElementById('nwStat1').textContent = 'LIVE';
+        document.getElementById('nwLabel1').textContent = 'Status';
+        document.getElementById('nwStat2').textContent = 'HD';
+        document.getElementById('nwLabel2').textContent = 'Feed';
+        document.getElementById('nwStat3').textContent = `${cur.links.length} Sources`;
+        document.getElementById('nwLabel3').textContent = 'Engines';
+      } else {
+        const mins = cur.runtime || 30;
+        const end = new Date(Date.now() + mins * 60000);
+        document.getElementById('nwStat1').textContent = `S${cur.season}E${cur.episode}`;
+        document.getElementById('nwLabel1').textContent = 'Current';
+        document.getElementById('nwStat2').textContent = `${mins} min`;
+        document.getElementById('nwLabel2').textContent = 'Runtime';
+        document.getElementById('nwStat3').textContent = end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('nwLabel3').textContent = 'Ends At';
+      }
+
+      const epSec = document.getElementById('playerEpisodesSection');
+      if (cur.kind === 'vod' && cur.item.type === 'tv' && state.detailEpisodes.length > 0) {
+        epSec.classList.remove('hidden');
+        const seasons = [...new Set(state.detailEpisodes.map(e => e.season))];
+        document.getElementById('playerSeasonSelect').innerHTML = seasons.map(s => `<option value="${s}" ${s == cur.season ? 'selected' : ''}>Season ${s}</option>`).join('');
+        renderPlayerEpisodeList(cur.season);
+      } else {
+        epSec.classList.add('hidden');
+      }
+
+      renderServerPills();
+      loadServerIndex(0);
+      sec.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function renderPlayerEpisodeList(seasonNum) {
+      const eps = state.detailEpisodes.filter(e => e.season == seasonNum);
+      document.getElementById('playerEpisodesList').innerHTML = eps.map(ep => `
+        <button onclick="playVodById('${state.currentStream.item.id}', ${ep.season}, ${ep.number})"
+          class="w-full text-left p-2 rounded-lg text-xs flex items-center justify-between gap-2 ${ep.number == state.currentStream.episode && ep.season == state.currentStream.season ? 'fubu-gradient text-white font-bold' : 'bg-[#161b30] hover:bg-indigo-600/30 text-slate-200'}">
+          <span class="truncate">${ep.number}. ${ep.name}</span>
+          <span class="text-[10px] opacity-80 shrink-0">${ep.runtime}m</span>
+        </button>
+      `).join('');
+    }
+
+    function changePlayerSeason(s) { renderPlayerEpisodeList(Number(s)); }
+
+    function renderServerPills() {
+      const cur = state.currentStream;
+      document.getElementById('serverLinksContainer').innerHTML = cur.links.map((link, i) => `
+        <button onclick="loadServerIndex(${i})"
+          class="px-2.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 truncate ${i === cur.activeIdx ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600/30 text-slate-300'}">
+          <span class="w-4 h-4 rounded bg-black/30 text-[10px] flex items-center justify-center shrink-0">${i + 1}</span>
+          <span class="truncate">${link.label}</span>
+        </button>
+      `).join('');
+    }
+
+    let hlsStatusHideTimer = null;
+    let hlsDomainFallbackIdx = 0;
+
+    function setStreamStatus(msg, autoHide = false) {
+      clearTimeout(hlsStatusHideTimer);
+      const pill = document.getElementById('streamStatusPill');
+      if (!pill) return;
+      if (!msg) {
+        pill.classList.add('hidden');
+        return;
+      }
+      pill.textContent = msg;
+      pill.classList.remove('hidden');
+      if (autoHide) {
+        hlsStatusHideTimer = setTimeout(() => pill.classList.add('hidden'), 2400);
+      }
+    }
+
+    function unmuteMainVideo() {
+      const video = document.getElementById('hlsVideoPlayer');
+      if (!video) return;
+      video.muted = false;
+      video.volume = 1.0;
+      video.play().catch(() => {});
+      document.getElementById('unmutePill').classList.add('hidden');
+    }
+
+    function attemptAutoplay(video) {
+      if (!video) return;
+      const unmutePill = document.getElementById('unmutePill');
+      video.muted = false;
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.then(() => {
+          unmutePill.classList.add('hidden');
+        }).catch(() => {
+          video.muted = true;
+          video.play().then(() => {
+            unmutePill.classList.remove('hidden');
+          }).catch(() => {});
+        });
+      }
+    }
+
+    function triggerFailover(cur, idx, reason) {
+      clearTimeout(failoverTimer);
+      if (state.currentStream !== cur) return;
+      if (state.autoFailover && cur.links[idx + 1]) {
+        setStreamStatus(`${reason} — switching to ${cur.links[idx + 1].label}...`, false);
+        loadServerIndex(idx + 1);
+      } else {
+        setStreamStatus(`${reason} — try another source`, false);
+      }
+    }
+
+    function loadServerIndex(idx) {
+      clearTimeout(failoverTimer);
+      clearTimeout(hlsStatusHideTimer);
+      const cur = state.currentStream;
+      if (!cur || !cur.links || !cur.links[idx]) return;
+      cur.activeIdx = idx;
+      const linkObj = cur.links[idx];
+      const finalUrl = resolveStreamUrl(linkObj);
+      const iframe = document.getElementById('mainIframe');
+      const video = document.getElementById('hlsVideoPlayer');
+      const pipBtn = document.getElementById('pipBtn');
+      const unmutePill = document.getElementById('unmutePill');
+
+      document.getElementById('clickShieldOverlay').classList.toggle('hidden', !(state.shieldOn && cur.kind === 'vod'));
+      unmutePill.classList.add('hidden');
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      video.onerror = null;
+      video.onplaying = null;
+      video.onloadeddata = null;
+
+      if (linkObj.isHls) {
+        iframe.classList.add('hidden');
+        iframe.src = 'about:blank';
+        video.classList.remove('hidden');
+        pipBtn.classList.remove('hidden');
+        setStreamStatus(`Connecting ${linkObj.label}...`, false);
+
+        let networkRetries = 0;
+        let mediaRetries = 0;
+        let playbackStarted = false;
+
+        const markPlaying = () => {
+          playbackStarted = true;
+          clearTimeout(failoverTimer);
+          setStreamStatus(`● LIVE • ${linkObj.label}`, true);
+        };
+        video.onplaying = markPlaying;
+        video.onloadeddata = () => {
+          if (!playbackStarted) clearTimeout(failoverTimer);
+        };
+
+        // 12-second startup watchdog: auto-failover if stream stalls on load
+        failoverTimer = setTimeout(() => {
+          if (!playbackStarted && video.readyState < 2 && state.currentStream === cur && cur.activeIdx === idx) {
+            triggerFailover(cur, idx, 'Stream timed out');
+          }
+        }, 12000);
+
+        if (window.Hls && Hls.isSupported()) {
+          hlsInstance = new Hls({
+            enableWorker: true,
+            lowLatencyMode: false,
+            backBufferLength: 30,
+            maxBufferLength: 30,
+            manifestLoadingTimeOut: 8000,
+            manifestLoadingMaxRetry: 2,
+            levelLoadingTimeOut: 8000,
+            fragLoadingTimeOut: 10000,
+            fragLoadingMaxRetry: 3
+          });
+          hlsInstance.loadSource(finalUrl);
+          hlsInstance.attachMedia(video);
+          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => attemptAutoplay(video));
+          hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+            if (!data.fatal || state.currentStream !== cur || cur.activeIdx !== idx) return;
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
+              networkRetries++;
+              setStreamStatus(`Recovering network (${networkRetries}/2)...`, false);
+              setTimeout(() => {
+                if (hlsInstance && state.currentStream === cur && cur.activeIdx === idx) {
+                  hlsInstance.startLoad();
+                }
+              }, 700 * networkRetries);
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 2) {
+              mediaRetries++;
+              setStreamStatus(`Recovering media (${mediaRetries}/2)...`, false);
+              if (mediaRetries === 2) hlsInstance.swapAudioCodec();
+              hlsInstance.recoverMediaError();
+            } else {
+              triggerFailover(cur, idx, 'HLS stream error');
+            }
+          });
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = finalUrl;
+          video.onerror = () => triggerFailover(cur, idx, 'Native HLS error');
+          attemptAutoplay(video);
+        } else {
+          triggerFailover(cur, idx, 'HLS unsupported');
+        }
+      } else {
+        video.classList.add('hidden');
+        pipBtn.classList.add('hidden');
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        iframe.classList.remove('hidden');
+        hlsDomainFallbackIdx = 0;
+        const domainCandidates = Array.isArray(linkObj.fallbackDomains) && linkObj.fallbackDomains.length
+          ? linkObj.fallbackDomains
+          : [finalUrl];
+        setStreamStatus(`Mirror: ${linkObj.label}`, true);
+        iframe.onerror = () => {
+          if (hlsDomainFallbackIdx + 1 < domainCandidates.length) {
+            hlsDomainFallbackIdx++;
+            setStreamStatus(`Switching mirror domain (${hlsDomainFallbackIdx + 1}/${domainCandidates.length})...`, false);
+            iframe.src = domainCandidates[hlsDomainFallbackIdx];
+          } else {
+            triggerFailover(cur, idx, 'Mirror unreachable');
+          }
+        };
+        iframe.src = finalUrl;
+      }
+
+      applyAspectRatio();
+      document.getElementById('directOpenBtn').href = linkObj.directUrl || finalUrl;
+      renderServerPills();
+    }
+
+    function restartCurrentStream() { if (state.currentStream) loadServerIndex(state.currentStream.activeIdx); }
+    function fullscreenPlayer() {
+      const video = document.getElementById('hlsVideoPlayer');
+      const iframe = document.getElementById('mainIframe');
+      const el = !video.classList.contains('hidden') ? video : iframe;
+      if (el.requestFullscreen) el.requestFullscreen();
+    }
+    function closePlayer() {
+      clearTimeout(failoverTimer);
+      clearTimeout(hlsStatusHideTimer);
+      if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+      const video = document.getElementById('hlsVideoPlayer');
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      document.getElementById('unmutePill').classList.add('hidden');
+      setStreamStatus('');
+      document.getElementById('mainIframe').src = 'about:blank';
+      document.getElementById('playerSection').classList.add('hidden');
+    }
+
+    function saveMultiView() {
+      localStorage.setItem('fubu_multiview', JSON.stringify(state.multiViewSlots));
+    }
+
+    function addToMultiViewFromCurrent() {
+      if (!state.currentStream) return;
+      const emptyIdx = state.multiViewSlots.findIndex(s => s === null);
+      const slot = emptyIdx >= 0 ? emptyIdx : 0;
+      const chMatch = state.channels.find(c => c.name === state.currentStream.title);
+      state.multiViewSlots[slot] = chMatch
+        ? { title: chMatch.name, links: chMatch.links, linkIdx: state.currentStream.activeIdx }
+        : { title: state.currentStream.title, links: state.currentStream.links, linkIdx: state.currentStream.activeIdx };
+      saveMultiView();
+      switchView('multiview');
+    }
+
+    function switchView(view) {
+      state.view = view;
+      renderView();
+    }
+
+    async function testResidentialTunnel() {
+      const url = document.getElementById('tunnelInput').value.trim().replace(/\/$/, '');
+      if (!url) return alert('Enter a tunnel URL first.');
+      try {
+        const r = await fetch(`${url}/api/health`);
+        const d = await r.json();
+        alert(`✅ Connected to Residential Tunnel! Mode: ${d.mode}`);
+      } catch (_) {
+        alert('❌ Could not reach that Tunnel URL. Make sure cloudflared is running on your PC.');
+      }
+    }
+
+    function exportProfileJson() {
+      const data = JSON.stringify({
+        favorites: state.favorites,
+        continueWatching: state.continueWatching,
+        watchedEpisodes: state.watchedEpisodes,
+        tunnelUrl: state.tunnelUrl
+      });
+      if (navigator.clipboard) navigator.clipboard.writeText(data);
+      alert('Profile backup JSON copied to clipboard!');
+    }
+
+    function renderView() {
+      const main = document.getElementById('mainContent');
+      updateHeaderBadges();
+
+      if (state.view === 'settings') {
+        main.innerHTML = `
+          <div class="max-w-2xl space-y-5">
+            <h1 class="text-2xl font-black">Fubustreams WiFi, Tunnel & Sync Settings</h1>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/30 space-y-2">
+              <div class="font-bold text-sm text-cyan-400">TCL TV & Pixel 9 Pro XL WiFi Connection</div>
+              <p class="text-xs text-slate-300">Server Mode: <span class="font-bold text-white">${state.healthInfo.mode}</span></p>
+              ${state.healthInfo.lanUrl && !state.healthInfo.isVercel ? `<p class="text-xs text-emerald-400 font-mono">Open on your TCL TV or Phone WiFi: ${state.healthInfo.lanUrl}</p>` : ''}
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/25 space-y-3">
+              <div class="font-bold text-sm text-cyan-400">Residential Cloudflare Tunnel URL (v8.2 Anti-AWS Block)</div>
+              <p class="text-xs text-slate-400">When watching away from home on Vercel, enter your home PC's Cloudflare Tunnel URL (e.g. <code class="text-white">https://xxxx.trycloudflare.com</code>) to route Residential Tunnel links through your home IP.</p>
+              <div class="flex flex-wrap gap-2">
+                <input id="tunnelInput" type="url" value="${state.tunnelUrl}" placeholder="https://your-tunnel.trycloudflare.com"
+                  class="flex-1 bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
+                <button onclick="testResidentialTunnel()" class="px-3 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">Test</button>
+                <button onclick="state.tunnelUrl=document.getElementById('tunnelInput').value.trim();localStorage.setItem('fubu_tunnel_url',state.tunnelUrl);alert('Tunnel URL saved!');renderView()"
+                  class="px-4 py-2 rounded-lg fubu-gradient text-xs font-bold">Save</button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-sm">Spoiler Mode (Blur Episode Descriptions & Thumbs)</div>
+                <div class="text-xs text-slate-400">Hides episode plots until clicked.</div>
+              </div>
+              <button onclick="toggleSpoilerMode();renderView()" class="px-4 py-2 rounded-lg text-xs font-bold ${state.spoilerMode ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.spoilerMode ? 'ON' : 'OFF'}</button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-sm">Popup & Stake.com Redirect Shield</div>
+                <div class="text-xs text-slate-400">Blocks unauthorized pop-under tabs from video embeds.</div>
+              </div>
+              <button onclick="togglePopupShield();renderView()" class="px-4 py-2 rounded-lg text-xs font-bold ${state.shieldOn ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.shieldOn ? 'ON' : 'OFF'}</button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-sm">Cross-Device Profile Backup</div>
+                <div class="text-xs text-slate-400">Copy Favorites & Continue Watching data to clipboard.</div>
+              </div>
+              <button onclick="exportProfileJson()" class="px-4 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">📋 Copy Backup</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'tvguide') {
+        const nowHour = new Date().getHours();
+        const slots = [`${nowHour}:00`, `${(nowHour + 1) % 24}:00`, `${(nowHour + 2) % 24}:00`];
+        const cats = ['All', ...new Set(state.channels.map(c => c.category))];
+        const filteredCh = state.epgCategory === 'All' ? state.channels : state.channels.filter(c => c.category === state.epgCategory);
+
+        main.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h1 class="text-2xl font-black">Interactive 24/7 TV Guide</h1>
+              <div class="flex flex-wrap gap-1.5">
+                ${cats.map(c => `<button onclick="state.epgCategory='${c}';renderView()" class="px-3 py-1 rounded-full text-xs font-bold ${state.epgCategory===c?'fubu-gradient text-white':'bg-[#161b30] text-slate-300'}">${c}</button>`).join('')}
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-indigo-500/20 bg-[#0f1221]">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#161b30] text-cyan-300 uppercase">
+                  <tr>
+                    <th class="p-3">Channel</th>
+                    <th class="p-3">On Now (${slots[0]})</th>
+                    <th class="p-3">Up Next (${slots[1]})</th>
+                    <th class="p-3">Later (${slots[2]})</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-white/5">
+                  ${filteredCh.map(ch => {
+                    const globalIdx = state.channels.findIndex(x => x.name === ch.name);
+                    return `
+                    <tr onclick="playChannelByIndex(${globalIdx})" class="hover:bg-indigo-600/20 cursor-pointer">
+                      <td class="p-3 font-bold flex items-center gap-2.5">
+                        <span class="text-slate-500 font-mono w-8">${ch.id}</span>
+                        <img src="${ch.logo}" onerror="this.style.display='none'" class="h-5 w-10 object-contain" />
+                        <span>${ch.name}</span>
+                      </td>
+                      <td class="p-3 font-semibold text-white">Live ${ch.category} Broadcast <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px]">LIVE</span></td>
+                      <td class="p-3 text-slate-400">${ch.name} Prime Coverage</td>
+                      <td class="p-3 text-slate-500">${ch.name} Late Edition</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'details' && state.detailItem) {
+        const item = state.detailItem;
+        const itemId = registerItem(item);
+        const fav = isFavorited(itemId);
+        const seasons = [...new Set(state.detailEpisodes.map(e => e.season))];
+        const seasonEps = state.detailEpisodes.filter(e => e.season === state.detailSeason);
+        const watchedCount = seasonEps.filter(ep => state.watchedEpisodes[`${itemId}-S${ep.season}E${ep.number}`]).length;
+        const related = state.catalog.filter(c => String(c.id) !== itemId).slice(0, 8);
+
+        main.innerHTML = `
+          <div class="space-y-8">
+            <section class="relative rounded-2xl overflow-hidden border border-indigo-500/25 p-6 sm:p-10 min-h-[340px] flex items-end">
+              <img src="${item.backdrop || item.poster}" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover opacity-35" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#07080f] via-[#07080f]/80 to-transparent"></div>
+              <div class="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+                <div class="lg:col-span-8 space-y-3">
+                  <div class="flex items-center gap-4">
+                    <button onclick="switchView('home')" class="text-xs font-bold text-cyan-400 hover:underline">← Back to Browse</button>
+                    <button onclick="toggleSpoilerMode()" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${state.spoilerMode ? 'fubu-gradient text-white' : 'bg-white/10 text-slate-300'}">
+                      👁️ Spoilers: ${state.spoilerMode ? 'Hidden' : 'Visible'}
+                    </button>
+                  </div>
+                  <h1 class="text-3xl sm:text-5xl font-black tracking-tight">${item.title}</h1>
+                  <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                    <span class="text-emerald-400">${item.rating}</span>
+                    <span>• ${item.year}</span>
+                    <span class="px-2 py-0.5 rounded bg-white/10">${item.ageRating || 'TV-14'}</span>
+                    ${seasons.length ? `<span>• ${seasons.length} Seasons</span>` : ''}
+                    ${(item.genres || []).map(g => `<span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">${g}</span>`).join('')}
+                  </div>
+                  <p onclick="this.classList.add('revealed')" class="text-xs sm:text-sm text-slate-300 max-w-2xl ${state.spoilerMode ? 'spoiler-blur' : ''}">
+                    ${item.desc}
+                  </p>
+                  <div class="flex items-center gap-3 pt-2">
+                    <button onclick="playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})" class="px-6 py-2.5 rounded-xl fubu-gradient font-black text-sm shadow-lg shadow-indigo-500/30 flex items-center gap-2">▶ Play</button>
+                    <button onclick="toggleFavoriteById('${itemId}')" class="px-4 py-2.5 rounded-xl bg-[#161b30] hover:bg-indigo-600/40 border border-white/15 font-bold text-sm">
+                      ${fav ? '❤️ Favorited' : '+ Favorite'}
+                    </button>
+                    <button onclick="shareCurrentItem()" class="p-2.5 rounded-xl bg-[#161b30] hover:bg-indigo-600/40 border border-white/15 text-sm">⤴</button>
+                  </div>
+                </div>
+                <div class="lg:col-span-4 bg-[#0f1221]/85 backdrop-blur-md p-4 rounded-xl border border-white/10 text-xs space-y-2">
+                  <div><span class="text-slate-400 uppercase font-bold block">Actors</span><span class="text-slate-200">${(item.cast || []).join(', ')}</span></div>
+                  <div><span class="text-slate-400 uppercase font-bold block">Creator / Network</span><span class="text-cyan-300 font-semibold">${item.creator} • ${item.network}</span></div>
+                </div>
+              </div>
+            </section>
+
+            ${item.type === 'tv' ? `
+              <section class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                  <select onchange="state.detailSeason=Number(this.value);renderView()" class="bg-[#0f1221] border border-indigo-500/30 rounded-xl px-4 py-2 text-sm font-bold">
+                    ${(seasons.length ? seasons : [1]).map(s => `<option value="${s}" ${s === state.detailSeason ? 'selected' : ''}>Season ${s}</option>`).join('')}
+                  </select>
+                  <div class="text-xs text-slate-400 font-semibold">${watchedCount} / ${seasonEps.length || 1} watched</div>
+                </div>
+                <div class="flex gap-4 overflow-x-auto no-scrollbar pb-3">
+                  ${(seasonEps.length ? seasonEps : [{ season: 1, number: 1, name: 'Episode 1', runtime: 30, airdate: '', image: item.backdrop, summary: item.desc }]).map(ep => {
+                    const isEpWatched = Boolean(state.watchedEpisodes[`${itemId}-S${ep.season}E${ep.number}`]);
+                    return `
+                    <div onclick="playVodById('${itemId}', ${ep.season}, ${ep.number})"
+                      class="shrink-0 w-72 rounded-xl overflow-hidden bg-[#0f1221] border ${isEpWatched ? 'border-emerald-500/40' : 'border-white/10'} hover:border-cyan-400 transition cursor-pointer group">
+                      <div class="aspect-video relative bg-[#161b30] overflow-hidden">
+                        <img src="${ep.image || item.backdrop || item.poster}" onerror="this.onerror=null;this.src='${item.poster}'" class="w-full h-full object-cover group-hover:scale-105 transition ${state.spoilerMode ? 'spoiler-blur' : ''}" />
+                        <button onclick="toggleEpisodeWatched('${itemId}', ${ep.season}, ${ep.number}, event)" title="Toggle Watched"
+                          class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold ${isEpWatched ? 'bg-emerald-500 text-black' : 'bg-black/75 text-slate-300'}">
+                          ${isEpWatched ? '✓ Watched' : '○ Mark'}
+                        </button>
+                        <span class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/80 text-xs font-bold flex items-center justify-center">${ep.number}</span>
+                        ${state.spoilerMode ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/85 text-[10px] font-bold text-cyan-300">Plot hidden — click to play</span>` : ''}
+                      </div>
+                      <div class="p-3 space-y-1">
+                        <div class="font-bold text-sm truncate group-hover:text-cyan-400">${ep.name}</div>
+                        <div class="text-[11px] text-emerald-400">${ep.runtime}m ${ep.airdate ? '• ' + ep.airdate : ''}</div>
+                        <p class="text-xs text-slate-400 line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${ep.summary}</p>
+                      </div>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </section>
+            ` : ''}
+
+            <section>
+              <h2 class="text-xl font-black mb-4">More like this</h2>
+              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3.5">
+                ${related.map(r => renderMediaCard(r)).join('')}
+              </div>
+            </section>
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'movies' || state.view === 'series') {
+        const targetType = state.view === 'movies' ? 'movie' : 'tv';
+        const baseList = state.catalog.filter(c => c.type === targetType);
+        let list = [...baseList];
+        if (state.filterGenre !== 'All') list = list.filter(c => (c.genres || []).includes(state.filterGenre));
+        if (state.filterCountry !== 'All') list = list.filter(c => c.country === state.filterCountry);
+        if (state.filterYear !== 'All') list = list.filter(c => String(c.year) === state.filterYear);
+        if (state.filterSort === 'rating') list.sort((a, b) => parseInt(b.rating) - parseInt(a.rating));
+
+        const genres = ['All', 'Action', 'Comedy', 'Drama', 'Crime', 'Sci-Fi', 'Horror', 'Sports'];
+        const countries = ['All', 'USA', 'UK', 'CA'];
+        const years = ['All', ...[...new Set(baseList.map(i => String(i.year)))].sort((a, b) => Number(b) - Number(a))];
+
+        main.innerHTML = `
+          <div class="space-y-6">
+            <div class="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1 class="text-3xl font-black">${state.view === 'movies' ? 'Movies' : 'TV Series'} (${list.length})</h1>
+                <p class="text-xs text-slate-400 mt-1">Browse trending releases, classics, and full seasons.</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="text-slate-400 font-semibold">Display</span>
+                <button onclick="state.displayMode='grid';renderView()" class="p-2 rounded-lg ${state.displayMode==='grid'?'fubu-gradient text-white':'bg-[#0f1221]'}">⊞</button>
+                <button onclick="state.displayMode='list';renderView()" class="p-2 rounded-lg ${state.displayMode==='list'?'fubu-gradient text-white':'bg-[#0f1221]'}">☰</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 bg-[#0f1221] p-3 rounded-xl border border-indigo-500/20 text-xs">
+              <select onchange="state.filterGenre=this.value;renderView()" class="bg-[#161b30] border border-white/10 rounded-lg px-3 py-2 font-semibold">
+                ${genres.map(g => `<option value="${g}" ${state.filterGenre===g?'selected':''}>Genre: ${g}</option>`).join('')}
+              </select>
+              <select onchange="state.filterCountry=this.value;renderView()" class="bg-[#161b30] border border-white/10 rounded-lg px-3 py-2 font-semibold">
+                ${countries.map(c => `<option value="${c}" ${state.filterCountry===c?'selected':''}>Country: ${c}</option>`).join('')}
+              </select>
+              <select onchange="state.filterYear=this.value;renderView()" class="bg-[#161b30] border border-white/10 rounded-lg px-3 py-2 font-semibold">
+                ${years.map(y => `<option value="${y}" ${state.filterYear===y?'selected':''}>Year: ${y}</option>`).join('')}
+              </select>
+              <select onchange="state.filterSort=this.value;renderView()" class="bg-[#161b30] border border-white/10 rounded-lg px-3 py-2 font-semibold">
+                <option value="recent" ${state.filterSort==='recent'?'selected':''}>Sort: Most recent</option>
+                <option value="rating" ${state.filterSort==='rating'?'selected':''}>Sort: Top rated</option>
+              </select>
+              <button onclick="state.filterGenre='All';state.filterCountry='All';state.filterYear='All';renderView()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15 font-semibold">↺ Reset</button>
+            </div>
+
+            <div class="${state.displayMode === 'grid' ? 'grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4' : 'space-y-2.5'}">
+              ${list.map(item => {
+                const itemId = registerItem(item);
+                return state.displayMode === 'grid' ? renderMediaCard(item) : `
+                <div onclick="openDetailsById('${itemId}')" class="cursor-pointer p-3 rounded-xl bg-[#0f1221] border border-white/10 hover:border-cyan-400 flex items-center justify-between gap-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-16 rounded overflow-hidden shrink-0">${posterImg(item)}</div>
+                    <div>
+                      <div class="font-bold text-sm">${item.title}</div>
+                      <div class="text-xs text-slate-400">${item.year} • ${item.network} • ${item.rating}</div>
+                    </div>
+                  </div>
+                  <span class="px-3 py-1.5 rounded-lg fubu-gradient text-xs font-bold">Details</span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'favorites' || state.view === 'continue' || state.view === 'history') {
+        const titleMap = { favorites: 'Favorites', continue: 'Continue Watching', history: 'Watch History' };
+        const items = state.view === 'favorites' ? state.favorites : state.view === 'continue' ? state.continueWatching : state.history;
+        main.innerHTML = `
+          <div class="space-y-5">
+            <h1 class="text-3xl font-black flex items-center gap-3">${titleMap[state.view]} <span class="px-2.5 py-0.5 rounded-full fubu-gradient text-sm">${items.length}</span></h1>
+            ${items.length === 0
+              ? `<div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">Nothing here yet. Click "+ Favorite" or play any title to populate this list.</div>`
+              : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">${items.map(item => renderMediaCard(item, state.view === 'continue')).join('')}</div>`}
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'multiview') {
+        main.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h1 class="text-2xl font-black">4-Screen MultiView</h1>
+              <button onclick="state.multiViewSlots=[null,null,null,null];saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#161b30] text-xs font-bold hover:bg-rose-600">Clear All</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${state.multiViewSlots.map((slot, idx) => {
+                const activeLink = slot?.links ? slot.links[slot.linkIdx || 0] : null;
+                let frameSrc = activeLink ? (activeLink.iframeUrl || resolveStreamUrl(activeLink)) : (slot?.url || '');
+                const isSolo = state.soloAudioSlot === idx;
+                const shouldMute = state.soloAudioSlot >= 0 ? !isSolo : idx > 0;
+                if (frameSrc && frameSrc.startsWith('/api/hls-player') && shouldMute && !frameSrc.includes('muted=')) {
+                  frameSrc += '&muted=1';
+                }
+                return `
+                <div class="aspect-video bg-[#0f1221] rounded-xl border ${isSolo ? 'border-cyan-400' : 'border-indigo-500/25'} overflow-hidden flex flex-col">
+                  <div class="px-3 py-2 bg-black/75 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-bold truncate">Screen ${idx + 1}: ${slot ? slot.title : 'Empty'}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${slot ? `<button onclick="state.soloAudioSlot=${isSolo ? -1 : idx};renderView()" class="px-2 py-1 rounded text-[11px] font-bold ${isSolo ? 'fubu-gradient text-white' : 'bg-[#161b30] text-slate-300'}" title="Focus Audio">🔊</button>` : ''}
+                      ${slot?.links ? `
+                        <select onchange="switchMultiViewLink(${idx}, this.value)" class="bg-[#161b30] border border-cyan-500/30 rounded px-1.5 py-1 text-[11px] text-cyan-300 font-bold">
+                          ${slot.links.map((l, li) => `<option value="${li}" ${li === (slot.linkIdx || 0) ? 'selected' : ''}>${l.label}</option>`).join('')}
+                        </select>
+                      ` : ''}
+                      <select onchange="assignChannelToSlot(${idx}, this.value)" class="bg-[#161b30] border border-white/15 rounded px-2 py-1 text-xs">
+                        <option value="">+ Channel</option>
+                        ${state.channels.map((c, ci) => `<option value="${ci}">${c.name}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                  ${slot
+                    ? `<iframe src="${frameSrc}" class="w-full flex-1 border-0" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+                    : `<div class="flex-1 flex items-center justify-center text-slate-500 text-xs">Select a channel above to start streaming</div>`}
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'livetv') {
+        const categories = ['All', ...new Set(state.channels.map(c => c.category))];
+        const filtered = state.channels.filter(c =>
+          (state.liveCategory === 'All' || c.category === state.liveCategory) &&
+          c.name.toLowerCase().includes(state.channelSearch.toLowerCase())
+        );
+        main.innerHTML = `
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <h1 class="text-2xl font-black">24/7 Live TV Channels (${filtered.length})</h1>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" value="${state.channelSearch}" oninput="state.channelSearch=this.value;renderView()" placeholder="Filter channels..."
+                  class="bg-[#0f1221] border border-indigo-500/30 rounded-full px-3 py-1 text-xs text-white" />
+                ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${state.liveCategory === cat ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600 text-slate-200'}">${cat}</button>`).join('')}
+              </div>
+            </div>
+            <div id="channelGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">${renderChannelCards(filtered)}</div>
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'sports') {
+        const sportTypes = ['ALL', ...new Set(state.sports.map(s => s.sport))];
+        const filteredSports = state.sportsFilter === 'ALL' ? state.sports : state.sports.filter(s => s.sport === state.sportsFilter);
+
+        main.innerHTML = `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h1 class="text-2xl font-black">Live Sports & Real-Time Scoreboard</h1>
+              <div class="flex flex-wrap gap-1.5">
+                ${sportTypes.map(st => `
+                  <button onclick="state.sportsFilter='${st}';renderView()"
+                    class="px-3 py-1 rounded-full text-xs font-bold transition ${state.sportsFilter === st ? 'fubu-gradient text-white' : 'bg-[#161b30] hover:bg-indigo-600/30 text-slate-300'}">
+                    ${st}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${filteredSports.map(ev => {
+                const spIdx = state.sports.findIndex(x => x.id === ev.id);
+                return `
+                <div class="p-4 rounded-xl bg-[#0f1221] border ${ev.isLive ? 'border-cyan-500/40' : 'border-indigo-500/20'} hover:border-cyan-400 transition flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="flex items-center justify-between text-xs mb-1">
+                      <span class="font-bold text-cyan-400 uppercase">${ev.sport}</span>
+                      <span class="px-2 py-0.5 rounded bg-white/5 text-[10px] font-bold text-slate-300">${ev.network || 'LIVE'}</span>
+                    </div>
+                    <h3 class="font-bold text-base">${ev.title}</h3>
+                    <div class="text-xs font-mono ${ev.isLive ? 'text-emerald-400 font-bold' : 'text-slate-400'} mt-1">${ev.score || ev.time}</div>
+                  </div>
+                  <button onclick="playSportsByIndex(${spIdx})" class="w-full py-2 rounded-lg fubu-gradient text-xs font-bold">▶ Watch (${ev.links.length} Sources)</button>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+        return;
+      }
+
+      // HOME VIEW
+      const favAnchor = state.favorites[0];
+      if (favAnchor) registerItem(favAnchor);
+      const hero = favAnchor
+        ? { ...favAnchor, badge: `PICKED FOR YOU • BASED ON ${favAnchor.title.toUpperCase()}`, isVod: true }
+        : state.sports[0]
+        ? { title: state.sports[0].title, badge: `${state.sports[0].sport} • ${state.sports[0].score || state.sports[0].time}`, desc: `Live on ${state.sports[0].network || 'TV'} — stream with Direct HLS, StreamEast, FreeLiveSports & DaddyLive mirrors.`, backdrop: 'https://images.unsplash.com/photo-1504450758481-7338eba7524a?auto=format&fit=crop&w=1600&q=80', sportsIdx: 0 }
+        : state.catalog[0];
+
+      const networks = ['All', ...new Set(state.catalog.map(c => c.network).filter(Boolean))];
+      const filteredNetCatalog = state.selectedNetwork === 'All' ? state.catalog : state.catalog.filter(c => c.network === state.selectedNetwork);
+
+      main.innerHTML = `
+        <section class="relative rounded-2xl overflow-hidden border border-indigo-500/25 min-h-[300px] sm:min-h-[370px] flex items-end p-5 sm:p-10">
+          <img src="${hero?.backdrop || hero?.poster || ''}" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover opacity-45" />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#07080f] via-[#07080f]/65 to-transparent"></div>
+          <div class="relative z-10 max-w-2xl space-y-2.5">
+            <span class="inline-block px-2.5 py-1 rounded fubu-gradient text-xs font-black tracking-wide">${hero?.badge || 'FEATURED'}</span>
+            <h1 class="text-2xl sm:text-5xl font-black tracking-tight">${hero?.title || 'Fubustreams'}</h1>
+            <p class="text-xs sm:text-sm text-slate-300 line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${hero?.desc || ''}</p>
+            <div class="flex items-center gap-3 pt-1">
+              <button id="heroWatchBtn" class="px-5 py-2.5 rounded-xl fubu-gradient font-bold text-xs sm:text-sm shadow-lg shadow-indigo-500/30 flex items-center gap-2">▶ Watch Now</button>
+              ${hero?.isVod ? `<button onclick="openDetailsById('${hero.id}')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">Details</button>` : `<button onclick="switchView('livetv')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">All Live TV</button>`}
+            </div>
+          </div>
+        </section>
+
+        ${state.continueWatching.length > 0 ? `
+          <section>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg sm:text-xl font-black">Continue Watching</h2>
+              <button onclick="switchView('continue')" class="text-xs font-bold text-cyan-400 hover:underline">History →</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3.5">
+              ${state.continueWatching.slice(0, 8).map(item => renderMediaCard(item, true)).join('')}
+            </div>
+          </section>
+        ` : ''}
+
+        ${favAnchor ? `
+          <section>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg sm:text-xl font-black">Picked for you</h2>
+              <span class="text-xs text-cyan-400 font-semibold">based on ${favAnchor.title}</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3.5">
+              ${state.catalog.filter(c => String(c.id) !== String(favAnchor.id)).slice(0, 8).map(item => renderMediaCard(item)).join('')}
+            </div>
+          </section>
+        ` : ''}
+
+        <section>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-lg sm:text-xl font-black flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> Live TV Channels</h2>
+            <button onclick="switchView('livetv')" class="text-xs font-bold text-cyan-400 hover:underline">View All (${state.channels.length}) →</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3">${renderChannelCards(state.channels.slice(0, 8))}</div>
+        </section>
+
+        <section>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-lg sm:text-xl font-black">Trending Today</h2>
+            <div class="flex bg-[#0f1221] p-1 rounded-full border border-indigo-500/25 text-xs font-bold">
+              <button onclick="state.top10Tab='all';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='all'?'fubu-gradient text-white':'text-slate-400'}">All</button>
+              <button onclick="state.top10Tab='movie';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='movie'?'fubu-gradient text-white':'text-slate-400'}">Movies</button>
+              <button onclick="state.top10Tab='tv';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='tv'?'fubu-gradient text-white':'text-slate-400'}">Series</button>
+            </div>
+          </div>
+          <div class="flex gap-5 overflow-x-auto no-scrollbar pb-3">
+            ${state.catalog.filter(c => state.top10Tab === 'all' || c.type === state.top10Tab).slice(0, 10).map((item, idx) => {
+              const itemId = registerItem(item);
+              return `
+              <div tabindex="0" class="rank-card shrink-0 flex items-end cursor-pointer group" onclick="openDetailsById('${itemId}')">
+                <span class="rank-number -mr-4 z-10">${idx + 1}</span>
+                <div class="w-32 sm:w-36 aspect-[2/3] rounded-xl overflow-hidden bg-[#0f1221] border border-white/10 group-hover:border-cyan-400 transition relative">
+                  ${posterImg(item)}
+                  <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-emerald-400">${item.rating}</span>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </section>
+
+        <section>
+          <div class="flex items-center gap-3 mb-3">
+            <h2 class="text-lg sm:text-xl font-black">Only on</h2>
+            <select onchange="state.selectedNetwork=this.value;renderView()" class="bg-[#0f1221] border border-indigo-500/30 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold text-white">
+              ${networks.map(n => `<option value="${n}" ${state.selectedNetwork===n?'selected':''}>${n}</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5">
+            ${filteredNetCatalog.map(item => renderMediaCard(item)).join('')}
+          </div>
+        </section>
+      `;
+
+      document.getElementById('heroWatchBtn').onclick = () => {
+        if (typeof hero?.sportsIdx === 'number') playSportsByIndex(hero.sportsIdx);
+        else if (hero) playVodById(hero.id, hero.lastSeason || 1, hero.lastEpisode || 1);
+      };
+    }
+
+    function renderMediaCard(item, isContinue = false) {
+      const itemId = registerItem(item);
+      const fav = isFavorited(itemId);
+      const clickHandler = isContinue
+        ? `playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})`
+        : `openDetailsById('${itemId}')`;
+      return `
+        <div tabindex="0" class="group rounded-xl overflow-hidden bg-[#0f1221] border border-white/10 hover:border-cyan-400 transition flex flex-col">
+          <div onclick="${clickHandler}" class="aspect-[2/3] relative cursor-pointer overflow-hidden">
+            ${posterImg(item)}
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-black uppercase text-cyan-300">${isContinue && item.type === 'tv' ? `S${item.lastSeason || 1}E${item.lastEpisode || 1}` : item.network}</span>
+          </div>
+          <div class="p-2.5 flex items-center justify-between gap-2">
+            <div onclick="${clickHandler}" class="cursor-pointer truncate">
+              <div class="text-xs font-bold truncate group-hover:text-cyan-400">${item.title}</div>
+              <div class="text-[11px] text-slate-400">${item.year} • ${item.rating}</div>
+            </div>
+            <button onclick="toggleFavoriteById('${itemId}')" class="p-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/40 text-xs" title="Favorite">
+              ${fav ? '❤️' : '🤍'}
+            </button>
+          </div>
+        </div>`;
+    }
+
+    function renderChannelCards(list) {
+      return list.map(ch => {
+        const globalIdx = state.channels.findIndex(x => x.name === ch.name);
+        const hasHls = ch.links.some(l => l.isHls);
+        return `
+        <div tabindex="0" onclick="playChannelByIndex(${globalIdx})"
+          class="cursor-pointer p-3 rounded-xl bg-[#0f1221] border border-white/10 hover:border-cyan-400 transition flex flex-col items-center text-center gap-2">
+          <div class="h-9 flex items-center justify-center">
+            <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="max-h-8 max-w-[85px] object-contain brightness-110" />
+          </div>
+          <div class="text-xs font-bold truncate w-full">${ch.name}</div>
+          <span class="text-[10px] px-2 py-0.5 rounded-full ${hasHls ? 'bg-emerald-500/20 text-emerald-300' : 'bg-indigo-500/20 text-cyan-300'} font-semibold">
+            ${hasHls ? '● HLS + ' : ''}${ch.links.length} Sources
+          </span>
+        </div>`;
+      }).join('');
+    }
+
+    function filterChannels(cat) {
+      state.liveCategory = cat;
+      renderView();
+    }
+
+    function assignChannelToSlot(slotIdx, chIdx) {
+      if (chIdx === '') return;
+      const ch = state.channels[Number(chIdx)];
+      state.multiViewSlots[slotIdx] = { title: ch.name, links: ch.links, linkIdx: 0 };
+      saveMultiView();
+      renderView();
+    }
+
+    function switchMultiViewLink(slotIdx, linkIdx) {
+      if (!state.multiViewSlots[slotIdx]) return;
+      state.multiViewSlots[slotIdx].linkIdx = Number(linkIdx);
+      saveMultiView();
+      renderView();
+    }
+
+    let searchTimer;
+    const searchInput = document.getElementById('globalSearch');
+    const searchDropdown = document.getElementById('searchDropdown');
+
+    function clearSearch() {
+      searchInput.value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      searchDropdown.classList.add('hidden');
+      renderView();
+    }
+
+    async function runSearchQuery(q) {
+      const lower = q.toLowerCase();
+      const matchedChannels = state.channels.filter(c => c.name.toLowerCase().includes(lower));
+      const localVod = state.catalog.filter(c => c.title.toLowerCase().includes(lower));
+      const liveResults = await fetch(`/api/search-shows?q=${encodeURIComponent(q)}`).then(r => r.json()).then(d => d.results || []).catch(() => []);
+      liveResults.forEach(registerItem);
+      const allVod = [...localVod, ...liveResults.filter(s => !localVod.some(l => l.title.toLowerCase() === s.title.toLowerCase() && l.year === s.year))];
+      return { matchedChannels, allVod };
+    }
+
+    async function submitFullSearch(e) {
+      e.preventDefault();
+      const q = searchInput.value.trim();
+      if (!q) return;
+      searchDropdown.classList.add('hidden');
+      const { matchedChannels, allVod } = await runSearchQuery(q);
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-6">
+          <div class="flex items-center justify-between">
+            <h1 class="text-2xl font-black">Search Results for "${q}"</h1>
+            <button onclick="clearSearch()" class="text-xs font-bold text-cyan-400 hover:underline">✕ Clear Search</button>
+          </div>
+          ${matchedChannels.length ? `
+            <div>
+              <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">Live Channels (${matchedChannels.length})</h2>
+              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">${renderChannelCards(matchedChannels)}</div>
+            </div>
+          ` : ''}
+          <div>
+            <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">Movies & Series (${allVod.length})</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3.5">${allVod.map(item => renderMediaCard(item)).join('')}</div>
+          </div>
+        </div>`;
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      const q = e.target.value.trim();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !q);
+      if (!q) {
+        searchDropdown.classList.add('hidden');
+        return;
+      }
+      searchTimer = setTimeout(async () => {
+        const { allVod } = await runSearchQuery(q);
+        searchDropdown.classList.remove('hidden');
+        searchDropdown.innerHTML = allVod.slice(0, 6).map(item => {
+          const itemId = registerItem(item);
+          return `
+          <div onclick="searchDropdown.classList.add('hidden'); openDetailsById('${itemId}')"
+            class="p-2.5 hover:bg-indigo-600/25 cursor-pointer flex items-center gap-3 border-b border-white/5">
+            <img src="${item.poster}" class="w-9 h-12 object-cover rounded" onerror="this.style.display='none'" />
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">${item.title}</div>
+              <div class="text-[11px] text-slate-400">${item.type.toUpperCase()} • ${item.year} • ${item.network}</div>
+            </div>
+          </div>`;
+        }).join('') + `<button type="button" onclick="submitFullSearch(new Event('submit'))" class="w-full py-2 text-center text-xs font-bold text-cyan-400 hover:bg-white/5">See all results (${allVod.length}) →</button>`;
+      }, 220);
+    });
+
+    async function init() {
+      const [healthRes, chRes, spRes, catRes] = await Promise.all([
+        fetch('/api/health').then(r => r.json()).catch(() => ({ mode: 'Cloud' })),
+        fetch('/api/channels').then(r => r.json()),
+        fetch('/api/sports').then(r => r.json()),
+        fetch('/api/catalog').then(r => r.json())
+      ]);
+
+      state.healthInfo = healthRes;
+      document.getElementById('modeBadgeText').textContent = state.tunnelUrl ? 'Residential Tunnel' : (healthRes.mode || 'Cloud');
+      state.channels = chRes.channels || [];
+      state.sports = spRes.events || [];
+      const baseCatalog = catRes.items || [];
+      baseCatalog.forEach(registerItem);
+
+      if (legacyWatchlist.length && !state.favorites.length) {
+        state.favorites = baseCatalog.filter(i => legacyWatchlist.includes(String(i.id)));
+        localStorage.setItem('fubu_favorites', JSON.stringify(state.favorites));
+      }
+
+      const seen = new Set();
+      state.favorites = state.favorites.filter(f => {
+        const k = String(f.id);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        registerItem(f);
+        return true;
+      });
+      state.continueWatching.forEach(registerItem);
+      state.catalog = [...state.favorites, ...baseCatalog.filter(i => !seen.has(String(i.id)))];
+
+      document.getElementById('tickerItems').innerHTML = state.sports.slice(0, 10).map((ev, idx) => `
+        <button onclick="playSportsByIndex(${idx})"
+          class="shrink-0 px-2.5 py-0.5 rounded bg-[#161b30] hover:bg-indigo-600 transition flex items-center gap-2">
+          <span class="font-semibold">${ev.title}</span>
+          <span class="${ev.isLive ? 'text-emerald-400 font-bold' : 'text-cyan-400'} font-mono">${ev.score || ev.time}</span>
+        </button>
+      `).join('');
+
+      renderView();
+    }
+    init();
+  </script>
+</body>
+</html>

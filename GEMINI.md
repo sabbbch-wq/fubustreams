@@ -1,0 +1,39 @@
+# GEMINI.md — Fubustreams Project Rules & Architecture Guardrails
+
+## 1. Strict Directory & File Rules (No Duplicate Folders)
+- **Canonical Project Root**: All work MUST stay inside this repository root (`c:\Users\thatg\Downloads\Fubustreams-fixed\Fubustreams-fixed`).
+- **NEVER create duplicate folders** (e.g., nested `Fubustreams-fixed/`, `fubustreams-new/`, `src-copy/`, `backup/`, etc.) or duplicate copies of `server.js`, `index.html`, `package.json`, or `vercel.json`.
+- **Canonical File Layout**:
+  - `server.js` — Express API server, live channel/sports/VOD resolvers, HLS player & stream proxy.
+  - `public/index.html` — Single-page frontend UI (Tailwind CSS + `hls.js`).
+  - `package.json` — Dependencies and `start` script (`node server.js`).
+  - `vercel.json` — Vercel routing (`/api/*`, `/stream/*` → `server.js`; `/` → `public/index.html`).
+  - `.gitignore` — Must continue ignoring `node_modules/`, `.env`, `.env.*`, `.vercel/`.
+- **Secrets Hygiene**: Never commit `.env`, `.env.local`, API keys, or credentials to Git or GitHub.
+
+## 2. Protected Working Features (DO NOT BREAK)
+Every edit must preserve the behavior, UI controls, API contracts, and `localStorage` persistence of these working features:
+
+1. **4-Stream Grid (`4-Cam MultiView`)**:
+   - View: `state.view === 'multiview'` with 4 slots (`state.multiViewSlots` persisted in `localStorage` key `fubu_multiview`).
+   - Controls: Per-slot channel selector (`assignChannelToSlot`), per-slot source/mirror switcher (`switchMultiViewLink`), solo audio focus (`state.soloAudioSlot`), Clear All button, and Send-to-MultiView button (`addToMultiViewFromCurrent`) in the main player.
+2. **Favorites & User State**:
+   - Favorite toggling (`toggleFavoriteById`, `favoriteCurrentItem`) persisted under `fubu_favorites` (with `fubu_watchlist` legacy migration intact).
+   - Header favorite counter (`#favBadgeDot`, `#favCountMenu`), Favorites tab (`favorites`), Continue Watching (`fubu_cw`), Watch History (`fubu_history`), Watched Episodes (`fubu_watched_eps`), Spoiler Mode (`fubu_spoiler`), Popup Shield (`fubu_shield`), Residential Tunnel URL (`fubu_tunnel_url`), and Profile Backup JSON export (`exportProfileJson`).
+3. **Sports Scoreboard & Live Ticker**:
+   - Backend endpoint `/api/sports` pulling live NBA, NHL, and NFL scoreboards from ESPN with resilient fallback events and accurate broadcast-to-channel mapping (ESPN, ESPN 2, TNT, NBA TV, ABC, CBS, NBC, FOX, FS1, TSN, Sportsnet).
+   - Frontend top live ticker (`#sportsTicker` / `#tickerItems`), `sports` view with sport filter pills (`ALL`, `NBA BASKETBALL`, `NHL HOCKEY`, `NFL FOOTBALL`), live score display, and one-click `playSportsByIndex`.
+4. **WatchSeries VOD (Movies & TV Series)**:
+   - Backend endpoints `/api/catalog` (exact-title + year TVMaze hydration + `VERIFIED_MOVIES`), `/api/episodes`, `/api/search-shows` (unified IMDb + TVMaze search), and `/api/vod-links` (multi-engine embeds: AutoEmbed HD, 2Embed HD, VidSrc CC, VidSrc.me, Embed.su).
+   - Frontend views: `home`, `movies`, `series`, `details` (hero, seasons/episodes list, watched badges, "More like this"), `Next Episode` button, and live search dropdown + full search page.
+5. **Player & TV Guide Essentials**:
+   - Side-by-side player (`#playerSection`) with HLS (`#hlsVideoPlayer`) and iframe (`#mainIframe`) modes, source pills, Auto-Failover toggle, `+6dB` Audio Boost, Aspect Ratio cycling, PiP, Fullscreen, `CH +`, Direct Tab, and Interactive 24/7 TV Guide (`tvguide`).
+
+## 3. Streaming, Playback & Verification Standards
+- **Channel Mappings**: Maintain accurate channel IDs, slugs, aliases, logos, and M3U/HLS matching keys — especially for ESPN, ESPN 2, TNT, NBA TV, BET, Food Network, Nickelodeon, and major US/CA networks. Avoid overly loose M3U substring matches that map a channel to the wrong stream.
+- **HLS.js Error Recovery & Domain Fallbacks**:
+  - Implement proper `Hls.Events.ERROR` recovery (`hls.startLoad()` for network errors, `hls.recoverMediaError()` / `hls.swapAudioCodec()` for media errors with bounded retries) before failing over to backup HLS sources or mirror domains.
+  - Support automatic domain fallback across active streaming mirrors and provide a clean HLS proxy endpoint (`/api/hls-proxy`) when cross-origin headers block direct browser HLS playback.
+- **Verification Before Completion**:
+  - Test both **desktop** and **mobile** viewports in a real browser.
+  - Verify live playback, sports scoreboard, 4-stream grid, favorites, and VOD flows run with **zero console errors and zero broken streams**.
