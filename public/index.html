@@ -34,9 +34,9 @@
         <button id="drawerToggle" onclick="toggleDrawer(true)" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-white" title="Menu">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <a href="#" onclick="switchView('home')" class="flex items-center gap-2 font-black tracking-tight text-lg sm:text-xl">
-          <span class="fubu-gradient text-white px-2.5 py-0.5 rounded-md text-xs sm:text-sm shadow-lg shadow-indigo-500/30">FUBU</span>
-          <span class="bg-gradient-to-r from-white to-cyan-300 bg-clip-text text-transparent">STREAMS</span>
+        <a href="#" onclick="switchView('home')" class="flex items-center gap-1.5 sm:gap-2 font-black tracking-tight text-base sm:text-xl">
+          <span class="fubu-gradient text-white px-2 sm:px-2.5 py-0.5 rounded-md text-xs sm:text-sm shadow-lg shadow-indigo-500/30">FUBU</span>
+          <span class="hidden xs:inline sm:inline bg-gradient-to-r from-white to-cyan-300 bg-clip-text text-transparent">STREAMS</span>
         </a>
         <button onclick="switchView('settings')" id="modeBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#161b30] border border-cyan-500/30 text-cyan-300" title="WiFi & Residential Tunnel Info">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -44,17 +44,18 @@
         </button>
       </div>
 
-      <form onsubmit="submitFullSearch(event)" class="flex-1 max-w-xl relative">
+      <form onsubmit="submitFullSearch(event)" class="flex-1 min-w-0 max-w-xl relative">
         <input id="globalSearch" type="text" autocomplete="off" placeholder="Search movies, series, live TV, sports..."
-          class="w-full bg-[#0f1221] border border-indigo-500/25 rounded-full pl-10 pr-9 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400" />
-        <svg class="w-4 h-4 text-cyan-400 absolute left-3.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          class="w-full min-w-0 bg-[#0f1221] border border-indigo-500/25 rounded-full pl-9 sm:pl-10 pr-8 sm:pr-9 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400" />
+        <svg class="w-4 h-4 text-cyan-400 absolute left-3 sm:left-3.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="hidden z-10 absolute right-3 top-2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
         <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-2 bg-[#0f1221] border border-indigo-500/30 rounded-xl shadow-2xl overflow-hidden z-50"></div>
       </form>
 
-      <div class="flex items-center gap-2 shrink-0 relative">
-        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-indigo-600/20 border-indigo-500/40 text-cyan-300" title="Popup & Redirect Blocker">
-          <span>Shield</span>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-indigo-600/20 border-indigo-500/40 text-cyan-300" title="Popup & Redirect Blocker">
+          <span class="hidden sm:inline">Shield</span>
+          <span class="sm:hidden">🛡️</span>
           <span id="adsPillDot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
         </button>
 
@@ -228,7 +229,13 @@
       healthInfo: { mode: 'Connecting...', lanUrl: '' },
       detailItem: null,
       detailEpisodes: [],
+      detailEpisodesForId: '',
       detailSeason: 1,
+      detailLoading: false,
+      detailError: '',
+      searchQuery: '',
+      searchResults: { matchedChannels: [], allVod: [] },
+      searchLoading: false,
       favorites: savedFavs,
       continueWatching: JSON.parse(localStorage.getItem('fubu_cw') || '[]'),
       history: JSON.parse(localStorage.getItem('fubu_history') || '[]'),
@@ -478,21 +485,78 @@
       alert('Fubustreams link copied!');
     }
 
+    function episodeThumbSvg(title, season, number) {
+      return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="100%" height="100%" fill="#161b30"/><text x="50%" y="46%" fill="#06b6d4" font-family="sans-serif" font-weight="900" font-size="20" text-anchor="middle">S${season} E${number}</text><text x="50%" y="62%" fill="#e2e8f0" font-family="sans-serif" font-weight="700" font-size="13" text-anchor="middle">${String(title || '').slice(0, 26).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text></svg>`)}`;
+    }
+
+    let detailRequestSeq = 0;
+
+    async function fetchShowEpisodes(item) {
+      const qs = new URLSearchParams({
+        mazeId: item.mazeId || '',
+        imdbId: item.imdbId || '',
+        title: item.title || '',
+        year: item.year ? String(item.year) : ''
+      });
+      const res = await fetch(`/api/episodes?${qs.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    }
+
+    function mergeEnrichedShow(item, enriched) {
+      if (!enriched) return item;
+      const merged = {
+        ...item,
+        mazeId: enriched.mazeId || item.mazeId || '',
+        imdbId: enriched.imdbId || item.imdbId || '',
+        tmdbId: item.tmdbId || enriched.tmdbId || '',
+        poster: item.poster || enriched.poster || '',
+        backdrop: item.backdrop || enriched.backdrop || enriched.poster || '',
+        rating: (item.rating && item.rating !== '86%') ? item.rating : (enriched.rating || item.rating || '86%'),
+        genres: (item.genres && item.genres.length > 1) ? item.genres : (enriched.genres?.length ? enriched.genres : item.genres),
+        network: (item.network && item.network !== 'TV') ? item.network : (enriched.network || item.network || 'TV'),
+        country: item.country || enriched.country || 'USA',
+        desc: (enriched.desc && enriched.desc.length > (item.desc || '').length) ? enriched.desc : (item.desc || enriched.desc || '')
+      };
+      registerItem(merged);
+      return merged;
+    }
+
     async function openDetailsById(id, resumeSaved = false) {
       const item = itemRegistry[String(id)];
       if (!item) return;
+      const reqId = ++detailRequestSeq;
       state.detailItem = item;
       state.detailSeason = resumeSaved ? (item.lastSeason || 1) : 1;
       state.detailEpisodes = [];
+      state.detailEpisodesForId = String(item.id);
+      state.detailLoading = item.type === 'tv';
+      state.detailError = '';
       state.view = 'details';
       renderView();
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
       if (item.type === 'tv') {
-        const res = await fetch(`/api/episodes?mazeId=${item.mazeId || ''}&title=${encodeURIComponent(item.title)}`);
-        const data = await res.json();
-        state.detailEpisodes = data.episodes || [];
-        renderView();
+        try {
+          const data = await fetchShowEpisodes(item);
+          if (reqId !== detailRequestSeq) return;
+          if (data.show) {
+            state.detailItem = mergeEnrichedShow(state.detailItem, data.show);
+          }
+          state.detailEpisodes = data.episodes || [];
+          state.detailEpisodesForId = String(state.detailItem.id);
+          const validSeasons = [...new Set(state.detailEpisodes.map(e => e.season))].sort((a, b) => a - b);
+          if (validSeasons.length > 0 && !validSeasons.includes(state.detailSeason)) {
+            state.detailSeason = validSeasons[0];
+          }
+          state.detailLoading = false;
+          renderView();
+        } catch (_) {
+          if (reqId !== detailRequestSeq) return;
+          state.detailLoading = false;
+          state.detailError = 'Could not load seasons right now. Tap Retry to try again.';
+          renderView();
+        }
       }
     }
 
@@ -525,11 +589,41 @@
     }
 
     async function playVodById(id, season = 1, episode = 1) {
-      const item = itemRegistry[String(id)];
+      let item = itemRegistry[String(id)];
       if (!item) return;
-      const epObj = state.detailEpisodes.find(e => e.season == season && e.number == episode) || null;
-      const res = await fetch(`/api/vod-links?type=${item.type}&tmdbId=${item.tmdbId || item.id}&imdbId=${item.imdbId || ''}&season=${season}&episode=${episode}`);
-      const data = await res.json();
+
+      // Ensure episodes for this show are loaded so the player sidebar & Next Episode work cleanly
+      if (item.type === 'tv' && (state.detailEpisodesForId !== String(item.id) || state.detailEpisodes.length === 0)) {
+        try {
+          const epData = await fetchShowEpisodes(item);
+          if (epData.show) item = mergeEnrichedShow(item, epData.show);
+          if (epData.episodes?.length) {
+            state.detailEpisodes = epData.episodes;
+            state.detailEpisodesForId = String(item.id);
+          }
+        } catch (_) {}
+      }
+
+      const epObj = state.detailEpisodesForId === String(item.id)
+        ? (state.detailEpisodes.find(e => e.season == season && e.number == episode) || null)
+        : null;
+
+      const qs = new URLSearchParams({
+        type: item.type || 'movie',
+        tmdbId: item.tmdbId || (/^\d+$/.test(String(item.id)) ? String(item.id) : ''),
+        imdbId: item.imdbId || (String(item.id).startsWith('tt') ? String(item.id) : ''),
+        mazeId: item.mazeId ? String(item.mazeId) : '',
+        title: item.title || '',
+        season: String(season),
+        episode: String(episode)
+      });
+      const res = await fetch(`/api/vod-links?${qs.toString()}`);
+      const data = await res.json().catch(() => ({ links: [] }));
+      if (!res.ok || !data.links?.length) {
+        setStreamStatus('No VOD sources found for this title yet.', false);
+        return;
+      }
+
       const labelTitle = item.type === 'tv'
         ? `${item.title} • S${season} E${episode}${epObj ? ': ' + epObj.name : ''}`
         : item.title;
@@ -553,9 +647,9 @@
       state.currentStream = {
         kind: 'vod',
         item: updatedItem,
-        season,
-        episode,
-        runtime: epObj?.runtime || (item.type === 'tv' ? 30 : 120),
+        season: Number(season),
+        episode: Number(episode),
+        runtime: epObj?.runtime || (item.type === 'tv' ? 42 : 120),
         title: labelTitle,
         links: data.links,
         badge: item.type === 'tv' ? `S${season} • E${episode}` : 'MOVIE',
@@ -576,8 +670,15 @@
     function playNextEpisode() {
       const cur = state.currentStream;
       if (!cur || cur.kind !== 'vod' || cur.item.type !== 'tv') return;
-      const nextEpNum = Number(cur.episode) + 1;
-      playVodById(cur.item.id, cur.season, nextEpNum);
+      const eps = state.detailEpisodesForId === String(cur.item.id) ? state.detailEpisodes : [];
+      if (eps.length) {
+        const curIdx = eps.findIndex(e => e.season == cur.season && e.number == cur.episode);
+        if (curIdx >= 0 && curIdx + 1 < eps.length) {
+          const next = eps[curIdx + 1];
+          return playVodById(cur.item.id, next.season, next.number);
+        }
+      }
+      playVodById(cur.item.id, cur.season, Number(cur.episode) + 1);
     }
 
     function openPlayerUI() {
@@ -990,41 +1091,83 @@
         return;
       }
 
+      if (state.view === 'search') {
+        const { matchedChannels = [], allVod = [] } = state.searchResults || {};
+        const tvResults = allVod.filter(i => i.type === 'tv');
+        const movieResults = allVod.filter(i => i.type === 'movie');
+        main.innerHTML = `
+          <div class="space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h1 class="text-2xl font-black">Search Results for "${state.searchQuery.replace(/</g, '&lt;')}"</h1>
+              <button onclick="clearSearch()" class="text-xs font-bold text-cyan-400 hover:underline">✕ Clear Search</button>
+            </div>
+            ${state.searchLoading ? `
+              <div class="p-8 rounded-2xl bg-[#0f1221] border border-indigo-500/20 text-center text-sm text-cyan-300 font-semibold animate-pulse">Searching Live TV, TV Series & Movies...</div>
+            ` : `
+              ${matchedChannels.length ? `
+                <div>
+                  <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">Live Channels (${matchedChannels.length})</h2>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">${renderChannelCards(matchedChannels)}</div>
+                </div>
+              ` : ''}
+              ${tvResults.length ? `
+                <div>
+                  <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">TV Series (${tvResults.length})</h2>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5">${tvResults.map(item => renderMediaCard(item)).join('')}</div>
+                </div>
+              ` : ''}
+              ${movieResults.length ? `
+                <div>
+                  <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">Movies (${movieResults.length})</h2>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5">${movieResults.map(item => renderMediaCard(item)).join('')}</div>
+                </div>
+              ` : ''}
+              ${!matchedChannels.length && !allVod.length ? `
+                <div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">No matching shows, movies, or live channels found. Try another title.</div>
+              ` : ''}
+            `}
+          </div>`;
+        return;
+      }
+
       if (state.view === 'details' && state.detailItem) {
         const item = state.detailItem;
         const itemId = registerItem(item);
         const fav = isFavorited(itemId);
-        const seasons = [...new Set(state.detailEpisodes.map(e => e.season))];
-        const seasonEps = state.detailEpisodes.filter(e => e.season === state.detailSeason);
+        const seasons = [...new Set(state.detailEpisodes.map(e => e.season))].sort((a, b) => a - b);
+        const activeSeason = seasons.length && !seasons.includes(state.detailSeason) ? seasons[0] : state.detailSeason;
+        const seasonEps = state.detailEpisodes.filter(e => e.season === activeSeason);
         const watchedCount = seasonEps.filter(ep => state.watchedEpisodes[`${itemId}-S${ep.season}E${ep.number}`]).length;
-        const related = state.catalog.filter(c => String(c.id) !== itemId).slice(0, 8);
+        const related = state.catalog.filter(c => String(c.id) !== itemId && c.type === item.type).slice(0, 8);
+        const firstPlaySeason = item.lastSeason || (seasons[0] || 1);
+        const firstPlayEp = item.lastEpisode || (state.detailEpisodes.find(e => e.season === firstPlaySeason)?.number || 1);
 
         main.innerHTML = `
           <div class="space-y-8">
-            <section class="relative rounded-2xl overflow-hidden border border-indigo-500/25 p-6 sm:p-10 min-h-[340px] flex items-end">
+            <section class="relative rounded-2xl overflow-hidden border border-indigo-500/25 p-5 sm:p-10 min-h-[320px] flex items-end">
               <img src="${item.backdrop || item.poster}" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-cover opacity-35" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#07080f] via-[#07080f]/80 to-transparent"></div>
               <div class="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
                 <div class="lg:col-span-8 space-y-3">
-                  <div class="flex items-center gap-4">
-                    <button onclick="switchView('home')" class="text-xs font-bold text-cyan-400 hover:underline">← Back to Browse</button>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button onclick="switchView('${item.type === 'tv' ? 'series' : 'movies'}')" class="text-xs font-bold text-cyan-400 hover:underline">← Back to ${item.type === 'tv' ? 'TV Series' : 'Movies'}</button>
                     <button onclick="toggleSpoilerMode()" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${state.spoilerMode ? 'fubu-gradient text-white' : 'bg-white/10 text-slate-300'}">
                       👁️ Spoilers: ${state.spoilerMode ? 'Hidden' : 'Visible'}
                     </button>
                   </div>
                   <h1 class="text-3xl sm:text-5xl font-black tracking-tight">${item.title}</h1>
                   <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
-                    <span class="text-emerald-400">${item.rating}</span>
+                    <span class="text-emerald-400">${item.rating || '86%'}</span>
                     <span>• ${item.year}</span>
                     <span class="px-2 py-0.5 rounded bg-white/10">${item.ageRating || 'TV-14'}</span>
-                    ${seasons.length ? `<span>• ${seasons.length} Seasons</span>` : ''}
+                    ${seasons.length ? `<span class="text-cyan-300">• ${seasons.length} Season${seasons.length > 1 ? 's' : ''} (${state.detailEpisodes.length} Episodes)</span>` : ''}
                     ${(item.genres || []).map(g => `<span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">${g}</span>`).join('')}
                   </div>
                   <p onclick="this.classList.add('revealed')" class="text-xs sm:text-sm text-slate-300 max-w-2xl ${state.spoilerMode ? 'spoiler-blur' : ''}">
-                    ${item.desc}
+                    ${item.desc || 'Stream full seasons and episodes on Fubustreams.'}
                   </p>
-                  <div class="flex items-center gap-3 pt-2">
-                    <button onclick="playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})" class="px-6 py-2.5 rounded-xl fubu-gradient font-black text-sm shadow-lg shadow-indigo-500/30 flex items-center gap-2">▶ Play</button>
+                  <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <button onclick="playVodById('${itemId}', ${firstPlaySeason}, ${firstPlayEp})" class="px-6 py-2.5 rounded-xl fubu-gradient font-black text-sm shadow-lg shadow-indigo-500/30 flex items-center gap-2">▶ Play ${item.type === 'tv' ? `S${firstPlaySeason} E${firstPlayEp}` : 'Now'}</button>
                     <button onclick="toggleFavoriteById('${itemId}')" class="px-4 py-2.5 rounded-xl bg-[#161b30] hover:bg-indigo-600/40 border border-white/15 font-bold text-sm">
                       ${fav ? '❤️ Favorited' : '+ Favorite'}
                     </button>
@@ -1033,42 +1176,68 @@
                 </div>
                 <div class="lg:col-span-4 bg-[#0f1221]/85 backdrop-blur-md p-4 rounded-xl border border-white/10 text-xs space-y-2">
                   <div><span class="text-slate-400 uppercase font-bold block">Actors</span><span class="text-slate-200">${(item.cast || []).join(', ')}</span></div>
-                  <div><span class="text-slate-400 uppercase font-bold block">Creator / Network</span><span class="text-cyan-300 font-semibold">${item.creator} • ${item.network}</span></div>
+                  <div><span class="text-slate-400 uppercase font-bold block">Creator / Network</span><span class="text-cyan-300 font-semibold">${item.creator || item.network || 'TV'} • ${item.network || 'TV'}</span></div>
                 </div>
               </div>
             </section>
 
             ${item.type === 'tv' ? `
               <section class="space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-4">
-                  <select onchange="state.detailSeason=Number(this.value);renderView()" class="bg-[#0f1221] border border-indigo-500/30 rounded-xl px-4 py-2 text-sm font-bold">
-                    ${(seasons.length ? seasons : [1]).map(s => `<option value="${s}" ${s === state.detailSeason ? 'selected' : ''}>Season ${s}</option>`).join('')}
-                  </select>
-                  <div class="text-xs text-slate-400 font-semibold">${watchedCount} / ${seasonEps.length || 1} watched</div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    ${seasons.length > 0 ? seasons.map(s => {
+                      const epCount = state.detailEpisodes.filter(e => e.season === s).length;
+                      return `<button onclick="state.detailSeason=${s};renderView()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${s === activeSeason ? 'fubu-gradient text-white shadow' : 'bg-[#0f1221] border border-indigo-500/25 text-slate-300 hover:border-cyan-400'}">Season ${s} <span class="opacity-75">(${epCount})</span></button>`;
+                    }).join('') : `<span class="text-sm font-bold text-slate-300">Episodes</span>`}
+                  </div>
+                  ${seasons.length > 0 ? `
+                    <div class="flex items-center gap-3 text-xs text-slate-400 font-semibold">
+                      <select onchange="state.detailSeason=Number(this.value);renderView()" class="bg-[#0f1221] border border-indigo-500/30 rounded-lg px-3 py-1.5 text-xs font-bold text-white">
+                        ${seasons.map(s => `<option value="${s}" ${s === activeSeason ? 'selected' : ''}>Season ${s}</option>`).join('')}
+                      </select>
+                      <span>${watchedCount} / ${seasonEps.length} watched</span>
+                    </div>
+                  ` : ''}
                 </div>
-                <div class="flex gap-4 overflow-x-auto no-scrollbar pb-3">
-                  ${(seasonEps.length ? seasonEps : [{ season: 1, number: 1, name: 'Episode 1', runtime: 30, airdate: '', image: item.backdrop, summary: item.desc }]).map(ep => {
-                    const isEpWatched = Boolean(state.watchedEpisodes[`${itemId}-S${ep.season}E${ep.number}`]);
-                    return `
-                    <div onclick="playVodById('${itemId}', ${ep.season}, ${ep.number})"
-                      class="shrink-0 w-72 rounded-xl overflow-hidden bg-[#0f1221] border ${isEpWatched ? 'border-emerald-500/40' : 'border-white/10'} hover:border-cyan-400 transition cursor-pointer group">
-                      <div class="aspect-video relative bg-[#161b30] overflow-hidden">
-                        <img src="${ep.image || item.backdrop || item.poster}" onerror="this.onerror=null;this.src='${item.poster}'" class="w-full h-full object-cover group-hover:scale-105 transition ${state.spoilerMode ? 'spoiler-blur' : ''}" />
-                        <button onclick="toggleEpisodeWatched('${itemId}', ${ep.season}, ${ep.number}, event)" title="Toggle Watched"
-                          class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold ${isEpWatched ? 'bg-emerald-500 text-black' : 'bg-black/75 text-slate-300'}">
-                          ${isEpWatched ? '✓ Watched' : '○ Mark'}
-                        </button>
-                        <span class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/80 text-xs font-bold flex items-center justify-center">${ep.number}</span>
-                        ${state.spoilerMode ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/85 text-[10px] font-bold text-cyan-300">Plot hidden — click to play</span>` : ''}
-                      </div>
-                      <div class="p-3 space-y-1">
-                        <div class="font-bold text-sm truncate group-hover:text-cyan-400">${ep.name}</div>
-                        <div class="text-[11px] text-emerald-400">${ep.runtime}m ${ep.airdate ? '• ' + ep.airdate : ''}</div>
-                        <p class="text-xs text-slate-400 line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${ep.summary}</p>
-                      </div>
-                    </div>`;
-                  }).join('')}
-                </div>
+
+                ${state.detailLoading ? `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    ${Array(4).fill(0).map(() => `<div class="rounded-xl overflow-hidden bg-[#0f1221] border border-white/10 animate-pulse"><div class="aspect-video bg-[#161b30]"></div><div class="p-3 space-y-2"><div class="h-4 bg-[#161b30] rounded w-3/4"></div><div class="h-3 bg-[#161b30] rounded w-1/2"></div></div></div>`).join('')}
+                  </div>
+                ` : seasonEps.length ? `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    ${seasonEps.map(ep => {
+                      const isEpWatched = Boolean(state.watchedEpisodes[`${itemId}-S${ep.season}E${ep.number}`]);
+                      const thumbFallback = episodeThumbSvg(ep.name, ep.season, ep.number);
+                      return `
+                      <div onclick="playVodById('${itemId}', ${ep.season}, ${ep.number})"
+                        class="rounded-xl overflow-hidden bg-[#0f1221] border ${isEpWatched ? 'border-emerald-500/40' : 'border-white/10'} hover:border-cyan-400 transition cursor-pointer group flex flex-col">
+                        <div class="aspect-video relative bg-[#161b30] overflow-hidden">
+                          <img src="${ep.image || item.backdrop || item.poster || thumbFallback}" onerror="this.onerror=null;this.src='${thumbFallback}'" alt="${(ep.name || '').replace(/"/g, '&quot;')}" class="w-full h-full object-cover group-hover:scale-105 transition ${state.spoilerMode ? 'spoiler-blur' : ''}" loading="lazy" />
+                          <button onclick="toggleEpisodeWatched('${itemId}', ${ep.season}, ${ep.number}, event)" title="Toggle Watched"
+                            class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold ${isEpWatched ? 'bg-emerald-500 text-black' : 'bg-black/75 text-slate-300'}">
+                            ${isEpWatched ? '✓ Watched' : '○ Mark'}
+                          </button>
+                          <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/80 text-[10px] font-bold text-cyan-300">S${ep.season} E${ep.number}</span>
+                          ${state.spoilerMode ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/85 text-[10px] font-bold text-cyan-300">Plot hidden — click to play</span>` : ''}
+                        </div>
+                        <div class="p-3 space-y-1 flex-1">
+                          <div class="font-bold text-sm truncate group-hover:text-cyan-400">${ep.number}. ${ep.name}</div>
+                          <div class="text-[11px] text-emerald-400">${ep.runtime}m ${ep.airdate ? '• ' + ep.airdate : ''}</div>
+                          <p class="text-xs text-slate-400 line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${ep.summary}</p>
+                        </div>
+                      </div>`;
+                    }).join('')}
+                  </div>
+                ` : `
+                  <div class="p-6 rounded-xl bg-[#0f1221] border border-indigo-500/20 flex flex-wrap items-center justify-between gap-4">
+                    <div class="text-xs text-slate-300">${state.detailError || 'Episode guide unavailable from TVMaze — you can still stream directly using Play S1 E1.'}</div>
+                    <div class="flex items-center gap-2">
+                      <button onclick="openDetailsById('${itemId}')" class="px-3 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">↺ Retry Episodes</button>
+                      <button onclick="playVodById('${itemId}', 1, 1)" class="px-3 py-1.5 rounded-lg fubu-gradient text-xs font-bold">▶ Stream S1 E1</button>
+                    </div>
+                  </div>
+                `}
               </section>
             ` : ''}
 
@@ -1085,15 +1254,18 @@
       if (state.view === 'movies' || state.view === 'series') {
         const targetType = state.view === 'movies' ? 'movie' : 'tv';
         const baseList = state.catalog.filter(c => c.type === targetType);
+        const genres = ['All', ...[...new Set(baseList.flatMap(i => i.genres || []))].sort()];
+        const countries = ['All', ...[...new Set(baseList.map(i => i.country).filter(Boolean))].sort()];
+        const years = ['All', ...[...new Set(baseList.map(i => String(i.year)))].sort((a, b) => Number(b) - Number(a))];
+        if (!genres.includes(state.filterGenre)) state.filterGenre = 'All';
+        if (!countries.includes(state.filterCountry)) state.filterCountry = 'All';
+        if (!years.includes(state.filterYear)) state.filterYear = 'All';
+
         let list = [...baseList];
         if (state.filterGenre !== 'All') list = list.filter(c => (c.genres || []).includes(state.filterGenre));
         if (state.filterCountry !== 'All') list = list.filter(c => c.country === state.filterCountry);
         if (state.filterYear !== 'All') list = list.filter(c => String(c.year) === state.filterYear);
         if (state.filterSort === 'rating') list.sort((a, b) => parseInt(b.rating) - parseInt(a.rating));
-
-        const genres = ['All', 'Action', 'Comedy', 'Drama', 'Crime', 'Sci-Fi', 'Horror', 'Sports'];
-        const countries = ['All', 'USA', 'UK', 'CA'];
-        const years = ['All', ...[...new Set(baseList.map(i => String(i.year)))].sort((a, b) => Number(b) - Number(a))];
 
         main.innerHTML = `
           <div class="space-y-6">
@@ -1370,17 +1542,17 @@
         ? `playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})`
         : `openDetailsById('${itemId}')`;
       return `
-        <div tabindex="0" class="group rounded-xl overflow-hidden bg-[#0f1221] border border-white/10 hover:border-cyan-400 transition flex flex-col">
-          <div onclick="${clickHandler}" class="aspect-[2/3] relative cursor-pointer overflow-hidden">
+        <div tabindex="0" onclick="${clickHandler}" class="group rounded-xl overflow-hidden bg-[#0f1221] border border-white/10 hover:border-cyan-400 transition flex flex-col cursor-pointer">
+          <div class="aspect-[2/3] relative overflow-hidden">
             ${posterImg(item)}
             <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-black uppercase text-cyan-300">${isContinue && item.type === 'tv' ? `S${item.lastSeason || 1}E${item.lastEpisode || 1}` : item.network}</span>
           </div>
           <div class="p-2.5 flex items-center justify-between gap-2">
-            <div onclick="${clickHandler}" class="cursor-pointer truncate">
+            <div class="truncate">
               <div class="text-xs font-bold truncate group-hover:text-cyan-400">${item.title}</div>
               <div class="text-[11px] text-slate-400">${item.year} • ${item.rating}</div>
             </div>
-            <button onclick="toggleFavoriteById('${itemId}')" class="p-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/40 text-xs" title="Favorite">
+            <button onclick="event.stopPropagation(); toggleFavoriteById('${itemId}')" class="p-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/40 text-xs shrink-0" title="Favorite">
               ${fav ? '❤️' : '🤍'}
             </button>
           </div>
@@ -1426,13 +1598,23 @@
     }
 
     let searchTimer;
+    let searchRequestSeq = 0;
     const searchInput = document.getElementById('globalSearch');
     const searchDropdown = document.getElementById('searchDropdown');
 
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('form')) searchDropdown.classList.add('hidden');
+      if (!e.target.closest('#profileMenu') && !e.target.closest('button[onclick="toggleProfileMenu()"]')) {
+        toggleProfileMenu(false);
+      }
+    });
+
     function clearSearch() {
       searchInput.value = '';
+      state.searchQuery = '';
       document.getElementById('clearSearchBtn').classList.add('hidden');
       searchDropdown.classList.add('hidden');
+      if (state.view === 'search') state.view = 'home';
       renderView();
     }
 
@@ -1441,9 +1623,20 @@
       const matchedChannels = state.channels.filter(c => c.name.toLowerCase().includes(lower));
       const localVod = state.catalog.filter(c => c.title.toLowerCase().includes(lower));
       const liveResults = await fetch(`/api/search-shows?q=${encodeURIComponent(q)}`).then(r => r.json()).then(d => d.results || []).catch(() => []);
-      liveResults.forEach(registerItem);
-      const allVod = [...localVod, ...liveResults.filter(s => !localVod.some(l => l.title.toLowerCase() === s.title.toLowerCase() && l.year === s.year))];
-      return { matchedChannels, allVod };
+      const merged = [];
+      const seen = new Set();
+      for (const item of [...liveResults, ...localVod]) {
+        const key = `${item.type}:${(item.imdbId || item.id || '').toString()}:${item.title.toLowerCase()}`;
+        const dup = merged.find(m =>
+          (m.imdbId && item.imdbId && m.imdbId === item.imdbId) ||
+          (m.title.toLowerCase() === item.title.toLowerCase() && Number(m.year) === Number(item.year))
+        );
+        if (dup || seen.has(key)) continue;
+        seen.add(key);
+        registerItem(item);
+        merged.push(item);
+      }
+      return { matchedChannels, allVod: merged };
     }
 
     async function submitFullSearch(e) {
@@ -1451,24 +1644,16 @@
       const q = searchInput.value.trim();
       if (!q) return;
       searchDropdown.classList.add('hidden');
-      const { matchedChannels, allVod } = await runSearchQuery(q);
-      document.getElementById('mainContent').innerHTML = `
-        <div class="space-y-6">
-          <div class="flex items-center justify-between">
-            <h1 class="text-2xl font-black">Search Results for "${q}"</h1>
-            <button onclick="clearSearch()" class="text-xs font-bold text-cyan-400 hover:underline">✕ Clear Search</button>
-          </div>
-          ${matchedChannels.length ? `
-            <div>
-              <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">Live Channels (${matchedChannels.length})</h2>
-              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">${renderChannelCards(matchedChannels)}</div>
-            </div>
-          ` : ''}
-          <div>
-            <h2 class="text-xs font-bold text-slate-400 uppercase mb-2.5">Movies & Series (${allVod.length})</h2>
-            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3.5">${allVod.map(item => renderMediaCard(item)).join('')}</div>
-          </div>
-        </div>`;
+      state.searchQuery = q;
+      state.searchLoading = true;
+      state.view = 'search';
+      renderView();
+      const reqId = ++searchRequestSeq;
+      const results = await runSearchQuery(q);
+      if (reqId !== searchRequestSeq) return;
+      state.searchResults = results;
+      state.searchLoading = false;
+      renderView();
     }
 
     searchInput.addEventListener('input', (e) => {
@@ -1480,17 +1665,26 @@
         return;
       }
       searchTimer = setTimeout(async () => {
+        const reqId = ++searchRequestSeq;
         const { allVod } = await runSearchQuery(q);
+        if (reqId !== searchRequestSeq || searchInput.value.trim() !== q) return;
         searchDropdown.classList.remove('hidden');
+        if (!allVod.length) {
+          searchDropdown.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">No matches for "${q.replace(/</g, '&lt;')}"</div>`;
+          return;
+        }
         searchDropdown.innerHTML = allVod.slice(0, 6).map(item => {
           const itemId = registerItem(item);
           return `
           <div onclick="searchDropdown.classList.add('hidden'); openDetailsById('${itemId}')"
             class="p-2.5 hover:bg-indigo-600/25 cursor-pointer flex items-center gap-3 border-b border-white/5">
-            <img src="${item.poster}" class="w-9 h-12 object-cover rounded" onerror="this.style.display='none'" />
-            <div class="min-w-0">
+            <div class="w-9 h-12 rounded overflow-hidden shrink-0 bg-[#161b30]">${posterImg(item)}</div>
+            <div class="min-w-0 flex-1">
               <div class="text-xs font-bold text-white truncate">${item.title}</div>
-              <div class="text-[11px] text-slate-400">${item.type.toUpperCase()} • ${item.year} • ${item.network}</div>
+              <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded bg-indigo-500/25 text-cyan-300 font-bold text-[9px]">${item.type === 'tv' ? 'TV SERIES' : 'MOVIE'}</span>
+                <span>${item.year} • ${item.network || 'TV'}</span>
+              </div>
             </div>
           </div>`;
         }).join('') + `<button type="button" onclick="submitFullSearch(new Event('submit'))" class="w-full py-2 text-center text-xs font-bold text-cyan-400 hover:bg-white/5">See all results (${allVod.length}) →</button>`;
@@ -1510,6 +1704,7 @@
       state.channels = chRes.channels || [];
       state.sports = spRes.events || [];
       const baseCatalog = catRes.items || [];
+      const baseById = new Map(baseCatalog.map(i => [String(i.id), i]));
       baseCatalog.forEach(registerItem);
 
       if (legacyWatchlist.length && !state.favorites.length) {
@@ -1522,10 +1717,19 @@
         const k = String(f.id);
         if (seen.has(k)) return false;
         seen.add(k);
-        registerItem(f);
         return true;
+      }).map(f => {
+        const fresh = baseById.get(String(f.id));
+        const merged = fresh ? { ...fresh, ...f, poster: fresh.poster || f.poster, backdrop: fresh.backdrop || f.backdrop, mazeId: fresh.mazeId || f.mazeId, imdbId: fresh.imdbId || f.imdbId } : f;
+        registerItem(merged);
+        return merged;
       });
-      state.continueWatching.forEach(registerItem);
+      state.continueWatching = state.continueWatching.map(c => {
+        const fresh = baseById.get(String(c.id));
+        const merged = fresh ? { ...fresh, ...c, poster: fresh.poster || c.poster, backdrop: fresh.backdrop || c.backdrop, mazeId: fresh.mazeId || c.mazeId, imdbId: fresh.imdbId || c.imdbId } : c;
+        registerItem(merged);
+        return merged;
+      });
       state.catalog = [...state.favorites, ...baseCatalog.filter(i => !seen.has(String(i.id)))];
 
       document.getElementById('tickerItems').innerHTML = state.sports.slice(0, 10).map((ev, idx) => `
