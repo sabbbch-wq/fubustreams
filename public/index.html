@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fubustreams — Live TV, Sports, Movies & Series</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#07080f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Fubustreams" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
@@ -59,14 +67,22 @@
       </div>
 
       <form onsubmit="submitFullSearch(event)" class="flex-1 min-w-0 max-w-xl relative">
-        <input id="globalSearch" type="text" autocomplete="off" placeholder="Search movies, series, live TV, sports..."
-          class="w-full min-w-0 bg-[#0f1221] border border-indigo-500/25 rounded-full pl-9 sm:pl-10 pr-8 sm:pr-9 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400" />
+        <input id="globalSearch" type="text" autocomplete="off" placeholder="Search Live TV, sports, shows, movies..."
+          class="w-full min-w-0 bg-[#0f1221] border border-indigo-500/25 rounded-full pl-9 sm:pl-10 pr-14 sm:pr-24 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400" />
         <svg class="w-4 h-4 text-cyan-400 absolute left-3 sm:left-3.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="hidden z-10 absolute right-3 top-2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
-        <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-2 bg-[#0f1221] border border-indigo-500/30 rounded-xl shadow-2xl overflow-hidden z-50"></div>
+        <div class="absolute right-2 top-1.5 flex items-center gap-1 z-10">
+          <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="hidden px-1 py-0.5 text-slate-400 hover:text-white text-xs font-bold" title="Clear search">✕</button>
+          <button type="button" id="voiceSearchBtn" onclick="startVoiceSearch('header')" class="p-1 rounded-full bg-[#161b30] hover:bg-indigo-600/50 text-cyan-300 text-xs leading-none" title="Voice Search">🎤</button>
+          <button type="button" id="cmdPaletteHeaderBtn" onclick="toggleCommandPalette(true)" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[#161b30] hover:bg-indigo-600/50 border border-white/10 text-[10px] font-mono font-bold text-slate-300" title="Smart Command Search (Ctrl+K / Cmd+K)">⌘K</button>
+        </div>
+        <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-2 bg-[#0f1221] border border-indigo-500/30 rounded-xl shadow-2xl overflow-hidden z-50 max-h-[70vh] overflow-y-auto no-scrollbar"></div>
       </form>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+        <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="hidden px-2.5 py-1.5 rounded-full text-xs font-bold fubu-gradient text-white shadow items-center gap-1" title="Install Fubustreams App">
+          <span>📲</span><span class="hidden sm:inline">Install</span>
+        </button>
+
         <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-indigo-600/20 border-indigo-500/40 text-cyan-300" title="Popup & Redirect Blocker">
           <span class="hidden sm:inline">Shield</span>
           <span class="sm:hidden">🛡️</span>
@@ -138,10 +154,33 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v12.0</div>
-      Spotlight Previews • Live EPG & Mini-Guide • TV D-Pad & Theater Mode • 4-Cam MultiView.
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v13.0</div>
+      PWA App Mode • Self-Healing Auto-Failover • Cmd+K & Voice Search • Auto-Next & Profile Sync.
     </div>
   </aside>
+
+  <!-- SMART GLOBAL COMMAND & VOICE SEARCH PALETTE (Cmd/Ctrl+K) -->
+  <div id="commandPaletteModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center p-3 sm:p-6 pt-12 sm:pt-20" onclick="if(event.target===this)toggleCommandPalette(false)">
+    <div class="w-full max-w-2xl rounded-2xl bg-[#0f1221] border border-cyan-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+      <div class="p-3 border-b border-white/10 flex items-center gap-2.5">
+        <svg class="w-5 h-5 text-cyan-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="cmdPaletteInput" type="text" autocomplete="off"
+          placeholder="Jump to Live TV, live sports team, show, movie, or action..."
+          oninput="onCmdPaletteInput(this.value)" onkeydown="handleCmdPaletteKey(event)"
+          class="flex-1 min-w-0 bg-transparent text-sm sm:text-base text-white placeholder-slate-400 focus:outline-none" />
+        <button type="button" id="cmdVoiceBtn" onclick="startVoiceSearch('palette')" class="px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold text-cyan-300 shrink-0" title="Voice Search">🎤 Voice</button>
+        <button type="button" onclick="toggleCommandPalette(false)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-rose-600 text-xs font-bold text-white shrink-0">Esc</button>
+      </div>
+      <div id="cmdPaletteResults" class="flex-1 overflow-y-auto no-scrollbar p-2 space-y-1"></div>
+      <div class="px-3 py-2 border-t border-white/10 bg-[#0b0e1a] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <span>Use <kbd class="px-1 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">↑ ↓</kbd> to select • <kbd class="px-1 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Enter</kbd> to launch</span>
+        <span>Live TV + Sports + VOD Unified Search</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING TOAST BANNER -->
+  <div id="toastBanner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0f1221]/95 border border-cyan-400/50 text-xs font-bold text-cyan-200 shadow-2xl backdrop-blur-md"></div>
 
   <!-- KEYBOARD & TV REMOTE SHORTCUTS MODAL -->
   <div id="shortcutsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)toggleShortcutsModal(false)">
@@ -154,9 +193,12 @@
         <button onclick="toggleShortcutsModal(false)" class="px-2.5 py-1 rounded-lg bg-[#161b30] hover:bg-rose-600 text-xs font-bold">✕</button>
       </div>
       <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Smart Search</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Ctrl/⌘ + K</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">D-Pad / Navigate</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">↑ ↓ ← →</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Select / Open</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Enter</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Play / Pause</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Space / K</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Skip Intro (+85s)</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">S</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Up Next Overlay</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">N</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Mute / Unmute</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">M</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Theater Mode</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">T</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Picture-in-Picture</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">P</kbd></div>
@@ -165,7 +207,6 @@
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Prev / Next CH</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">[ / ]</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Focus Search</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">/</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Close / Back</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Esc</kbd></div>
-        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Shortcuts Help</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">?</kbd></div>
       </div>
     </div>
   </div>
@@ -184,6 +225,28 @@
             <button id="unmutePill" onclick="unmuteMainVideo()" class="hidden absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full fubu-gradient text-white text-xs font-black shadow-lg">🔇 Tap to Unmute</button>
             <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/50 via-transparent to-transparent">
               <span class="px-4 py-1.5 rounded-full bg-[#0f1221]/95 border border-cyan-400/50 text-xs font-bold text-cyan-300">🛡️ Tap once to start & block popup ad</span>
+            </div>
+
+            <!-- NETFLIX-STYLE AUTO-PLAY NEXT EPISODE COUNTDOWN OVERLAY -->
+            <div id="nextEpCountdownOverlay" class="hidden absolute bottom-3 right-3 z-30 w-72 sm:w-80 rounded-2xl bg-[#0b0e1a]/95 border border-cyan-400/50 p-3.5 shadow-2xl backdrop-blur-md space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded fubu-gradient text-[10px] font-black uppercase text-white">UP NEXT</span>
+                <span id="nextEpTimerText" class="text-xs font-mono font-bold text-cyan-300">Playing in 10s</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <img id="nextEpThumb" src="" alt="Next Episode" class="hidden w-16 h-10 rounded-lg object-cover shrink-0 bg-[#161b30]" />
+                <div class="min-w-0 flex-1">
+                  <div id="nextEpBadgeText" class="text-[10px] font-black text-cyan-300 uppercase">S1 • E2</div>
+                  <div id="nextEpTitleText" class="text-xs font-bold text-white truncate">Next Episode</div>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="nextEpProgressBar" class="h-full fubu-gradient transition-all duration-1000" style="width: 100%"></div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="playNextEpisodeNow()" class="flex-1 px-3 py-1.5 rounded-lg fubu-gradient text-white text-xs font-black shadow">▶ Play Now</button>
+                <button onclick="cancelNextEpisodeCountdown()" class="px-3 py-1.5 rounded-lg bg-[#161b30] hover:bg-rose-600/80 text-slate-200 text-xs font-bold">✕ Cancel</button>
+              </div>
             </div>
 
             <!-- LIVE TV MINI-GUIDE OVERLAY (FuboTV-style Channel Surf without leaving stream) -->
@@ -206,6 +269,8 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="miniGuideBtn" onclick="toggleMiniGuide()" class="hidden px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-600 hover:text-white font-bold" title="Live Mini-Guide (G)">📺 Guide</button>
+              <button id="skipIntroBtn" onclick="skipIntro85()" class="hidden px-2.5 py-1 rounded bg-indigo-600/30 border border-indigo-400/40 text-cyan-200 hover:bg-indigo-600 hover:text-white font-bold" title="Skip Intro / Jump +85s (S)">⏩ Skip Intro (+85s)</button>
+              <button id="upNextCountdownBtn" onclick="startNextEpisodeCountdown(10)" class="hidden px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-600 hover:text-white font-bold" title="Auto-Play Next Episode Countdown (N)">⏭ Up Next</button>
               <button id="chPrevBtn" onclick="prevChannel()" class="hidden px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Previous Channel ([)">CH -</button>
               <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Next Channel (])">CH +</button>
               <button id="theaterBtn" onclick="toggleTheaterMode()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Theater Mode (T)">🎭 Theater</button>
@@ -329,6 +394,7 @@
       currentStream: null,
       tunnelUrl: localStorage.getItem('fubu_tunnel_url') || '',
       autoFailover: true,
+      autoPlayNext: JSON.parse(localStorage.getItem('fubu_autonext') ?? 'true'),
       shieldOn: JSON.parse(localStorage.getItem('fubu_shield') ?? 'true'),
       spoilerMode: JSON.parse(localStorage.getItem('fubu_spoiler') ?? 'false'),
       boostOn: false,
@@ -341,8 +407,410 @@
       filterCountry: 'All',
       filterYear: 'All',
       filterSort: 'recent',
-      displayMode: 'grid'
+      displayMode: 'grid',
+      cmdPaletteOpen: false,
+      cmdQuery: '',
+      cmdItems: [],
+      cmdSelectedIdx: 0,
+      cmdLoading: false
     };
+
+    let toastTimer = null;
+    function showToast(msg, durationMs = 2800) {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      clearTimeout(toastTimer);
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      toastTimer = setTimeout(() => el.classList.add('hidden'), durationMs);
+    }
+
+    // PWA Install Prompt & Service Worker Registration
+    let deferredPwaPrompt = null;
+    let pwaInstalled = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) {
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
+      }
+    });
+    window.addEventListener('appinstalled', () => {
+      pwaInstalled = true;
+      deferredPwaPrompt = null;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.classList.add('hidden');
+      showToast('✅ Fubustreams installed as an App!', 3500);
+    });
+    async function triggerPwaInstall() {
+      if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        const choice = await deferredPwaPrompt.userChoice.catch(() => ({ outcome: 'dismissed' }));
+        if (choice.outcome === 'accepted') showToast('📲 Installing Fubustreams...');
+        deferredPwaPrompt = null;
+        document.getElementById('pwaInstallBtn')?.classList.add('hidden');
+      } else {
+        showToast('📲 Open browser menu → "Add to Home screen" or "Install app"', 4000);
+      }
+    }
+    function registerPwaServiceWorker() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+    }
+
+    // Netflix-Style Auto-Play Next Episode Countdown & Skip Intro (+85s)
+    let nextEpCountdownTimer = null;
+    let nextEpSecondsLeft = 0;
+
+    function toggleAutoPlayNext() {
+      state.autoPlayNext = !state.autoPlayNext;
+      localStorage.setItem('fubu_autonext', JSON.stringify(state.autoPlayNext));
+      showToast(state.autoPlayNext ? '⏭ Auto-Play Next Episode: ON' : '⏭ Auto-Play Next Episode: OFF');
+    }
+
+    function getNextEpisodeInfo() {
+      const cur = state.currentStream;
+      if (!cur || cur.kind !== 'vod' || cur.item?.type !== 'tv') return null;
+      const eps = state.detailEpisodesForId === String(cur.item.id) ? state.detailEpisodes : [];
+      if (eps.length) {
+        const curIdx = eps.findIndex(e => e.season == cur.season && e.number == cur.episode);
+        if (curIdx >= 0 && curIdx + 1 < eps.length) {
+          const next = eps[curIdx + 1];
+          return { season: next.season, episode: next.number, name: next.name || `Episode ${next.number}`, thumb: next.image || cur.item.backdrop || cur.item.poster || '' };
+        }
+        return null;
+      }
+      return { season: cur.season, episode: Number(cur.episode) + 1, name: `Episode ${Number(cur.episode) + 1}`, thumb: cur.item.backdrop || cur.item.poster || '' };
+    }
+
+    function cancelNextEpisodeCountdown() {
+      clearInterval(nextEpCountdownTimer);
+      nextEpCountdownTimer = null;
+      nextEpSecondsLeft = 0;
+      document.getElementById('nextEpCountdownOverlay')?.classList.add('hidden');
+    }
+
+    function startNextEpisodeCountdown(seconds = 10) {
+      const next = getNextEpisodeInfo();
+      if (!next) {
+        showToast('🎉 You reached the latest available episode!');
+        return;
+      }
+      cancelNextEpisodeCountdown();
+      const overlay = document.getElementById('nextEpCountdownOverlay');
+      const timerEl = document.getElementById('nextEpTimerText');
+      const badgeEl = document.getElementById('nextEpBadgeText');
+      const titleEl = document.getElementById('nextEpTitleText');
+      const barEl = document.getElementById('nextEpProgressBar');
+      const thumbEl = document.getElementById('nextEpThumb');
+      if (!overlay) return;
+
+      badgeEl.textContent = `S${next.season} • E${next.episode}`;
+      titleEl.textContent = next.name;
+      if (next.thumb) {
+        thumbEl.src = next.thumb;
+        thumbEl.classList.remove('hidden');
+      } else {
+        thumbEl.classList.add('hidden');
+      }
+
+      nextEpSecondsLeft = Math.max(1, Number(seconds) || 10);
+      const total = nextEpSecondsLeft;
+      timerEl.textContent = `Playing in ${nextEpSecondsLeft}s`;
+      barEl.style.width = '100%';
+      overlay.classList.remove('hidden');
+
+      nextEpCountdownTimer = setInterval(() => {
+        nextEpSecondsLeft -= 1;
+        if (nextEpSecondsLeft <= 0) {
+          playNextEpisodeNow();
+          return;
+        }
+        timerEl.textContent = `Playing in ${nextEpSecondsLeft}s`;
+        barEl.style.width = `${Math.round((nextEpSecondsLeft / total) * 100)}%`;
+      }, 1000);
+    }
+
+    function playNextEpisodeNow() {
+      cancelNextEpisodeCountdown();
+      playNextEpisode();
+    }
+
+    function skipIntro85() {
+      const video = document.getElementById('hlsVideoPlayer');
+      const cur = state.currentStream;
+      if (!cur) return;
+      if (video && !video.classList.contains('hidden')) {
+        const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
+        const target = Math.min(dur - 2, (video.currentTime || 0) + 85);
+        if (Number.isFinite(target) && target > 0) {
+          video.currentTime = target;
+          setStreamStatus('⏩ Skipped Intro (+85s)', true);
+          showToast('⏩ Jumped forward +85s');
+          return;
+        }
+      }
+      // For cross-origin VOD iframes, try postMessage seek & show helpful hint
+      const iframe = document.getElementById('mainIframe');
+      try {
+        iframe?.contentWindow?.postMessage({ event: 'seek', time: 85, offset: 85 }, '*');
+      } catch (_) {}
+      setStreamStatus('⏩ Skip Intro (+85s) sent • Tap player → 8x if embed ignores seek', true);
+      showToast('⏩ Skip Intro (+85s) triggered');
+    }
+
+    // Smart Global Command Palette (Cmd/Ctrl+K) & Web Speech API Voice Search
+    let cmdSearchTimer = null;
+    let cmdSearchSeq = 0;
+
+    function toggleCommandPalette(force) {
+      const modal = document.getElementById('commandPaletteModal');
+      if (!modal) return;
+      const open = typeof force === 'boolean' ? force : modal.classList.contains('hidden');
+      state.cmdPaletteOpen = open;
+      modal.classList.toggle('hidden', !open);
+      if (open) {
+        const input = document.getElementById('cmdPaletteInput');
+        if (input) {
+          input.value = state.cmdQuery || '';
+          setTimeout(() => { input.focus(); input.select(); }, 20);
+        }
+        buildCommandPaletteItems(state.cmdQuery || '');
+      }
+    }
+
+    function onCmdPaletteInput(val) {
+      state.cmdQuery = val;
+      state.cmdSelectedIdx = 0;
+      buildCommandPaletteItems(val);
+      clearTimeout(cmdSearchTimer);
+      const q = val.trim();
+      if (q.length >= 2) {
+        state.cmdLoading = true;
+        const seq = ++cmdSearchSeq;
+        cmdSearchTimer = setTimeout(async () => {
+          const liveResults = await fetch(`/api/search-shows?q=${encodeURIComponent(q)}`).then(r => r.json()).then(d => d.results || []).catch(() => []);
+          if (seq !== cmdSearchSeq || !state.cmdPaletteOpen) return;
+          liveResults.forEach(registerItem);
+          state.cmdLoading = false;
+          buildCommandPaletteItems(q, liveResults);
+        }, 200);
+      } else {
+        state.cmdLoading = false;
+      }
+    }
+
+    function buildCommandPaletteItems(rawQuery, extraVod = []) {
+      const q = (rawQuery || '').trim().toLowerCase();
+      const items = [];
+
+      // 1. Live TV Channels (matches name, category, or live EPG "On Now")
+      const chMatches = (q
+        ? state.channels.filter(c => {
+            const epgNow = (state.epg[c.slug]?.now || '').toLowerCase();
+            return c.name.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || epgNow.includes(q);
+          })
+        : state.channels.slice(0, 5)
+      ).slice(0, 6);
+
+      chMatches.forEach(ch => {
+        const idx = state.channels.findIndex(x => x.slug === ch.slug);
+        const epg = state.epg[ch.slug];
+        const fastHls = ch.links?.find(l => l.isHls && l.health?.latencyMs);
+        items.push({
+          group: 'Live TV Channels',
+          badge: fastHls ? `LIVE • ${fastHls.health.latencyMs}ms` : 'LIVE TV',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300',
+          title: ch.name,
+          subtitle: epg ? `On Now: ${epg.now} (${epg.remainingMins}m left)` : `${ch.category} • CH ${ch.id}`,
+          icon: ch.logo,
+          action: () => { toggleCommandPalette(false); playChannelByIndex(idx); }
+        });
+      });
+
+      // 2. Live Sports Games & Teams
+      const spMatches = (q
+        ? state.sports.filter(ev =>
+            ev.title.toLowerCase().includes(q) ||
+            (ev.sport || '').toLowerCase().includes(q) ||
+            (ev.network || '').toLowerCase().includes(q)
+          )
+        : state.sports.filter(ev => ev.isLive).slice(0, 3)
+      ).slice(0, 5);
+
+      spMatches.forEach(ev => {
+        const idx = state.sports.indexOf(ev);
+        items.push({
+          group: 'Live Sports',
+          badge: ev.isLive ? `LIVE • ${ev.sport}` : ev.sport,
+          badgeClass: ev.isLive ? 'bg-rose-500/25 text-rose-300' : 'bg-cyan-500/20 text-cyan-300',
+          title: ev.title,
+          subtitle: `${ev.network || 'ESPN'} • ${ev.score || ev.time || 'Live Stream'}`,
+          action: () => { toggleCommandPalette(false); playSportsByIndex(idx); }
+        });
+      });
+
+      // 3. VOD Shows & Movies (merged live API + local catalog)
+      const localVod = q
+        ? state.catalog.filter(c =>
+            c.title.toLowerCase().includes(q) ||
+            (c.network || '').toLowerCase().includes(q) ||
+            (c.genre || '').toLowerCase().includes(q)
+          )
+        : state.catalog.slice(0, 5);
+
+      const vodMerged = [];
+      for (const item of [...extraVod, ...localVod]) {
+        const dup = vodMerged.find(m =>
+          (m.imdbId && item.imdbId && m.imdbId === item.imdbId) ||
+          (m.title.toLowerCase() === item.title.toLowerCase() && Number(m.year) === Number(item.year))
+        );
+        if (!dup) {
+          registerItem(item);
+          vodMerged.push(item);
+        }
+      }
+
+      vodMerged.slice(0, 7).forEach(item => {
+        const itemId = registerItem(item);
+        items.push({
+          group: 'TV Series & Movies',
+          badge: item.type === 'tv' ? 'TV SERIES' : 'MOVIE',
+          badgeClass: 'bg-indigo-500/25 text-cyan-300',
+          title: item.title,
+          subtitle: `${item.year} • ${item.network || 'VOD'} • ⭐ ${item.rating || '8.0'}`,
+          poster: item.poster,
+          action: () => { toggleCommandPalette(false); openDetailsById(itemId); }
+        });
+      });
+
+      // 4. Quick Actions
+      const quickActions = [
+        { title: 'Open 4-Cam MultiView', subtitle: 'Watch 4 live channels side-by-side', badge: 'VIEW', action: () => { toggleCommandPalette(false); switchView('multiview'); } },
+        { title: 'Open Interactive 24/7 TV Guide', subtitle: 'Browse On Now / Up Next schedules', badge: 'EPG', action: () => { toggleCommandPalette(false); switchView('tvguide'); } },
+        { title: 'Cross-Device Sync & Settings', subtitle: 'Sync Favorites & Continue Watching across laptop, Pixel & TCL TV', badge: 'SYNC', action: () => { toggleCommandPalette(false); switchView('settings'); } },
+        { title: 'Open Favorites', subtitle: `${state.favorites.length} saved titles`, badge: 'LIST', action: () => { toggleCommandPalette(false); switchView('favorites'); } }
+      ].filter(a => !q || a.title.toLowerCase().includes(q) || a.subtitle.toLowerCase().includes(q));
+
+      quickActions.forEach(a => items.push({ group: 'Quick Actions', badgeClass: 'bg-slate-700 text-slate-200', ...a }));
+
+      state.cmdItems = items;
+      if (state.cmdSelectedIdx >= items.length) state.cmdSelectedIdx = 0;
+      renderCommandPalette();
+    }
+
+    function renderCommandPalette() {
+      const container = document.getElementById('cmdPaletteResults');
+      if (!container) return;
+      if (!state.cmdItems.length) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No matches found for "${(state.cmdQuery || '').replace(/</g, '&lt;')}"</div>`;
+        return;
+      }
+      let lastGroup = '';
+      container.innerHTML = state.cmdItems.map((it, idx) => {
+        const header = it.group !== lastGroup
+          ? `<div class="px-2.5 pt-2 pb-1 text-[10px] font-black uppercase tracking-wider text-cyan-400">${(lastGroup = it.group)}</div>`
+          : '';
+        const selected = idx === state.cmdSelectedIdx;
+        const thumb = it.poster
+          ? `<img src="${it.poster}" onerror="this.style.display='none'" class="w-8 h-11 rounded object-cover shrink-0 bg-[#161b30]" />`
+          : it.icon
+            ? `<img src="${it.icon}" onerror="this.style.display='none'" class="w-10 h-6 object-contain shrink-0" />`
+            : `<div class="w-8 h-8 rounded-lg bg-[#161b30] flex items-center justify-center text-xs font-black text-cyan-300 shrink-0">⚡</div>`;
+        return `${header}
+          <button type="button" onclick="executeCommandPaletteItem(${idx})" onmouseenter="state.cmdSelectedIdx=${idx}"
+            class="w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-3 transition ${selected ? 'bg-indigo-600/35 border border-cyan-400/60' : 'hover:bg-white/5 border border-transparent'}">
+            ${thumb}
+            <div class="min-w-0 flex-1">
+              <div class="text-xs sm:text-sm font-bold text-white truncate">${it.title}</div>
+              <div class="text-[11px] text-slate-400 truncate">${it.subtitle}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase shrink-0 ${it.badgeClass || 'bg-slate-700 text-slate-200'}">${it.badge}</span>
+          </button>`;
+      }).join('');
+    }
+
+    function handleCmdPaletteKey(e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (state.cmdItems.length) {
+          state.cmdSelectedIdx = (state.cmdSelectedIdx + 1) % state.cmdItems.length;
+          renderCommandPalette();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (state.cmdItems.length) {
+          state.cmdSelectedIdx = (state.cmdSelectedIdx - 1 + state.cmdItems.length) % state.cmdItems.length;
+          renderCommandPalette();
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (state.cmdItems[state.cmdSelectedIdx]) {
+          executeCommandPaletteItem(state.cmdSelectedIdx);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        toggleCommandPalette(false);
+      }
+    }
+
+    function executeCommandPaletteItem(idx) {
+      const it = state.cmdItems[idx];
+      if (it && typeof it.action === 'function') it.action();
+    }
+
+    let activeVoiceRec = null;
+    function startVoiceSearch(target = 'header') {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('🎤 Voice Search requires Chrome/Edge/Android WebView — try typing with Ctrl+K', 3800);
+        if (target === 'header') toggleCommandPalette(true);
+        return;
+      }
+      if (activeVoiceRec) {
+        try { activeVoiceRec.stop(); } catch (_) {}
+        activeVoiceRec = null;
+      }
+      const btn = document.getElementById(target === 'palette' ? 'cmdVoiceBtn' : 'voiceSearchBtn');
+      const rec = new SpeechRec();
+      activeVoiceRec = rec;
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      if (btn) btn.classList.add('animate-pulse', 'bg-rose-600', 'text-white');
+      showToast('🎤 Listening... Say a channel, team, or show name', 4000);
+
+      rec.onresult = (event) => {
+        const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
+        if (!spoken) return;
+        showToast(`🎤 Heard: "${spoken}"`);
+        if (target === 'palette' || state.cmdPaletteOpen) {
+          const inp = document.getElementById('cmdPaletteInput');
+          if (inp) inp.value = spoken;
+          onCmdPaletteInput(spoken);
+        } else {
+          const inp = document.getElementById('globalSearch');
+          if (inp) {
+            inp.value = spoken;
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            inp.focus();
+          }
+        }
+      };
+      rec.onerror = () => showToast('🎤 Voice recognition unavailable or blocked by microphone permission', 3200);
+      rec.onend = () => {
+        if (btn) btn.classList.remove('animate-pulse', 'bg-rose-600', 'text-white');
+        activeVoiceRec = null;
+      };
+      try {
+        rec.start();
+      } catch (_) {
+        if (btn) btn.classList.remove('animate-pulse', 'bg-rose-600', 'text-white');
+      }
+    }
 
     function registerItem(item) {
       if (item && item.id) itemRegistry[String(item.id)] = item;
@@ -498,7 +966,23 @@
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
       const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
 
+      // Cmd+K / Ctrl+K Smart Global Command Palette (works anywhere)
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        toggleCommandPalette();
+        return;
+      }
+
       if (e.key === 'Escape') {
+        if (state.cmdPaletteOpen) {
+          toggleCommandPalette(false);
+          return;
+        }
+        const nextOverlay = document.getElementById('nextEpCountdownOverlay');
+        if (nextOverlay && !nextOverlay.classList.contains('hidden')) {
+          cancelNextEpisodeCountdown();
+          return;
+        }
         const shortcutsModal = document.getElementById('shortcutsModal');
         if (shortcutsModal && !shortcutsModal.classList.contains('hidden')) {
           toggleShortcutsModal(false);
@@ -516,7 +1000,7 @@
         return;
       }
 
-      if (isTyping) return;
+      if (isTyping || state.cmdPaletteOpen) return;
 
       // TCL Google TV Remote / D-Pad directional navigation
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
@@ -569,6 +1053,12 @@
       } else if (k === 'g' && state.currentStream?.kind === 'live') {
         e.preventDefault();
         toggleMiniGuide();
+      } else if (k === 's' && state.currentStream?.kind === 'vod') {
+        e.preventDefault();
+        skipIntro85();
+      } else if (k === 'n' && state.currentStream?.kind === 'vod' && state.currentStream?.item?.type === 'tv') {
+        e.preventDefault();
+        startNextEpisodeCountdown(10);
       } else if ((e.key === ']' || e.key === 'PageUp') && state.currentStream?.kind === 'live') {
         e.preventDefault();
         nextChannel();
@@ -1042,6 +1532,9 @@
       document.getElementById('chPlusBtn').classList.toggle('hidden', cur.kind !== 'live');
       document.getElementById('chPrevBtn').classList.toggle('hidden', cur.kind !== 'live');
       document.getElementById('miniGuideBtn').classList.toggle('hidden', cur.kind !== 'live');
+      document.getElementById('skipIntroBtn').classList.toggle('hidden', cur.kind !== 'vod');
+      document.getElementById('upNextCountdownBtn').classList.toggle('hidden', !(cur.kind === 'vod' && cur.item?.type === 'tv'));
+      cancelNextEpisodeCountdown();
       document.getElementById('playerFavBtn').textContent = cur.item && isFavorited(cur.item.id) ? '❤️' : '♡';
 
       const epgBar = document.getElementById('playerEpgBar');
@@ -1104,13 +1597,17 @@
 
     function renderServerPills() {
       const cur = state.currentStream;
-      document.getElementById('serverLinksContainer').innerHTML = cur.links.map((link, i) => `
+      document.getElementById('serverLinksContainer').innerHTML = cur.links.map((link, i) => {
+        const ms = link.health?.latencyMs;
+        const speedTag = ms ? `<span class="ml-auto px-1.5 py-0.5 rounded bg-black/35 text-[9px] font-mono ${ms < 700 ? 'text-emerald-300' : 'text-cyan-300'} shrink-0">${ms}ms</span>` : '';
+        return `
         <button onclick="loadServerIndex(${i})"
           class="px-2.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 truncate ${i === cur.activeIdx ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600/30 text-slate-300'}">
           <span class="w-4 h-4 rounded bg-black/30 text-[10px] flex items-center justify-center shrink-0">${i + 1}</span>
           <span class="truncate">${link.label}</span>
-        </button>
-      `).join('');
+          ${speedTag}
+        </button>`;
+      }).join('');
     }
 
     let hlsStatusHideTimer = null;
@@ -1157,11 +1654,24 @@
       }
     }
 
+    function reportStreamHealth(rawUrl, ok, latencyMs = null) {
+      if (!rawUrl || !rawUrl.startsWith('http')) return;
+      fetch('/api/stream-health/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: rawUrl, ok, latencyMs })
+      }).catch(() => {});
+    }
+
     function triggerFailover(cur, idx, reason) {
       clearTimeout(failoverTimer);
       if (state.currentStream !== cur) return;
+      const failedLink = cur.links[idx];
+      if (failedLink?.isHls && failedLink.rawUrl) {
+        reportStreamHealth(failedLink.rawUrl, false);
+      }
       if (state.autoFailover && cur.links[idx + 1]) {
-        setStreamStatus(`${reason} — switching to ${cur.links[idx + 1].label}...`, false);
+        setStreamStatus(`${reason} — auto-healing to ${cur.links[idx + 1].label}...`, false);
         loadServerIndex(idx + 1);
       } else {
         setStreamStatus(`${reason} — try another source`, false);
@@ -1171,6 +1681,7 @@
     function loadServerIndex(idx) {
       clearTimeout(failoverTimer);
       clearTimeout(hlsStatusHideTimer);
+      cancelNextEpisodeCountdown();
       const cur = state.currentStream;
       if (!cur || !cur.links || !cur.links[idx]) return;
       cur.activeIdx = idx;
@@ -1180,6 +1691,7 @@
       const video = document.getElementById('hlsVideoPlayer');
       const pipBtn = document.getElementById('pipBtn');
       const unmutePill = document.getElementById('unmutePill');
+      const startTs = Date.now();
 
       document.getElementById('clickShieldOverlay').classList.toggle('hidden', !(state.shieldOn && cur.kind === 'vod'));
       unmutePill.classList.add('hidden');
@@ -1191,6 +1703,7 @@
       video.onerror = null;
       video.onplaying = null;
       video.onloadeddata = null;
+      video.onended = null;
 
       if (linkObj.isHls) {
         iframe.classList.add('hidden');
@@ -1206,19 +1719,26 @@
         const markPlaying = () => {
           playbackStarted = true;
           clearTimeout(failoverTimer);
-          setStreamStatus(`● LIVE • ${linkObj.label}`, true);
+          const bootMs = Date.now() - startTs;
+          if (linkObj.rawUrl) reportStreamHealth(linkObj.rawUrl, true, bootMs);
+          setStreamStatus(`● LIVE • ${linkObj.label} (${bootMs}ms)`, true);
         };
         video.onplaying = markPlaying;
         video.onloadeddata = () => {
           if (!playbackStarted) clearTimeout(failoverTimer);
         };
+        video.onended = () => {
+          if (state.autoPlayNext && cur.kind === 'vod' && cur.item?.type === 'tv') {
+            startNextEpisodeCountdown(10);
+          }
+        };
 
-        // 12-second startup watchdog: auto-failover if stream stalls on load
+        // 7.5-second self-healing startup watchdog: auto-failover quickly if stream stalls
         failoverTimer = setTimeout(() => {
           if (!playbackStarted && video.readyState < 2 && state.currentStream === cur && cur.activeIdx === idx) {
             triggerFailover(cur, idx, 'Stream timed out');
           }
-        }, 12000);
+        }, 7500);
 
         if (window.Hls && Hls.isSupported()) {
           hlsInstance = new Hls({
@@ -1300,6 +1820,7 @@
     function closePlayer() {
       clearTimeout(failoverTimer);
       clearTimeout(hlsStatusHideTimer);
+      cancelNextEpisodeCountdown();
       if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
       const video = document.getElementById('hlsVideoPlayer');
       video.pause();
@@ -1345,15 +1866,236 @@
       }
     }
 
-    function exportProfileJson() {
-      const data = JSON.stringify({
-        favorites: state.favorites,
-        continueWatching: state.continueWatching,
-        watchedEpisodes: state.watchedEpisodes,
-        tunnelUrl: state.tunnelUrl
+    function buildCompactProfile() {
+      const compactItem = (it) => ({
+        id: it.id,
+        title: it.title,
+        type: it.type || 'tv',
+        year: it.year || '',
+        network: it.network || '',
+        rating: it.rating || '',
+        imdbId: it.imdbId || '',
+        mazeId: it.mazeId || '',
+        poster: it.poster || '',
+        backdrop: it.backdrop || '',
+        ...(it.lastSeason ? { lastSeason: it.lastSeason, lastEpisode: it.lastEpisode, lastEpisodeName: it.lastEpisodeName || '', progressPct: it.progressPct || 30, updatedAt: it.updatedAt || Date.now() } : {})
       });
-      if (navigator.clipboard) navigator.clipboard.writeText(data);
-      alert('Profile backup JSON copied to clipboard!');
+      return {
+        v: 13,
+        ts: Date.now(),
+        favorites: state.favorites.slice(0, 40).map(compactItem),
+        continueWatching: state.continueWatching.slice(0, 20).map(compactItem),
+        watchedEpisodes: state.watchedEpisodes,
+        multiViewSlots: state.multiViewSlots.map(s => s ? { title: s.title, linkIdx: s.linkIdx || 0 } : null),
+        settings: {
+          spoilerMode: state.spoilerMode,
+          shieldOn: state.shieldOn,
+          autoPlayNext: state.autoPlayNext,
+          tunnelUrl: state.tunnelUrl
+        }
+      };
+    }
+
+    function encodeSyncCode() {
+      const json = JSON.stringify(buildCompactProfile());
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return `FUBU-${b64}`;
+    }
+
+    function decodeSyncPayload(rawInput) {
+      let str = String(rawInput || '').trim();
+      if (!str) throw new Error('Paste a sync code, sync URL, or JSON backup first.');
+      const hashMatch = str.match(/#sync=([A-Za-z0-9\-_]+)/);
+      if (hashMatch) str = hashMatch[1];
+      if (str.startsWith('FUBU-')) {
+        let b64 = str.slice(5).replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+      return JSON.parse(str);
+    }
+
+    function buildSyncUrl() {
+      const code = encodeSyncCode();
+      return `${window.location.origin}${window.location.pathname}#sync=${encodeURIComponent(code)}`;
+    }
+
+    function exportProfileJson() {
+      const data = JSON.stringify(buildCompactProfile(), null, 2);
+      if (navigator.clipboard) navigator.clipboard.writeText(data).catch(() => {});
+      showToast('📋 Profile backup JSON copied to clipboard!');
+      const st = document.getElementById('syncStatusMsg');
+      if (st) st.textContent = '✅ Profile JSON copied to clipboard.';
+    }
+
+    function copySyncCode() {
+      const code = encodeSyncCode();
+      const box = document.getElementById('syncCodePreview');
+      if (box) box.value = code;
+      if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+      showToast('📋 Sync Code copied! Paste on your Pixel or TCL TV.');
+      const st = document.getElementById('syncStatusMsg');
+      if (st) st.textContent = `✅ Sync Code copied (${code.length} chars).`;
+    }
+
+    function copySyncUrl() {
+      const url = buildSyncUrl();
+      const box = document.getElementById('syncCodePreview');
+      if (box) box.value = url;
+      if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+      showToast('🔗 Sync URL copied! Open on any device to auto-sync.');
+      const st = document.getElementById('syncStatusMsg');
+      if (st) st.textContent = '✅ Sync URL copied — opening it on another device automatically merges your profile.';
+    }
+
+    function downloadProfileJson() {
+      const data = JSON.stringify(buildCompactProfile(), null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `fubustreams-profile-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      showToast('⬇️ Profile backup JSON downloaded!');
+    }
+
+    function applySyncProfile(rawText) {
+      const payload = decodeSyncPayload(rawText);
+      if (!payload || typeof payload !== 'object') throw new Error('Invalid profile format.');
+
+      let favCount = 0;
+      if (Array.isArray(payload.favorites)) {
+        const mergedFavs = [...state.favorites];
+        for (const item of payload.favorites) {
+          if (!item || !item.id) continue;
+          if (!mergedFavs.some(f => String(f.id) === String(item.id))) {
+            registerItem(item);
+            mergedFavs.unshift(item);
+            favCount++;
+          }
+        }
+        state.favorites = mergedFavs.slice(0, 60);
+        localStorage.setItem('fubu_favorites', JSON.stringify(state.favorites));
+      }
+
+      let cwCount = 0;
+      if (Array.isArray(payload.continueWatching)) {
+        const mergedCw = [...state.continueWatching];
+        for (const item of payload.continueWatching) {
+          if (!item || !item.id) continue;
+          const existingIdx = mergedCw.findIndex(c => String(c.id) === String(item.id));
+          registerItem(item);
+          if (existingIdx >= 0) {
+            if ((item.updatedAt || 0) >= (mergedCw[existingIdx].updatedAt || 0)) {
+              mergedCw[existingIdx] = { ...mergedCw[existingIdx], ...item };
+            }
+          } else {
+            mergedCw.unshift(item);
+            cwCount++;
+          }
+        }
+        state.continueWatching = mergedCw.slice(0, 20);
+        localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      }
+
+      if (payload.watchedEpisodes && typeof payload.watchedEpisodes === 'object') {
+        state.watchedEpisodes = { ...state.watchedEpisodes, ...payload.watchedEpisodes };
+        localStorage.setItem('fubu_watched_eps', JSON.stringify(state.watchedEpisodes));
+      }
+
+      if (Array.isArray(payload.multiViewSlots) && state.channels.length) {
+        const restored = payload.multiViewSlots.slice(0, 4).map((slot, i) => {
+          if (!slot || !slot.title) return state.multiViewSlots[i] || null;
+          const ch = state.channels.find(c => c.name.toLowerCase() === String(slot.title).toLowerCase());
+          return ch ? { title: ch.name, links: ch.links, linkIdx: slot.linkIdx || 0 } : (state.multiViewSlots[i] || null);
+        });
+        while (restored.length < 4) restored.push(null);
+        state.multiViewSlots = restored;
+        saveMultiView();
+      }
+
+      const cfg = payload.settings || payload;
+      if (typeof cfg.spoilerMode === 'boolean') {
+        state.spoilerMode = cfg.spoilerMode;
+        localStorage.setItem('fubu_spoiler', JSON.stringify(state.spoilerMode));
+      }
+      if (typeof cfg.shieldOn === 'boolean') {
+        state.shieldOn = cfg.shieldOn;
+        localStorage.setItem('fubu_shield', JSON.stringify(state.shieldOn));
+      }
+      if (typeof cfg.autoPlayNext === 'boolean') {
+        state.autoPlayNext = cfg.autoPlayNext;
+        localStorage.setItem('fubu_autonext', JSON.stringify(state.autoPlayNext));
+      }
+      if (typeof cfg.tunnelUrl === 'string' && cfg.tunnelUrl.trim()) {
+        state.tunnelUrl = cfg.tunnelUrl.trim();
+        localStorage.setItem('fubu_tunnel_url', state.tunnelUrl);
+      }
+
+      updateHeaderBadges();
+      return { favCount, cwCount, totalFavs: state.favorites.length, totalCw: state.continueWatching.length };
+    }
+
+    function importProfileFromInput() {
+      const inp = document.getElementById('importSyncInput');
+      const st = document.getElementById('syncStatusMsg');
+      try {
+        const res = applySyncProfile(inp?.value || '');
+        if (inp) inp.value = '';
+        const msg = `✅ Profile synced! (${res.totalFavs} Favorites, ${res.totalCw} Continue Watching)`;
+        if (st) st.textContent = msg;
+        showToast(msg, 3800);
+        renderView();
+      } catch (err) {
+        const msg = `❌ Import failed: ${err.message}`;
+        if (st) st.textContent = msg;
+        showToast(msg, 3500);
+      }
+    }
+
+    function importProfileFromFile(event) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const res = applySyncProfile(String(reader.result || ''));
+          const msg = `✅ Imported ${file.name} (${res.totalFavs} Favorites, ${res.totalCw} Continue Watching)`;
+          const st = document.getElementById('syncStatusMsg');
+          if (st) st.textContent = msg;
+          showToast(msg, 3800);
+          renderView();
+        } catch (err) {
+          showToast(`❌ Invalid backup file: ${err.message}`, 3500);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function checkUrlHashSync() {
+      const hash = window.location.hash || '';
+      if (hash.startsWith('#sync=')) {
+        try {
+          const encoded = decodeURIComponent(hash.slice(6));
+          const res = applySyncProfile(encoded);
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          showToast(`🔄 Synced profile from link! (${res.totalFavs} Favorites, ${res.totalCw} Continue Watching)`, 4200);
+        } catch (_) {
+          showToast('⚠️ Could not read sync link data.', 3000);
+        }
+      } else if (hash.startsWith('#view=')) {
+        const target = hash.slice(6).toLowerCase();
+        const allowed = ['home', 'livetv', 'sports', 'multiview', 'movies', 'series', 'tvguide', 'favorites', 'settings'];
+        if (allowed.includes(target)) state.view = target;
+      }
     }
 
     function renderView() {
@@ -1361,26 +2103,70 @@
       updateHeaderBadges();
 
       if (state.view === 'settings') {
+        const currentCode = encodeSyncCode();
         main.innerHTML = `
           <div class="max-w-2xl space-y-5">
-            <h1 class="text-2xl font-black">Fubustreams WiFi, Tunnel & Sync Settings</h1>
+            <h1 class="text-2xl font-black">Fubustreams WiFi, App & Sync Settings</h1>
 
-            <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/30 space-y-2">
-              <div class="font-bold text-sm text-cyan-400">TCL TV & Pixel 9 Pro XL WiFi Connection</div>
-              <p class="text-xs text-slate-300">Server Mode: <span class="font-bold text-white">${state.healthInfo.mode}</span></p>
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/35 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-sm text-cyan-400">📲 Installable PWA App Mode (Pixel, Laptop & TCL Google TV)</div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${pwaInstalled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-indigo-500/25 text-cyan-300'}">${pwaInstalled ? 'INSTALLED' : 'READY'}</span>
+              </div>
+              <p class="text-xs text-slate-300">Run Fubustreams full-screen with instant shell caching and home-screen shortcuts. Server Mode: <span class="font-bold text-white">${state.healthInfo.mode}</span></p>
               ${state.healthInfo.lanUrl && !state.healthInfo.isVercel ? `<p class="text-xs text-emerald-400 font-mono">Open on your TCL TV or Phone WiFi: ${state.healthInfo.lanUrl}</p>` : ''}
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button onclick="triggerPwaInstall()" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-black shadow">📲 Install Fubustreams App</button>
+                <span class="text-[11px] text-slate-400 self-center">On Pixel Chrome: Menu (⋮) → "Add to Home screen"</span>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/35 space-y-3">
+              <div>
+                <div class="font-bold text-sm text-cyan-400">🔄 One-Click Cross-Device Profile Backup & Sync</div>
+                <p class="text-xs text-slate-400 mt-0.5">Transfer Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Watched Episodes, MultiView slots & Settings between your laptop, Pixel phone, and TCL TV.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="copySyncCode()" class="px-3.5 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📋 Copy Sync Code</button>
+                <button onclick="copySyncUrl()" class="px-3.5 py-2 rounded-lg bg-cyan-600/25 border border-cyan-500/40 hover:bg-cyan-600 text-cyan-200 hover:text-white text-xs font-bold">🔗 Copy Sync URL</button>
+                <button onclick="downloadProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">⬇️ Download JSON</button>
+                <button onclick="exportProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">📋 Copy JSON</button>
+              </div>
+              <input id="syncCodePreview" type="text" readonly value="${currentCode}" onclick="this.select()"
+                class="w-full bg-[#07080f] border border-white/10 rounded-lg px-3 py-2 text-[11px] font-mono text-cyan-300" />
+              <div class="pt-2 border-t border-white/10 space-y-2">
+                <label class="text-xs font-bold text-slate-200 block">Import from Another Device (Paste Sync Code, Sync URL, or JSON)</label>
+                <textarea id="importSyncInput" rows="2" placeholder="Paste FUBU-... sync code, https://...#sync=... URL, or backup JSON here..."
+                  class="w-full bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500"></textarea>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="importProfileFromInput()" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📥 Restore / Merge Profile</button>
+                  <label class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold cursor-pointer">
+                    📁 Import JSON File
+                    <input type="file" accept=".json,application/json" onchange="importProfileFromFile(event)" class="hidden" />
+                  </label>
+                </div>
+                <div id="syncStatusMsg" class="text-[11px] text-emerald-300 font-semibold"></div>
+              </div>
             </div>
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/25 space-y-3">
-              <div class="font-bold text-sm text-cyan-400">Residential Cloudflare Tunnel URL (v8.2 Anti-AWS Block)</div>
+              <div class="font-bold text-sm text-cyan-400">Residential Cloudflare Tunnel URL (Anti-AWS Block)</div>
               <p class="text-xs text-slate-400">When watching away from home on Vercel, enter your home PC's Cloudflare Tunnel URL (e.g. <code class="text-white">https://xxxx.trycloudflare.com</code>) to route Residential Tunnel links through your home IP.</p>
               <div class="flex flex-wrap gap-2">
                 <input id="tunnelInput" type="url" value="${state.tunnelUrl}" placeholder="https://your-tunnel.trycloudflare.com"
                   class="flex-1 bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
                 <button onclick="testResidentialTunnel()" class="px-3 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">Test</button>
-                <button onclick="state.tunnelUrl=document.getElementById('tunnelInput').value.trim();localStorage.setItem('fubu_tunnel_url',state.tunnelUrl);alert('Tunnel URL saved!');renderView()"
+                <button onclick="state.tunnelUrl=document.getElementById('tunnelInput').value.trim();localStorage.setItem('fubu_tunnel_url',state.tunnelUrl);showToast('✅ Tunnel URL saved!');renderView()"
                   class="px-4 py-2 rounded-lg fubu-gradient text-xs font-bold">Save</button>
               </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-sm">Auto-Play Next Episode Countdown</div>
+                <div class="text-xs text-slate-400">Shows a 10-second Netflix-style "Up Next" countdown when an episode ends.</div>
+              </div>
+              <button onclick="toggleAutoPlayNext();renderView()" class="px-4 py-2 rounded-lg text-xs font-bold ${state.autoPlayNext ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.autoPlayNext ? 'ON' : 'OFF'}</button>
             </div>
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex items-center justify-between">
@@ -1397,14 +2183,6 @@
                 <div class="text-xs text-slate-400">Blocks unauthorized pop-under tabs from video embeds.</div>
               </div>
               <button onclick="togglePopupShield();renderView()" class="px-4 py-2 rounded-lg text-xs font-bold ${state.shieldOn ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.shieldOn ? 'ON' : 'OFF'}</button>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex items-center justify-between">
-              <div>
-                <div class="font-bold text-sm">Cross-Device Profile Backup</div>
-                <div class="text-xs text-slate-400">Copy Favorites & Continue Watching data to clipboard.</div>
-              </div>
-              <button onclick="exportProfileJson()" class="px-4 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">📋 Copy Backup</button>
             </div>
           </div>`;
         return;
@@ -2173,7 +2951,15 @@
 
     async function runSearchQuery(q) {
       const lower = q.toLowerCase();
-      const matchedChannels = state.channels.filter(c => c.name.toLowerCase().includes(lower));
+      const matchedChannels = state.channels.filter(c => {
+        const epgNow = (state.epg[c.slug]?.now || '').toLowerCase();
+        return c.name.toLowerCase().includes(lower) || c.category.toLowerCase().includes(lower) || epgNow.includes(lower);
+      });
+      const matchedSports = state.sports.filter(ev =>
+        ev.title.toLowerCase().includes(lower) ||
+        (ev.sport || '').toLowerCase().includes(lower) ||
+        (ev.network || '').toLowerCase().includes(lower)
+      );
       const localVod = state.catalog.filter(c => c.title.toLowerCase().includes(lower));
       const liveResults = await fetch(`/api/search-shows?q=${encodeURIComponent(q)}`).then(r => r.json()).then(d => d.results || []).catch(() => []);
       const merged = [];
@@ -2189,7 +2975,7 @@
         registerItem(item);
         merged.push(item);
       }
-      return { matchedChannels, allVod: merged };
+      return { matchedChannels, matchedSports, allVod: merged };
     }
 
     async function submitFullSearch(e) {
@@ -2219,28 +3005,66 @@
       }
       searchTimer = setTimeout(async () => {
         const reqId = ++searchRequestSeq;
-        const { allVod } = await runSearchQuery(q);
+        const { matchedChannels, matchedSports, allVod } = await runSearchQuery(q);
         if (reqId !== searchRequestSeq || searchInput.value.trim() !== q) return;
         searchDropdown.classList.remove('hidden');
-        if (!allVod.length) {
+        const total = matchedChannels.length + matchedSports.length + allVod.length;
+        if (!total) {
           searchDropdown.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">No matches for "${q.replace(/</g, '&lt;')}"</div>`;
           return;
         }
-        searchDropdown.innerHTML = allVod.slice(0, 6).map(item => {
-          const itemId = registerItem(item);
-          return `
-          <div onclick="searchDropdown.classList.add('hidden'); openDetailsById('${itemId}')"
-            class="p-2.5 hover:bg-indigo-600/25 cursor-pointer flex items-center gap-3 border-b border-white/5">
-            <div class="w-9 h-12 rounded overflow-hidden shrink-0 bg-[#161b30]">${posterImg(item)}</div>
-            <div class="min-w-0 flex-1">
-              <div class="text-xs font-bold text-white truncate">${item.title}</div>
-              <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded bg-indigo-500/25 text-cyan-300 font-bold text-[9px]">${item.type === 'tv' ? 'TV SERIES' : 'MOVIE'}</span>
-                <span>${item.year} • ${item.network || 'TV'}</span>
+        let html = '';
+        if (matchedChannels.length) {
+          html += `<div class="px-3 py-1.5 bg-[#0b0e1a] text-[10px] font-black uppercase tracking-wider text-emerald-400">Live TV Channels</div>`;
+          html += matchedChannels.slice(0, 3).map(ch => {
+            const idx = state.channels.findIndex(x => x.slug === ch.slug);
+            const epg = state.epg[ch.slug];
+            return `
+            <div onclick="searchDropdown.classList.add('hidden'); playChannelByIndex(${idx})"
+              class="p-2.5 hover:bg-indigo-600/25 cursor-pointer flex items-center gap-3 border-b border-white/5">
+              <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="w-10 h-6 object-contain shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-white truncate">${ch.name}</div>
+                <div class="text-[11px] text-emerald-300 truncate">${epg ? `On Now: ${epg.now}` : `${ch.category} • CH ${ch.id}`}</div>
               </div>
-            </div>
-          </div>`;
-        }).join('') + `<button type="button" onclick="submitFullSearch(new Event('submit'))" class="w-full py-2 text-center text-xs font-bold text-cyan-400 hover:bg-white/5">See all results (${allVod.length}) →</button>`;
+              <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[9px] shrink-0">LIVE</span>
+            </div>`;
+          }).join('');
+        }
+        if (matchedSports.length) {
+          html += `<div class="px-3 py-1.5 bg-[#0b0e1a] text-[10px] font-black uppercase tracking-wider text-rose-400">Live Sports</div>`;
+          html += matchedSports.slice(0, 3).map(ev => {
+            const idx = state.sports.indexOf(ev);
+            return `
+            <div onclick="searchDropdown.classList.add('hidden'); playSportsByIndex(${idx})"
+              class="p-2.5 hover:bg-indigo-600/25 cursor-pointer flex items-center justify-between gap-2 border-b border-white/5">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-white truncate">${ev.title}</div>
+                <div class="text-[11px] text-cyan-300 truncate">${ev.sport} • ${ev.network || 'ESPN'} • ${ev.score || ev.time}</div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded ${ev.isLive ? 'bg-rose-500/25 text-rose-300' : 'bg-cyan-500/20 text-cyan-300'} font-bold text-[9px] shrink-0">${ev.isLive ? 'LIVE' : 'GAME'}</span>
+            </div>`;
+          }).join('');
+        }
+        if (allVod.length) {
+          html += `<div class="px-3 py-1.5 bg-[#0b0e1a] text-[10px] font-black uppercase tracking-wider text-cyan-400">TV Series & Movies</div>`;
+          html += allVod.slice(0, 5).map(item => {
+            const itemId = registerItem(item);
+            return `
+            <div onclick="searchDropdown.classList.add('hidden'); openDetailsById('${itemId}')"
+              class="p-2.5 hover:bg-indigo-600/25 cursor-pointer flex items-center gap-3 border-b border-white/5">
+              <div class="w-9 h-12 rounded overflow-hidden shrink-0 bg-[#161b30]">${posterImg(item)}</div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-white truncate">${item.title}</div>
+                <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-500/25 text-cyan-300 font-bold text-[9px]">${item.type === 'tv' ? 'TV SERIES' : 'MOVIE'}</span>
+                  <span>${item.year} • ${item.network || 'TV'}</span>
+                </div>
+              </div>
+            </div>`;
+          }).join('');
+        }
+        searchDropdown.innerHTML = html + `<button type="button" onclick="submitFullSearch(new Event('submit'))" class="w-full py-2 text-center text-xs font-bold text-cyan-400 hover:bg-white/5">See all results (${total}) →</button>`;
       }, 220);
     });
 
@@ -2314,6 +3138,14 @@
         </button>
       `).join('');
 
+      checkUrlHashSync();
+      window.addEventListener('hashchange', () => {
+        if ((window.location.hash || '').startsWith('#sync=') || (window.location.hash || '').startsWith('#view=')) {
+          checkUrlHashSync();
+          renderView();
+        }
+      });
+      registerPwaServiceWorker();
       renderView();
 
       // Refresh live EPG progress bars every 60 seconds

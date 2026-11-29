@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f1221"/>
+      <stop offset="100%" stop-color="#07080f"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="url(#accent)" stroke-width="14" opacity="0.85"/>
+  <rect x="76" y="138" width="360" height="148" rx="34" fill="url(#accent)"/>
+  <text x="256" y="238" fill="#ffffff" font-family="Inter,system-ui,-apple-system,sans-serif" font-weight="900" font-size="108" letter-spacing="4" text-anchor="middle">FUBU</text>
+  <text x="256" y="368" fill="#67e8f9" font-family="Inter,system-ui,-apple-system,sans-serif" font-weight="800" font-size="56" letter-spacing="10" text-anchor="middle">STREAMS</text>
+</svg>

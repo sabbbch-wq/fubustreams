@@ -6,7 +6,7 @@ const os = require('os');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '12.0';
+const APP_VERSION = '13.0';
 
 app.use(cors());
 app.use(express.json());
@@ -459,6 +459,100 @@ function getChannelBySlug(slug) {
 let liveDirectoryCache = { updatedAt: 0, map: {}, activeDomain: DL_MIRRORS[0] };
 let zliveCache = { updatedAt: 0, map: {}, count: 0 };
 let famelackHlsCache = { updatedAt: 0, streams: {} };
+
+// Background Stream Health Prefetch & Self-Healing Mirror Ranker
+const streamHealthCache = new Map();
+let streamHealthState = { running: false, lastRunAt: 0, healthyCount: 0, totalCount: 0, avgLatencyMs: 0 };
+
+async function probeHlsHealth(url) {
+  const started = Date.now();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2800);
+    const r = await fetch(url, {
+      signal: controller.signal,
+      redirect: 'follow',
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
+    });
+    clearTimeout(timer);
+    if (!r.ok) {
+      return { ok: false, status: 'degraded', latencyMs: 9999, checkedAt: Date.now() };
+    }
+    const text = await r.text();
+    const valid = text.trimStart().startsWith('#EXTM3U');
+    const latencyMs = Date.now() - started;
+    return {
+      ok: valid,
+      status: valid ? (latencyMs < 900 ? 'fast' : 'ok') : 'degraded',
+      latencyMs: valid ? latencyMs : 9999,
+      checkedAt: Date.now()
+    };
+  } catch (_) {
+    return { ok: false, status: 'degraded', latencyMs: 9999, checkedAt: Date.now() };
+  }
+}
+
+async function runStreamHealthPrefetch(force = false) {
+  const now = Date.now();
+  if (streamHealthState.running) return streamHealthState;
+  if (!force && now - streamHealthState.lastRunAt < 5 * 60 * 1000 && streamHealthCache.size > 0) {
+    return streamHealthState;
+  }
+  streamHealthState.running = true;
+  try {
+    const uniqueUrls = [...new Set(VERIFIED_CHANNELS.flatMap(c => (c.verifiedHls || []).map(h => h.url)))];
+    const BATCH = 8;
+    let healthy = 0;
+    let latencySum = 0;
+    for (let i = 0; i < uniqueUrls.length; i += BATCH) {
+      const slice = uniqueUrls.slice(i, i + BATCH);
+      await Promise.all(slice.map(async (u) => {
+        const prev = streamHealthCache.get(u);
+        if (prev?.clientDegradedUntil && prev.clientDegradedUntil > Date.now()) return;
+        const result = await probeHlsHealth(u);
+        streamHealthCache.set(u, result);
+        if (result.ok) {
+          healthy++;
+          latencySum += result.latencyMs;
+        }
+      }));
+    }
+    streamHealthState = {
+      running: false,
+      lastRunAt: Date.now(),
+      healthyCount: healthy,
+      totalCount: uniqueUrls.length,
+      avgLatencyMs: healthy > 0 ? Math.round(latencySum / healthy) : 0
+    };
+  } catch (_) {
+    streamHealthState.running = false;
+  }
+  return streamHealthState;
+}
+
+function rankHlsItemsByHealth(hlsItems = []) {
+  const now = Date.now();
+  return [...hlsItems]
+    .map((item, origIdx) => {
+      const h = streamHealthCache.get(item.url);
+      const clientDegraded = Boolean(h?.clientDegradedUntil && h.clientDegradedUntil > now);
+      let rankScore = origIdx * 25; // Preserve curated primary preference among fast healthy streams
+      if (clientDegraded || h?.ok === false) rankScore += 5000;
+      else if (h?.ok) rankScore += Math.min(h.latencyMs, 2500) * 0.15;
+      else rankScore += 300;
+      return {
+        ...item,
+        health: clientDegraded
+          ? { status: 'degraded', latencyMs: null }
+          : h
+          ? { status: h.status, latencyMs: h.ok ? h.latencyMs : null }
+          : { status: 'ready', latencyMs: null },
+        _rank: rankScore
+      };
+    })
+    .sort((a, b) => a._rank - b._rank)
+    .map(({ _rank, ...rest }) => rest);
+}
 
 function getLanIp() {
   const nets = os.networkInterfaces();
@@ -940,13 +1034,14 @@ app.get('/api/stream-frame', async (req, res) => {
   }
 });
 
-// Multi-Source Link Builder: Verified Proxied HLS (zero CORS/mixed-content errors) + ZLive HD + Active DaddyLive Mirrors + Residential Tunnel
+// Multi-Source Link Builder: Health-Ranked Proxied HLS + ZLive HD + Active DaddyLive Mirrors + Residential Tunnel
 function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zliveMap = {}) {
   const links = [];
-  const proxiedHlsUrls = hlsItems.map(h => `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
+  const rankedHls = rankHlsItemsByHealth(hlsItems);
+  const proxiedHlsUrls = rankedHls.map(h => `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
 
-  // 1. Direct HLS sources routed through /api/hls-proxy for 100% browser CORS & HTTPS reliability
-  hlsItems.forEach((hlsItem, idx) => {
+  // 1. Direct HLS sources routed through /api/hls-proxy, ranked fastest & healthiest first
+  rankedHls.forEach((hlsItem, idx) => {
     const proxiedUrl = proxiedHlsUrls[idx];
     const fallbackChain = proxiedHlsUrls.filter((_, fi) => fi !== idx).join('|');
     links.push({
@@ -955,7 +1050,8 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
       rawUrl: hlsItem.url,
       iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}${fallbackChain ? `&fallbacks=${encodeURIComponent(fallbackChain)}` : ''}`,
       directUrl: hlsItem.url,
-      isHls: true
+      isHls: true,
+      health: hlsItem.health || { status: 'ready', latencyMs: null }
     });
   });
 
@@ -1008,6 +1104,10 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
 }
 
 app.get('/api/channels', async (req, res) => {
+  // Kick off background health prefetch if stale (non-blocking for instant response)
+  if (!streamHealthState.running && Date.now() - streamHealthState.lastRunAt > 5 * 60 * 1000) {
+    runStreamHealthPrefetch(false).catch(() => {});
+  }
   const [{ map, activeDomain }, hlsMap, zlive] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
@@ -1025,7 +1125,37 @@ app.get('/api/channels', async (req, res) => {
       links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, zlive.map)
     };
   });
-  res.json({ activeDomain, mirrors: DL_MIRRORS, channels });
+  res.json({ activeDomain, mirrors: DL_MIRRORS, streamHealth: streamHealthState, channels });
+});
+
+app.get('/api/stream-health', async (req, res) => {
+  if (req.query.refresh === '1' || streamHealthCache.size === 0) {
+    await runStreamHealthPrefetch(req.query.refresh === '1');
+  }
+  const entries = {};
+  for (const [url, info] of streamHealthCache.entries()) {
+    entries[url] = { ok: info.ok, status: info.status, latencyMs: info.latencyMs };
+  }
+  res.json({ summary: streamHealthState, entries });
+});
+
+app.post('/api/stream-health/report', (req, res) => {
+  const { url, ok = false } = req.body || {};
+  if (!url || typeof url !== 'string') return res.status(400).json({ error: 'Missing url' });
+  const prev = streamHealthCache.get(url) || {};
+  if (ok) {
+    streamHealthCache.set(url, { ...prev, ok: true, status: 'fast', clientDegradedUntil: 0, checkedAt: Date.now() });
+  } else {
+    streamHealthCache.set(url, {
+      ...prev,
+      ok: false,
+      status: 'degraded',
+      latencyMs: 9999,
+      clientDegradedUntil: Date.now() + 3 * 60 * 1000,
+      checkedAt: Date.now()
+    });
+  }
+  res.json({ ok: true });
 });
 
 function resolveBroadcastChannel(broadcast, defaultCh) {
@@ -1739,7 +1869,9 @@ app.get('*', (req, res) => {
 
 if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Fubustreams v${APP_VERSION} (Verified Channels + HLS Proxy + Domain Fallbacks) live on http://0.0.0.0:${PORT}`);
+    console.log(`Fubustreams v${APP_VERSION} (PWA + Self-Healing HLS Ranker + EPG Mini-Guide) live on http://0.0.0.0:${PORT}`);
+    setTimeout(() => runStreamHealthPrefetch(false).catch(() => {}), 1200);
+    setInterval(() => runStreamHealthPrefetch(true).catch(() => {}), 5 * 60 * 1000).unref();
   });
 }
 
