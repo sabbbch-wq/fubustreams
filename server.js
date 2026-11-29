@@ -5,17 +5,74 @@ const fs = require('fs');
 const os = require('os');
 const zlib = require('zlib');
 const crypto = require('crypto');
+const { Readable } = require('stream');
+const compression = require('compression');
+const helmet = require('helmet');
+const { LRUCache } = require('lru-cache');
+const { rateLimit } = require('express-rate-limit');
+const { XMLParser } = require('fast-xml-parser');
+const m3uPlaylistParser = require('iptv-playlist-parser');
 let vercelBlob = null;
 try { vercelBlob = require('@vercel/blob'); } catch (_) {}
 let QRCode = null;
 try { QRCode = require('qrcode'); } catch (_) {}
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '16.0';
+const APP_VERSION = '17.0';
+
+// Helmet HTTP security headers (permissive for HLS/VOD cross-origin embeds & MultiView)
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: false,
+  frameguard: false
+}));
+
+// Gzip compression for JSON APIs & HTML shell (skip binary video proxy segments)
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => {
+    if (req.path.startsWith('/api/hls-proxy')) return false;
+    return compression.filter(req, res);
+  }
+}));
 
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
+
+// Generous multi-user rate limiters (protects shared friends & family endpoints from loops/abuse)
+const syncLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
+const castLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 180,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
+app.use('/api/cloud-sync', syncLimiter);
+app.use('/api/parse-m3u', syncLimiter);
+app.use('/api/tv-pair', castLimiter);
+
+// Multi-Viewer Shared LRU Cache for HLS segments (.ts/.m4s) & manifests (.m3u8/.mpd)
+const hlsSegmentCache = new LRUCache({
+  maxSize: 48 * 1024 * 1024,
+  sizeCalculation: (val) => (val?.buf ? val.buf.length : 512) + 128,
+  ttl: 20 * 1000
+});
+const hlsCacheStats = { hits: 0, misses: 0 };
+
+const xmltvParser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  textNodeName: '#text',
+  trimValues: true
+});
 
 const staticDir = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
 app.use(express.static(staticDir));
@@ -611,6 +668,18 @@ app.get('/api/health', (req, res) => {
     lanUrl: `http://${lanIp}:${PORT}`,
     isVercel,
     storageBackend: hasCloudBlob ? 'Vercel Blob (Cloud)' : 'Local Store',
+    engines: {
+      compression: true,
+      helmet: true,
+      rateLimit: true,
+      xmltvParser: 'fast-xml-parser',
+      m3uParser: 'iptv-playlist-parser',
+      lruCache: {
+        items: hlsSegmentCache.size,
+        hits: hlsCacheStats.hits,
+        misses: hlsCacheStats.misses
+      }
+    },
     staticFilesFound: fs.existsSync(path.join(staticDir, 'index.html')),
     activeDomain: liveDirectoryCache.activeDomain,
     mirrors: DL_MIRRORS,
@@ -618,11 +687,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Universal HLS Proxy: fixes CORS (e.g., Pluto TV), mixed-content HTTP->HTTPS, and redirect chains cleanly
+// Universal Stream Proxy (HLS .m3u8 + MPEG-TS .ts + MPEG-DASH .mpd) with Multi-Viewer LRU Segment Cache
 app.get('/api/hls-proxy', async (req, res) => {
   const targetUrl = req.query.url;
+  const isLivePipe = req.query.live === '1';
   if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
-    return res.status(400).send('Invalid HLS URL');
+    return res.status(400).send('Invalid stream URL');
   }
   let parsed;
   try {
@@ -634,9 +704,25 @@ app.get('/api/hls-proxy', async (req, res) => {
     return res.status(403).send('Forbidden host');
   }
 
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+
+  // Serve from shared Multi-Viewer LRU Cache when available (cuts upstream load when friends & family watch together!)
+  if (!isLivePipe) {
+    const cached = hlsSegmentCache.get(targetUrl);
+    if (cached) {
+      hlsCacheStats.hits++;
+      res.setHeader('X-Fubu-Cache', 'HIT');
+      res.setHeader('Content-Type', cached.contentType);
+      res.setHeader('Cache-Control', cached.cacheControl);
+      return res.send(cached.buf);
+    }
+    hlsCacheStats.misses++;
+  }
+
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
+    const timer = setTimeout(() => controller.abort(), isLivePipe ? 25000 : 12000);
     const upstream = await fetch(targetUrl, {
       signal: controller.signal,
       redirect: 'follow',
@@ -652,14 +738,26 @@ app.get('/api/hls-proxy', async (req, res) => {
     }
 
     const finalUrl = upstream.url || targetUrl;
+    const lowerFinal = finalUrl.toLowerCase();
     const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+    const contentLength = Number(upstream.headers.get('content-length') || 0);
     const looksLikeM3u8 =
-      finalUrl.toLowerCase().includes('.m3u8') ||
+      lowerFinal.includes('.m3u8') ||
       contentType.includes('mpegurl') ||
       contentType.includes('x-mpegurl');
+    const looksLikeMpd = lowerFinal.includes('.mpd') || contentType.includes('dash+xml');
 
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    // Continuous MPEG-TS live streams (Xtream .ts feeds with no finite Content-Length) pipe straight through
+    if (isLivePipe || (!looksLikeM3u8 && !looksLikeMpd && contentType.includes('mp2t') && (!contentLength || contentLength > 8 * 1024 * 1024))) {
+      res.setHeader('Content-Type', contentType || 'video/mp2t');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Fubu-Cache', 'STREAM');
+      if (upstream.body) {
+        const nodeStream = Readable.fromWeb(upstream.body);
+        req.on('close', () => nodeStream.destroy());
+        return nodeStream.pipe(res);
+      }
+    }
 
     if (looksLikeM3u8) {
       const bodyText = await upstream.text();
@@ -685,22 +783,50 @@ app.get('/api/hls-proxy', async (req, res) => {
             return line;
           }
         }).join('\n');
+        const outBuf = Buffer.from(rewritten, 'utf8');
+        hlsSegmentCache.set(targetUrl, {
+          buf: outBuf,
+          contentType: 'application/vnd.apple.mpegurl; charset=utf-8',
+          cacheControl: 'no-store'
+        }, { ttl: 2500 });
+        res.setHeader('X-Fubu-Cache', 'MISS');
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
-        return res.send(rewritten);
+        return res.send(outBuf);
       }
       res.setHeader('Content-Type', contentType || 'text/plain');
       return res.send(bodyText);
     }
 
+    if (looksLikeMpd) {
+      const mpdText = await upstream.text();
+      const outBuf = Buffer.from(mpdText, 'utf8');
+      hlsSegmentCache.set(targetUrl, {
+        buf: outBuf,
+        contentType: 'application/dash+xml; charset=utf-8',
+        cacheControl: 'no-store'
+      }, { ttl: 3000 });
+      res.setHeader('X-Fubu-Cache', 'MISS');
+      res.setHeader('Content-Type', 'application/dash+xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(outBuf);
+    }
+
     const buf = Buffer.from(await upstream.arrayBuffer());
-    if (contentType) res.setHeader('Content-Type', contentType);
-    else if (finalUrl.toLowerCase().includes('.ts')) res.setHeader('Content-Type', 'video/mp2t');
-    else if (finalUrl.toLowerCase().includes('.m4s')) res.setHeader('Content-Type', 'video/iso.segment');
+    const resolvedCt = contentType || (lowerFinal.includes('.ts') ? 'video/mp2t' : lowerFinal.includes('.m4s') ? 'video/iso.segment' : 'application/octet-stream');
+    if (buf.length > 0 && buf.length <= 6 * 1024 * 1024) {
+      hlsSegmentCache.set(targetUrl, {
+        buf,
+        contentType: resolvedCt,
+        cacheControl: 'public, max-age=30'
+      }, { ttl: 20000 });
+    }
+    res.setHeader('X-Fubu-Cache', 'MISS');
+    res.setHeader('Content-Type', resolvedCt);
     res.setHeader('Cache-Control', 'public, max-age=30');
     return res.send(buf);
   } catch (err) {
-    return res.status(502).send(`HLS proxy error: ${err.message}`);
+    return res.status(502).send(`Stream proxy error: ${err.message}`);
   }
 });
 
@@ -714,7 +840,7 @@ app.get('/api/hls-player', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(`<!DOCTYPE html><html><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
   <style>
     html,body,video{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
     #status{position:fixed;bottom:10px;left:10px;padding:4px 10px;border-radius:999px;background:rgba(15,18,33,.88);color:#67e8f9;font:600 11px system-ui,sans-serif;border:1px solid rgba(6,182,212,.4);pointer-events:none;transition:opacity .3s}
@@ -1165,18 +1291,47 @@ app.post('/api/stream-health/report', (req, res) => {
   res.json({ ok: true });
 });
 
-// Custom M3U / Xtream / Direct Stream URL Parser (SSRF-safe, avoids browser CORS failures)
+// Custom M3U / Xtream / Direct Stream URL Parser (powered by freearhey/iptv-playlist-parser + fallback)
 function parseM3uText(rawText, limit = 100) {
-  const lines = String(rawText || '').split(/\r?\n/);
-  const parsed = [];
-  const seenUrls = new Set();
-  let meta = null;
-
   const slugify = (str, idx) => {
     const base = String(str || 'channel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 28) || 'stream';
     return `custom-${base}-${idx}`;
   };
 
+  // Primary: battle-tested iptv-playlist-parser (handles tvg-id, tvg-logo, group-title, kodi/vlc headers)
+  try {
+    const normalizedText = String(rawText || '').trimStart().startsWith('#EXTM3U')
+      ? String(rawText)
+      : `#EXTM3U\n${String(rawText || '')}`;
+    const result = m3uPlaylistParser.parse(normalizedText);
+    if (Array.isArray(result?.items) && result.items.length > 0) {
+      const parsed = [];
+      const seenUrls = new Set();
+      for (const item of result.items) {
+        const streamUrl = String(item.url || '').trim();
+        if (!/^https?:\/\//i.test(streamUrl) || seenUrls.has(streamUrl)) continue;
+        seenUrls.add(streamUrl);
+        const entryName = (item.name || item.tvg?.name || `Custom Channel ${parsed.length + 1}`).trim();
+        const logo = (item.tvg?.logo && /^https?:\/\//i.test(item.tvg.logo.trim())) ? item.tvg.logo.trim() : '';
+        parsed.push({
+          slug: slugify(entryName, parsed.length + 1),
+          name: entryName.slice(0, 48),
+          category: (item.group?.title || 'Custom').trim().slice(0, 24) || 'Custom',
+          logo,
+          streamUrl,
+          isCustom: true
+        });
+        if (parsed.length >= limit) break;
+      }
+      if (parsed.length > 0) return parsed;
+    }
+  } catch (_) {}
+
+  // Fallback line-by-line parser for raw URL lists
+  const lines = String(rawText || '').split(/\r?\n/);
+  const parsed = [];
+  const seenUrls = new Set();
+  let meta = null;
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
@@ -2229,35 +2384,45 @@ async function fetchXmltvGuide(xmltvUrl) {
       ? zlib.gunzipSync(buf).toString('utf8')
       : buf.toString('utf8');
 
+    // Parse cleanly with NaturalIntelligence/fast-xml-parser
+    const doc = xmltvParser.parse(xml);
+    const tvRoot = doc?.tv || {};
+    const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+    const readText = (node) => {
+      if (!node) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return readText(node[0]);
+      return String(node['#text'] || '');
+    };
+
     const chIdToSlug = new Map();
-    const chRegex = /<channel[^>]+id="([^"]+)"[^>]*>[\s\S]{0,400}?<display-name[^>]*>([^<]+)<\/display-name>/gi;
-    let m;
-    while ((m = chRegex.exec(xml)) !== null) {
-      const disp = m[2].toLowerCase().replace(/\b(us|usa|ca|hd|east|west)\b/g, '').replace(/\s+/g, ' ').trim();
-      const slug = TVMAZE_NETWORK_TO_SLUG[disp] || VERIFIED_CHANNELS.find(c => c.name.toLowerCase() === disp || (c.aliases || []).includes(disp))?.slug;
-      if (slug) chIdToSlug.set(m[1], slug);
+    for (const ch of toArr(tvRoot.channel)) {
+      const chId = ch?.['@_id'];
+      if (!chId) continue;
+      const names = toArr(ch['display-name']).map(readText);
+      for (const rawDisp of names) {
+        const disp = rawDisp.toLowerCase().replace(/\b(us|usa|ca|hd|east|west)\b/g, '').replace(/\s+/g, ' ').trim();
+        const slug = TVMAZE_NETWORK_TO_SLUG[disp] || VERIFIED_CHANNELS.find(c => c.name.toLowerCase() === disp || (c.aliases || []).includes(disp))?.slug;
+        if (slug) {
+          chIdToSlug.set(String(chId), slug);
+          break;
+        }
+      }
     }
 
     const nowMs = Date.now();
     const bySlug = {};
-    const progRegex = /<programme[^>]+start="([^"]+)"[^>]+stop="([^"]+)"[^>]+channel="([^"]+)"[^>]*>([\s\S]{0,900}?)<\/programme>/gi;
-    while ((m = progRegex.exec(xml)) !== null) {
-      const slug = chIdToSlug.get(m[3]);
+    for (const prog of toArr(tvRoot.programme)) {
+      const slug = chIdToSlug.get(String(prog?.['@_channel'] || ''));
       if (!slug) continue;
-      const startMs = parseXmltvDate(m[1]);
-      const endMs = parseXmltvDate(m[2]);
+      const startMs = parseXmltvDate(prog?.['@_start']);
+      const endMs = parseXmltvDate(prog?.['@_stop']);
       if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < nowMs - 3600000 || startMs > nowMs + 12 * 3600000) continue;
-      const titleM = m[4].match(/<title[^>]*>([^<]+)<\/title>/i);
-      const descM = m[4].match(/<desc[^>]*>([^<]+)<\/desc>/i);
-      if (!titleM) continue;
+      const title = readText(prog.title).trim();
+      if (!title) continue;
+      const desc = readText(prog.desc).trim().slice(0, 140);
       if (!bySlug[slug]) bySlug[slug] = [];
-      bySlug[slug].push({
-        title: titleM[1].replace(/&amp;/g, '&').replace(/&apos;/g, "'").trim(),
-        desc: descM ? descM[1].replace(/&amp;/g, '&').trim().slice(0, 140) : '',
-        startMs,
-        endMs,
-        source: 'xmltv'
-      });
+      bySlug[slug].push({ title, desc, startMs, endMs, source: 'xmltv' });
     }
     for (const slug of Object.keys(bySlug)) bySlug[slug].sort((a, b) => a.startMs - b.startMs);
     xmltvCache.set(cleanUrl, { updatedAt: Date.now(), bySlug });

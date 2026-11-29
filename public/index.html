@@ -13,7 +13,12 @@
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/shaka-player@4.11.12/dist/shaka-player.compiled.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js" defer></script>
   <style>
     :root {
       --bg: #07080f;
@@ -183,8 +188,8 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v16.0</div>
-      Phone-to-TV Cast • Real Live TV Guide • Sports Quad &amp; Box Scores • 6-Digit Cloud Sync PIN.
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v17.0</div>
+      HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
 
@@ -443,6 +448,9 @@
     const legacyWatchlist = JSON.parse(localStorage.getItem('fubu_watchlist') || '[]');
     let savedFavs = JSON.parse(localStorage.getItem('fubu_favorites') || '[]');
     let hlsInstance = null;
+    let mpegtsPlayer = null;
+    let shakaPlayer = null;
+    let channelSortable = null;
     let audioCtx = null;
     let gainNode = null;
     let failoverTimer = null;
@@ -1035,9 +1043,21 @@
       const url = String(raw.streamUrl || '').trim();
       const name = String(raw.name || 'Custom Channel').trim();
       const slug = String(raw.slug || `custom-${Date.now()}`);
-      const isHls = /\.m3u8?(\?|$)/i.test(url) || /\/live\/|hls|manifest/i.test(url) || !/embed|player/i.test(url);
-      const proxiedUrl = `/api/hls-proxy?url=${encodeURIComponent(url)}`;
+      const isDash = /\.mpd(\?|$)/i.test(url);
+      const isMpegTs = /\.ts(\?|$)/i.test(url) && !/\.m3u8/i.test(url);
+      const isHls = !isDash && !isMpegTs && (/\.m3u8?(\?|$)/i.test(url) || /\/live\/|hls|manifest/i.test(url) || !/embed|player/i.test(url));
+      const proxiedUrl = `/api/hls-proxy?${isMpegTs ? 'live=1&' : ''}url=${encodeURIComponent(url)}`;
       const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="44" viewBox="0 0 120 44"><rect width="120" height="44" rx="10" fill="#1e1b4b"/><text x="60" y="27" fill="#22d3ee" font-family="sans-serif" font-weight="900" font-size="14" text-anchor="middle">${name.slice(0, 10).toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text></svg>`)}`;
+      const links = isDash
+        ? [{ label: 'Custom DASH (Shaka)', url: proxiedUrl, rawUrl: url, iframeUrl: url, directUrl: url, isDash: true }]
+        : isMpegTs
+        ? [{ label: 'Custom MPEG-TS (mpegts.js)', url: proxiedUrl, rawUrl: url, iframeUrl: url, directUrl: url, isMpegTs: true }]
+        : isHls
+        ? [
+            { label: 'Custom Direct HLS', url: proxiedUrl, rawUrl: url, iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}`, directUrl: url, isHls: true },
+            { label: 'Direct Stream Embed', url, iframeUrl: url, directUrl: url }
+          ]
+        : [{ label: 'Custom Embed Stream', url, iframeUrl: url, directUrl: url }];
       return {
         id: 'EXT',
         slug,
@@ -1046,32 +1066,31 @@
         logo: raw.logo || fallbackSvg,
         isCustom: true,
         streamUrl: url,
-        links: isHls
-          ? [
-              {
-                label: 'Custom Direct HLS',
-                url: proxiedUrl,
-                rawUrl: url,
-                iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}`,
-                directUrl: url,
-                isHls: true
-              },
-              {
-                label: 'Direct Stream Embed',
-                url,
-                iframeUrl: url,
-                directUrl: url
-              }
-            ]
-          : [
-              {
-                label: 'Custom Embed Stream',
-                url,
-                iframeUrl: url,
-                directUrl: url
-              }
-            ]
+        links
       };
+    }
+
+    function initChannelSortable() {
+      if (channelSortable) {
+        try { channelSortable.destroy(); } catch (_) {}
+        channelSortable = null;
+      }
+      if (state.view !== 'livetv' || !state.reorderMode || !window.Sortable) return;
+      const grid = document.getElementById('channelGrid');
+      if (!grid) return;
+      channelSortable = new Sortable(grid, {
+        animation: 180,
+        delay: 120,
+        delayOnTouchOnly: true,
+        ghostClass: 'opacity-40',
+        onEnd: () => {
+          const visibleSlugs = [...grid.querySelectorAll('[data-ch-slug]')].map(el => el.dataset.chSlug).filter(Boolean);
+          if (!visibleSlugs.length) return;
+          const rest = state.channels.map(c => c.slug).filter(s => !visibleSlugs.includes(s));
+          saveChannelOrder([...visibleSlugs, ...rest]);
+          showToast('⇅ Channel lineup updated!');
+        }
+      });
     }
 
     function applyChannelOrder() {
@@ -1709,16 +1728,27 @@
       }
     }
 
+    function fuzzySearchList(list, keys, query) {
+      if (!query || !list?.length) return list || [];
+      if (window.Fuse) {
+        try {
+          const fuse = new Fuse(list, { keys, threshold: 0.38, ignoreLocation: true, minMatchCharLength: 2 });
+          const hits = fuse.search(query).map(r => r.item);
+          if (hits.length) return hits;
+        } catch (_) {}
+      }
+      const lower = query.toLowerCase();
+      return list.filter(item => keys.some(k => String(item[k] || '').toLowerCase().includes(lower)));
+    }
+
     function buildCommandPaletteItems(rawQuery, extraVod = []) {
       const q = (rawQuery || '').trim().toLowerCase();
       const items = [];
 
-      // 1. Live TV Channels (matches name, category, or live EPG "On Now")
+      // 1. Live TV Channels (Fuse.js fuzzy search across name, category, and live EPG "On Now")
+      const enrichedChannels = state.channels.map(c => ({ ...c, _epgNow: state.epg[c.slug]?.now || '' }));
       const chMatches = (q
-        ? state.channels.filter(c => {
-            const epgNow = (state.epg[c.slug]?.now || '').toLowerCase();
-            return c.name.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || epgNow.includes(q);
-          })
+        ? fuzzySearchList(enrichedChannels, ['name', 'category', '_epgNow'], q)
         : state.channels.slice(0, 5)
       ).slice(0, 6);
 
@@ -1737,13 +1767,9 @@
         });
       });
 
-      // 2. Live Sports Games & Teams
+      // 2. Live Sports Games & Teams (Fuse.js fuzzy search)
       const spMatches = (q
-        ? state.sports.filter(ev =>
-            ev.title.toLowerCase().includes(q) ||
-            (ev.sport || '').toLowerCase().includes(q) ||
-            (ev.network || '').toLowerCase().includes(q)
-          )
+        ? fuzzySearchList(state.sports, ['title', 'sport', 'network', 'awayTeam', 'homeTeam'], q)
         : state.sports.filter(ev => ev.isLive).slice(0, 3)
       ).slice(0, 5);
 
@@ -1759,13 +1785,9 @@
         });
       });
 
-      // 3. VOD Shows & Movies (merged live API + local catalog)
+      // 3. VOD Shows & Movies (Fuse.js fuzzy match + live API merged)
       const localVod = q
-        ? state.catalog.filter(c =>
-            c.title.toLowerCase().includes(q) ||
-            (c.network || '').toLowerCase().includes(q) ||
-            (c.genre || '').toLowerCase().includes(q)
-          )
+        ? fuzzySearchList(state.catalog, ['title', 'network', 'genres'], q)
         : state.catalog.slice(0, 5);
 
       const vodMerged = [];
@@ -2872,12 +2894,20 @@
         hlsInstance.destroy();
         hlsInstance = null;
       }
+      if (mpegtsPlayer) {
+        try { mpegtsPlayer.pause(); mpegtsPlayer.unload(); mpegtsPlayer.detachMediaElement(); mpegtsPlayer.destroy(); } catch (_) {}
+        mpegtsPlayer = null;
+      }
+      if (shakaPlayer) {
+        try { shakaPlayer.destroy(); } catch (_) {}
+        shakaPlayer = null;
+      }
       video.onerror = null;
       video.onplaying = null;
       video.onloadeddata = null;
       video.onended = null;
 
-      if (linkObj.isHls) {
+      if (linkObj.isHls || linkObj.isMpegTs || linkObj.isDash) {
         iframe.classList.add('hidden');
         iframe.src = 'about:blank';
         video.classList.remove('hidden');
@@ -2912,7 +2942,16 @@
           }
         }, 7500);
 
-        if (window.Hls && Hls.isSupported()) {
+        if (linkObj.isMpegTs && window.mpegts && mpegts.isSupported()) {
+          mpegtsPlayer = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: finalUrl }, { enableWorker: true, liveBufferLatencyChasing: true });
+          mpegtsPlayer.attachMediaElement(video);
+          mpegtsPlayer.load();
+          mpegtsPlayer.on(mpegts.Events.ERROR, () => triggerFailover(cur, idx, 'MPEG-TS stream error'));
+          attemptAutoplay(video);
+        } else if (linkObj.isDash && window.shaka && shaka.Player && shaka.Player.isBrowserSupported()) {
+          shakaPlayer = new shaka.Player();
+          shakaPlayer.attach(video).then(() => shakaPlayer.load(finalUrl)).then(() => attemptAutoplay(video)).catch(() => triggerFailover(cur, idx, 'DASH stream error'));
+        } else if (window.Hls && Hls.isSupported()) {
           hlsInstance = new Hls({
             enableWorker: true,
             lowLatencyMode: false,
@@ -2997,6 +3036,14 @@
       state.playerMinimized = false;
       document.getElementById('miniPlayerBar')?.classList.add('hidden');
       if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+      if (mpegtsPlayer) {
+        try { mpegtsPlayer.pause(); mpegtsPlayer.unload(); mpegtsPlayer.detachMediaElement(); mpegtsPlayer.destroy(); } catch (_) {}
+        mpegtsPlayer = null;
+      }
+      if (shakaPlayer) {
+        try { shakaPlayer.destroy(); } catch (_) {}
+        shakaPlayer = null;
+      }
       const video = document.getElementById('hlsVideoPlayer');
       video.pause();
       video.removeAttribute('src');
@@ -3081,6 +3128,9 @@
 
     function encodeSyncCode() {
       const json = JSON.stringify(buildCompactProfile());
+      if (window.LZString && typeof LZString.compressToEncodedURIComponent === 'function') {
+        return `FUBULZ-${LZString.compressToEncodedURIComponent(json)}`;
+      }
       const bytes = new TextEncoder().encode(json);
       let bin = '';
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -3091,8 +3141,13 @@
     function decodeSyncPayload(rawInput) {
       let str = String(rawInput || '').trim();
       if (!str) throw new Error('Paste a sync code, sync URL, or JSON backup first.');
-      const hashMatch = str.match(/#sync=([A-Za-z0-9\-_]+)/);
-      if (hashMatch) str = hashMatch[1];
+      const hashMatch = str.match(/#sync=([A-Za-z0-9\-_+%]+)/);
+      if (hashMatch) str = decodeURIComponent(hashMatch[1]);
+      if (str.startsWith('FUBULZ-') && window.LZString) {
+        const decompressed = LZString.decompressFromEncodedURIComponent(str.slice(7));
+        if (!decompressed) throw new Error('Could not decompress LZ sync code.');
+        return JSON.parse(decompressed);
+      }
       if (str.startsWith('FUBU-')) {
         let b64 = str.slice(5).replace(/-/g, '+').replace(/_/g, '/');
         while (b64.length % 4) b64 += '=';
@@ -3483,13 +3538,39 @@
             </div>
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/25 space-y-2.5">
-              <div class="font-bold text-sm text-cyan-400">📅 Optional Custom XMLTV Program Guide URL</div>
-              <p class="text-xs text-slate-400">Built-in live US/CA TV Guide + ESPN games are active automatically (${state.epgRealMatched} live network schedules matched today). Optionally add an XMLTV <code class="text-white">.xml</code> / <code class="text-white">.xml.gz</code> feed (e.g. epgshare01 or iptv-org/epg).</p>
+              <div class="font-bold text-sm text-cyan-400">📅 Optional Custom XMLTV Program Guide URL (fast-xml-parser)</div>
+              <p class="text-xs text-slate-400">Built-in live US/CA TV Guide + ESPN games are active automatically (${state.epgRealMatched} live network schedules matched today). Or pick a 1-click open-source XMLTV preset:</p>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="document.getElementById('xmltvUrlInput').value='https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz'" class="px-2.5 py-1 rounded-full bg-[#161b30] hover:bg-indigo-600 text-[11px] font-bold text-cyan-200">🇺🇸 EPGShare01 US</button>
+                <button onclick="document.getElementById('xmltvUrlInput').value='https://epgshare01.online/epgshare01/epg_ripper_CA2.xml.gz'" class="px-2.5 py-1 rounded-full bg-[#161b30] hover:bg-indigo-600 text-[11px] font-bold text-cyan-200">🇨🇦 EPGShare01 Canada</button>
+                <button onclick="document.getElementById('xmltvUrlInput').value='';state.xmltvUrl='';localStorage.removeItem('fubu_xmltv_url');refreshEpg().then(()=>{showToast('✅ Using Built-in Live TV Guide');renderView();});" class="px-2.5 py-1 rounded-full bg-[#161b30] hover:bg-indigo-600 text-[11px] font-bold text-slate-300">Built-in Live Guide</button>
+              </div>
               <div class="flex flex-wrap gap-2">
                 <input id="xmltvUrlInput" type="url" value="${(state.xmltvUrl || '').replace(/"/g, '&quot;')}" placeholder="https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz"
                   class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
                 <button onclick="state.xmltvUrl=document.getElementById('xmltvUrlInput').value.trim();localStorage.setItem('fubu_xmltv_url',state.xmltvUrl);refreshEpg().then(()=>{showToast('✅ TV Guide refreshed!');renderView();});"
                   class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-bold">Save &amp; Refresh Guide</button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v17.0)</div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">14 INTEGRATED</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">hls.js ${window.Hls ? '✓' : '—'}</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">mpegts.js (.ts) ${window.mpegts ? '✓' : '—'}</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">Shaka Player (.mpd) ${window.shaka ? '✓' : '—'}</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">Fuse.js Fuzzy ${window.Fuse ? '✓' : '—'}</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">SortableJS Touch ${window.Sortable ? '✓' : '—'}</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">LZ-String Sync ${window.LZString ? '✓' : '—'}</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">Gzip Compression ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">LRU Cache (${state.healthInfo.engines?.lruCache?.hits || 0} hits)</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">Helmet + Rate Limit ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">fast-xml-parser ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">iptv-playlist-parser ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-amber-300">${state.healthInfo.storageBackend || 'Vercel Blob'} ✓</span>
               </div>
             </div>
 
@@ -4014,6 +4095,7 @@
             ` : ''}
             <div id="channelGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">${renderChannelCards(filtered, true)}</div>
           </div>`;
+        initChannelSortable();
         return;
       }
 
@@ -4493,7 +4575,7 @@
           ? `draggable="true" ondragstart="onChannelDragStart('${ch.slug}', event)" ondragover="onChannelDragOver(event)" ondrop="onChannelDrop('${ch.slug}', event)"`
           : '';
         return `
-        <div tabindex="0" ${dragAttrs} onclick="playChannelByIndex(${globalIdx})"
+        <div tabindex="0" data-ch-slug="${ch.slug}" ${dragAttrs} onclick="playChannelByIndex(${globalIdx})"
           class="relative cursor-pointer p-3 rounded-xl bg-[#0f1221] border ${isPinned ? 'border-cyan-400/60' : ch.isCustom ? 'border-emerald-500/35' : 'border-white/10'} hover:border-cyan-400 transition flex flex-col items-center text-center gap-1.5 group">
           ${allowReorder ? `
             <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[9px] font-mono ${ch.isCustom ? 'text-emerald-300' : 'text-slate-400'}">${ch.isCustom ? 'M3U' : `#${globalIdx + 1}`}</span>
@@ -4585,17 +4667,10 @@
     }
 
     async function runSearchQuery(q) {
-      const lower = q.toLowerCase();
-      const matchedChannels = state.channels.filter(c => {
-        const epgNow = (state.epg[c.slug]?.now || '').toLowerCase();
-        return c.name.toLowerCase().includes(lower) || c.category.toLowerCase().includes(lower) || epgNow.includes(lower);
-      });
-      const matchedSports = state.sports.filter(ev =>
-        ev.title.toLowerCase().includes(lower) ||
-        (ev.sport || '').toLowerCase().includes(lower) ||
-        (ev.network || '').toLowerCase().includes(lower)
-      );
-      const localVod = state.catalog.filter(c => c.title.toLowerCase().includes(lower));
+      const enrichedChannels = state.channels.map(c => ({ ...c, _epgNow: state.epg[c.slug]?.now || '' }));
+      const matchedChannels = fuzzySearchList(enrichedChannels, ['name', 'category', '_epgNow'], q);
+      const matchedSports = fuzzySearchList(state.sports, ['title', 'sport', 'network', 'awayTeam', 'homeTeam'], q);
+      const localVod = fuzzySearchList(state.catalog, ['title', 'network', 'genres'], q);
       const liveResults = await fetch(`/api/search-shows?q=${encodeURIComponent(q)}`).then(r => r.json()).then(d => d.results || []).catch(() => []);
       const merged = [];
       const seen = new Set();
