@@ -3,10 +3,16 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const zlib = require('zlib');
+const crypto = require('crypto');
+let vercelBlob = null;
+try { vercelBlob = require('@vercel/blob'); } catch (_) {}
+let QRCode = null;
+try { QRCode = require('qrcode'); } catch (_) {}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '15.0';
+const APP_VERSION = '16.0';
 
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
@@ -18,8 +24,7 @@ app.use(express.static(staticDir));
 const DL_MIRRORS = [
   'https://thedaddy.li',
   'https://daddylive.at',
-  'https://thedaddy.pk',
-  'https://dlhd.dad'
+  'https://thedaddy.pk'
 ];
 
 // Active ZLive embed domains for automatic fallback
@@ -598,12 +603,14 @@ app.get('/api/logo/:slug.svg', (req, res) => {
 app.get('/api/health', (req, res) => {
   const isVercel = Boolean(process.env.VERCEL);
   const lanIp = getLanIp();
+  const hasCloudBlob = Boolean(vercelBlob && process.env.BLOB_READ_WRITE_TOKEN);
   res.json({
     ok: true,
     version: APP_VERSION,
     mode: isVercel ? 'Vercel Cloud' : `Local WiFi (${lanIp}:${PORT})`,
     lanUrl: `http://${lanIp}:${PORT}`,
     isVercel,
+    storageBackend: hasCloudBlob ? 'Vercel Blob (Cloud)' : 'Local Store',
     staticFilesFound: fs.existsSync(path.join(staticDir, 'index.html')),
     activeDomain: liveDirectoryCache.activeDomain,
     mirrors: DL_MIRRORS,
@@ -1347,6 +1354,15 @@ app.get('/api/sports', async (req, res) => {
           displayClock: ev.status?.displayClock || '',
           awayTeam: awayName,
           homeTeam: homeName,
+          awayAbbr: away?.team?.abbreviation || awayName.slice(0, 3).toUpperCase(),
+          homeAbbr: home?.team?.abbreviation || homeName.slice(0, 3).toUpperCase(),
+          awayLogo: away?.team?.logo || '',
+          homeLogo: home?.team?.logo || '',
+          awayRecord: away?.records?.[0]?.summary || '',
+          homeRecord: home?.records?.[0]?.summary || '',
+          awayLinescores: Array.isArray(away?.linescores) ? away.linescores.map(l => Number(l.value ?? l.displayValue ?? 0)) : [],
+          homeLinescores: Array.isArray(home?.linescores) ? home.linescores.map(l => Number(l.value ?? l.displayValue ?? 0)) : [],
+          venue: comp.venue?.fullName || '',
           awayScore: aScoreNum,
           homeScore: hScoreNum,
           scoreDiff,
@@ -1913,49 +1929,396 @@ function formatClock(dateObj) {
   return `${h}:${m} ${ampm}`;
 }
 
+// Hybrid Cloud Storage (Vercel Private Blob in Production + Local Disk Fallback on Localhost)
+const localStorePath = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'fubustreams-store.json')
+  : path.join(__dirname, '.fubustreams-store.json');
+const memKvStore = new Map();
+
+function loadLocalStoreMap() {
+  try {
+    if (fs.existsSync(localStorePath)) {
+      const parsed = JSON.parse(fs.readFileSync(localStorePath, 'utf8'));
+      for (const [k, v] of Object.entries(parsed || {})) memKvStore.set(k, v);
+    }
+  } catch (_) {}
+}
+loadLocalStoreMap();
+
+function persistLocalStore() {
+  try {
+    const obj = {};
+    for (const [k, v] of memKvStore.entries()) obj[k] = v;
+    fs.writeFileSync(localStorePath, JSON.stringify(obj), 'utf8');
+  } catch (_) {}
+}
+
+async function readStreamToString(stream) {
+  const chunks = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function kvGet(key) {
+  if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN) {
+    try {
+      const res = await vercelBlob.get(`fubustreams/${key}.json`, { access: 'private' });
+      if (res && res.statusCode === 200 && res.stream) {
+        const txt = await readStreamToString(res.stream);
+        const parsed = JSON.parse(txt);
+        memKvStore.set(key, parsed);
+        return parsed;
+      }
+      return null;
+    } catch (_) {
+      return memKvStore.get(key) || null;
+    }
+  }
+  return memKvStore.get(key) || null;
+}
+
+async function kvSet(key, value) {
+  memKvStore.set(key, value);
+  if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN) {
+    try {
+      await vercelBlob.put(`fubustreams/${key}.json`, JSON.stringify(value), {
+        access: 'private',
+        allowOverwrite: true,
+        addRandomSuffix: false,
+        contentType: 'application/json'
+      });
+      return 'Vercel Blob (Cloud)';
+    } catch (_) {
+      persistLocalStore();
+      return 'Local Store (Fallback)';
+    }
+  }
+  persistLocalStore();
+  return 'Local Store';
+}
+
+// Local SVG QR Generator (zero third-party tracking/404s)
+app.get('/api/qr.svg', async (req, res) => {
+  const data = String(req.query.data || '').trim().slice(0, 600);
+  if (!data) return res.status(400).send('Missing data');
+  try {
+    const svg = QRCode
+      ? await QRCode.toString(data, { type: 'svg', margin: 1, color: { dark: '#07080f', light: '#ffffff' } })
+      : `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140"><rect width="100%" height="100%" fill="#fff"/><text x="50%" y="50%" text-anchor="middle" font-size="12">QR Ready</text></svg>`;
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(svg);
+  } catch (err) {
+    res.status(500).send('QR error');
+  }
+});
+
+// Multi-User 6-Digit Cloud Sync PIN API (Private per friend/family member)
+app.post('/api/cloud-sync', async (req, res) => {
+  const { profile, pin = '', label = '' } = req.body || {};
+  if (!profile || typeof profile !== 'object') {
+    return res.status(400).json({ error: 'Missing profile payload' });
+  }
+  const serialized = JSON.stringify(profile);
+  if (serialized.length > 260000) {
+    return res.status(413).json({ error: 'Profile payload too large' });
+  }
+  let cleanPin = String(pin || '').replace(/\D/g, '');
+  if (!/^\d{6}$/.test(cleanPin)) {
+    cleanPin = String(crypto.randomInt(100000, 999999));
+  }
+  const record = {
+    pin: cleanPin,
+    label: String(label || profile.profileName || 'Fubustreams Profile').slice(0, 32),
+    updatedAt: Date.now(),
+    profile
+  };
+  const storage = await kvSet(`sync-${cleanPin}`, record);
+  res.json({
+    ok: true,
+    pin: cleanPin,
+    formattedPin: `${cleanPin.slice(0, 3)}-${cleanPin.slice(3)}`,
+    label: record.label,
+    storage,
+    updatedAt: record.updatedAt
+  });
+});
+
+app.get('/api/cloud-sync/:pin', async (req, res) => {
+  const cleanPin = String(req.params.pin || '').replace(/\D/g, '');
+  if (!/^\d{6}$/.test(cleanPin)) {
+    return res.status(400).json({ error: 'Enter a valid 6-digit Sync PIN (e.g. 849-201)' });
+  }
+  const record = await kvGet(`sync-${cleanPin}`);
+  if (!record || !record.profile) {
+    return res.status(404).json({ error: 'No cloud profile found for that 6-digit PIN' });
+  }
+  res.json({
+    ok: true,
+    pin: cleanPin,
+    formattedPin: `${cleanPin.slice(0, 3)}-${cleanPin.slice(3)}`,
+    label: record.label || 'Fubustreams Profile',
+    updatedAt: record.updatedAt,
+    profile: record.profile
+  });
+});
+
+// Phone-to-TV Companion Remote & Instant Cast Relay (Isolated 4-Digit TV Room Codes)
+app.post('/api/tv-pair/create', async (req, res) => {
+  const { existingCode = '', tvName = 'TCL Google TV' } = req.body || {};
+  let code = String(existingCode || '').replace(/\D/g, '');
+  if (!/^\d{4}$/.test(code)) {
+    code = String(crypto.randomInt(1000, 9999));
+  }
+  const existing = await kvGet(`tv-${code}`);
+  const room = {
+    code,
+    tvName: String(tvName || 'Living Room TV').slice(0, 32),
+    seq: existing?.seq || 0,
+    lastCommand: existing?.lastCommand || null,
+    updatedAt: Date.now()
+  };
+  const storage = await kvSet(`tv-${code}`, room);
+  res.json({ ok: true, code, seq: room.seq, tvName: room.tvName, storage });
+});
+
+app.post('/api/tv-pair/:code/send', async (req, res) => {
+  const code = String(req.params.code || '').replace(/\D/g, '');
+  if (!/^\d{4}$/.test(code)) return res.status(400).json({ error: 'Enter a valid 4-digit TV Pairing Code' });
+  const { type = '', payload = {}, senderName = 'Phone Remote' } = req.body || {};
+  if (!type) return res.status(400).json({ error: 'Missing remote command type' });
+
+  const existing = (await kvGet(`tv-${code}`)) || { code, tvName: 'Paired TV', seq: 0 };
+  const nextSeq = (Number(existing.seq) || 0) + 1;
+  const cmd = {
+    seq: nextSeq,
+    type: String(type).slice(0, 32),
+    payload,
+    senderName: String(senderName).slice(0, 28),
+    sentAt: Date.now()
+  };
+  const room = { ...existing, code, seq: nextSeq, lastCommand: cmd, updatedAt: Date.now() };
+  await kvSet(`tv-${code}`, room);
+  res.json({ ok: true, code, seq: nextSeq, tvName: room.tvName });
+});
+
+app.get('/api/tv-pair/:code/poll', async (req, res) => {
+  const code = String(req.params.code || '').replace(/\D/g, '');
+  const since = Number(req.query.since || 0);
+  if (!/^\d{4}$/.test(code)) return res.status(400).json({ error: 'Invalid code' });
+  const room = await kvGet(`tv-${code}`);
+  if (!room) return res.json({ ok: true, seq: since, command: null });
+  const hasNew = room.lastCommand && Number(room.seq) > since;
+  res.json({
+    ok: true,
+    seq: Number(room.seq) || 0,
+    tvName: room.tvName || 'Paired TV',
+    command: hasNew ? room.lastCommand : null
+  });
+});
+
+// Real Live US/CA Broadcast Schedule Cache (TVMaze Live US + CA Schedule + Optional Custom XMLTV)
+const TVMAZE_NETWORK_TO_SLUG = {
+  'espn': 'espn',
+  'espn2': 'espn2',
+  'tnt': 'tnt',
+  'nba tv': 'nbatv',
+  'tsn': 'tsn1',
+  'sportsnet': 'sportsnet',
+  'sportsnet one': 'sportsnet1',
+  'sportsnet 360': 'sportsnet360',
+  'sky sports main event': 'skysports',
+  'fox sports 1': 'fs1',
+  'fs1': 'fs1',
+  'yes network': 'yes',
+  'msg': 'msg',
+  'abc': 'abc',
+  'cbs': 'cbs',
+  'nbc': 'nbc',
+  'fox': 'fox',
+  'disney channel': 'disney',
+  'disney xd': 'disneyxd',
+  'disney junior': 'disneyjr',
+  'cartoon network': 'cartoonnetwork',
+  'nickelodeon': 'nickelodeon',
+  'nicktoons': 'nicktoons',
+  'adult swim': 'adultswim',
+  'bet': 'bet',
+  'hgtv': 'hgtv',
+  'food network': 'foodnetwork',
+  'investigation discovery': 'id',
+  'hallmark channel': 'hallmark',
+  'amc': 'amc',
+  'hbo': 'hbo',
+  'cnn': 'cnn',
+  'cnbc': 'cnbc',
+  'fox news channel': 'foxnews',
+  'fox news': 'foxnews'
+};
+
+let realEpgCache = { updatedAt: 0, bySlug: {}, sourceCount: 0 };
+const xmltvCache = new Map();
+
+async function syncRealBroadcastSchedule() {
+  const nowMs = Date.now();
+  if (nowMs - realEpgCache.updatedAt < 20 * 60 * 1000 && realEpgCache.sourceCount > 0) {
+    return realEpgCache.bySlug;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const [us, ca] = await Promise.all([
+    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=US&date=${today}`, { timeoutMs: 3500, retries: 0 }),
+    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=CA&date=${today}`, { timeoutMs: 3500, retries: 0 })
+  ]);
+  const bySlug = {};
+  let count = 0;
+  for (const ep of [...(Array.isArray(us) ? us : []), ...(Array.isArray(ca) ? ca : [])]) {
+    const netName = (ep.show?.network?.name || '').toLowerCase().trim();
+    const slug = TVMAZE_NETWORK_TO_SLUG[netName];
+    if (!slug) continue;
+    const startMs = ep.airstamp ? Date.parse(ep.airstamp) : NaN;
+    if (!Number.isFinite(startMs)) continue;
+    const durMins = Number(ep.runtime || ep.show?.averageRuntime || 60);
+    const endMs = startMs + durMins * 60000;
+    const showName = ep.show?.name || 'Live Broadcast';
+    const epTitle = ep.name && ep.name !== showName ? `${showName}: ${ep.name}` : showName;
+    if (!bySlug[slug]) bySlug[slug] = [];
+    bySlug[slug].push({
+      title: epTitle,
+      desc: stripHtml(ep.summary || ep.show?.summary || '').slice(0, 140),
+      startMs,
+      endMs,
+      source: 'live-tv-guide'
+    });
+    count++;
+  }
+  for (const slug of Object.keys(bySlug)) {
+    bySlug[slug].sort((a, b) => a.startMs - b.startMs);
+  }
+  if (count > 0) {
+    realEpgCache = { updatedAt: nowMs, bySlug, sourceCount: count };
+  }
+  return realEpgCache.bySlug;
+}
+
+function parseXmltvDate(str) {
+  const m = String(str || '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?/);
+  if (!m) return NaN;
+  const tz = m[7] ? `${m[7].slice(0, 3)}:${m[7].slice(3)}` : 'Z';
+  return Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${tz}`);
+}
+
+async function fetchXmltvGuide(xmltvUrl) {
+  const cleanUrl = String(xmltvUrl || '').trim();
+  if (!/^https?:\/\//i.test(cleanUrl)) return {};
+  let parsed;
+  try { parsed = new URL(cleanUrl); } catch (_) { return {}; }
+  if (isBlockedPrivateHost(parsed.hostname)) return {};
+  const cached = xmltvCache.get(cleanUrl);
+  if (cached && Date.now() - cached.updatedAt < 30 * 60 * 1000) return cached.bySlug;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    const r = await fetch(cleanUrl, { signal: controller.signal, headers: { 'User-Agent': 'Fubustreams/16.0' } });
+    clearTimeout(timer);
+    if (!r.ok) return {};
+    const buf = Buffer.from(await r.arrayBuffer());
+    const xml = (cleanUrl.endsWith('.gz') || (buf[0] === 0x1f && buf[1] === 0x8b))
+      ? zlib.gunzipSync(buf).toString('utf8')
+      : buf.toString('utf8');
+
+    const chIdToSlug = new Map();
+    const chRegex = /<channel[^>]+id="([^"]+)"[^>]*>[\s\S]{0,400}?<display-name[^>]*>([^<]+)<\/display-name>/gi;
+    let m;
+    while ((m = chRegex.exec(xml)) !== null) {
+      const disp = m[2].toLowerCase().replace(/\b(us|usa|ca|hd|east|west)\b/g, '').replace(/\s+/g, ' ').trim();
+      const slug = TVMAZE_NETWORK_TO_SLUG[disp] || VERIFIED_CHANNELS.find(c => c.name.toLowerCase() === disp || (c.aliases || []).includes(disp))?.slug;
+      if (slug) chIdToSlug.set(m[1], slug);
+    }
+
+    const nowMs = Date.now();
+    const bySlug = {};
+    const progRegex = /<programme[^>]+start="([^"]+)"[^>]+stop="([^"]+)"[^>]+channel="([^"]+)"[^>]*>([\s\S]{0,900}?)<\/programme>/gi;
+    while ((m = progRegex.exec(xml)) !== null) {
+      const slug = chIdToSlug.get(m[3]);
+      if (!slug) continue;
+      const startMs = parseXmltvDate(m[1]);
+      const endMs = parseXmltvDate(m[2]);
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < nowMs - 3600000 || startMs > nowMs + 12 * 3600000) continue;
+      const titleM = m[4].match(/<title[^>]*>([^<]+)<\/title>/i);
+      const descM = m[4].match(/<desc[^>]*>([^<]+)<\/desc>/i);
+      if (!titleM) continue;
+      if (!bySlug[slug]) bySlug[slug] = [];
+      bySlug[slug].push({
+        title: titleM[1].replace(/&amp;/g, '&').replace(/&apos;/g, "'").trim(),
+        desc: descM ? descM[1].replace(/&amp;/g, '&').trim().slice(0, 140) : '',
+        startMs,
+        endMs,
+        source: 'xmltv'
+      });
+    }
+    for (const slug of Object.keys(bySlug)) bySlug[slug].sort((a, b) => a.startMs - b.startMs);
+    xmltvCache.set(cleanUrl, { updatedAt: Date.now(), bySlug });
+    return bySlug;
+  } catch (_) {
+    return {};
+  }
+}
+
 app.get('/api/epg', async (req, res) => {
   const now = new Date();
+  const nowMs = now.getTime();
   const slotMs = 60 * 60 * 1000;
-  const slotStartMs = Math.floor(now.getTime() / slotMs) * slotMs;
-  const elapsedMs = now.getTime() - slotStartMs;
-  const progressPct = Math.max(5, Math.min(98, Math.round((elapsedMs / slotMs) * 100)));
-  const remainingMins = Math.max(1, Math.round((slotMs - elapsedMs) / 60000));
+  const slotStartMs = Math.floor(nowMs / slotMs) * slotMs;
+  const elapsedMs = nowMs - slotStartMs;
+  const defaultProgressPct = Math.max(5, Math.min(98, Math.round((elapsedMs / slotMs) * 100)));
+  const defaultRemainingMins = Math.max(1, Math.round((slotMs - elapsedMs) / 60000));
   const hourIndex = now.getHours();
 
   const startLabel = formatClock(new Date(slotStartMs));
   const nextLabel = formatClock(new Date(slotStartMs + slotMs));
   const laterLabel = formatClock(new Date(slotStartMs + slotMs * 2));
 
-  // Optional live sports overlay for matching broadcast channels
+  // Fetch Live ESPN games + Real TVMaze US/CA Broadcast Schedule (+ optional custom XMLTV) in parallel
   const liveSportsBySlug = {};
-  try {
-    const leagues = [
-      { url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
-      { url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
-      { url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' }
-    ];
-    await Promise.all(leagues.map(async (lg) => {
-      const data = await fetchJsonWithRetry(lg.url, { timeoutMs: 2500, retries: 0 });
-      for (const ev of data?.events || []) {
-        const comp = ev.competitions?.[0];
-        if (!comp) continue;
-        const st = ev.status?.type?.state;
-        if (st === 'post') continue;
-        const away = comp.competitors?.find(c => c.homeAway === 'away');
-        const home = comp.competitors?.find(c => c.homeAway === 'home');
-        const bNames = (comp.broadcasts || []).flatMap(b => b.names || []);
-        const targetCh = resolveBroadcastChannel(bNames.join(' '), getChannelBySlug(lg.defaultSlug));
-        if (!liveSportsBySlug[targetCh.slug] || st === 'in') {
-          liveSportsBySlug[targetCh.slug] = {
-            title: `${away?.team?.shortDisplayName || 'Away'} @ ${home?.team?.shortDisplayName || 'Home'}`,
-            detail: ev.status?.type?.shortDetail || 'Live',
-            isLive: st === 'in'
-          };
-        }
-      }
-    }));
-  } catch (_) {}
+  const customXmltvUrl = String(req.query.xmltv || '').trim();
+  const [realScheduleBySlug, xmltvBySlug] = await Promise.all([
+    syncRealBroadcastSchedule().catch(() => ({})),
+    customXmltvUrl ? fetchXmltvGuide(customXmltvUrl).catch(() => ({})) : Promise.resolve({}),
+    (async () => {
+      try {
+        const leagues = [
+          { url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
+          { url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
+          { url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' }
+        ];
+        await Promise.all(leagues.map(async (lg) => {
+          const data = await fetchJsonWithRetry(lg.url, { timeoutMs: 2500, retries: 0 });
+          for (const ev of data?.events || []) {
+            const comp = ev.competitions?.[0];
+            if (!comp) continue;
+            const st = ev.status?.type?.state;
+            if (st === 'post') continue;
+            const away = comp.competitors?.find(c => c.homeAway === 'away');
+            const home = comp.competitors?.find(c => c.homeAway === 'home');
+            const bNames = (comp.broadcasts || []).flatMap(b => b.names || []);
+            const targetCh = resolveBroadcastChannel(bNames.join(' '), getChannelBySlug(lg.defaultSlug));
+            if (!liveSportsBySlug[targetCh.slug] || st === 'in') {
+              liveSportsBySlug[targetCh.slug] = {
+                title: `${away?.team?.shortDisplayName || 'Away'} @ ${home?.team?.shortDisplayName || 'Home'}`,
+                detail: ev.status?.type?.shortDetail || 'Live',
+                isLive: st === 'in'
+              };
+            }
+          }
+        }));
+      } catch (_) {}
+    })()
+  ]);
 
+  let realLiveMatchedCount = 0;
   const epg = {};
   for (const ch of VERIFIED_CHANNELS) {
     const lineup = EPG_LINEUPS[ch.slug] || [`${ch.name} Live Broadcast`, `${ch.name} Prime Edition`, `${ch.name} Late Show`];
@@ -1964,23 +2327,62 @@ app.get('/api/epg', async (req, res) => {
     const baseLater = lineup[(hourIndex + 2) % lineup.length];
     const liveGame = liveSportsBySlug[ch.slug];
 
+    // Check XMLTV first, then TVMaze US/CA live broadcast schedule
+    const schedList = (xmltvBySlug[ch.slug]?.length ? xmltvBySlug[ch.slug] : realScheduleBySlug[ch.slug]) || [];
+    const currentProg = schedList.find(p => p.startMs <= nowMs && p.endMs > nowMs) || null;
+    const upcomingProgs = schedList.filter(p => p.startMs > nowMs);
+    const nextProg = upcomingProgs[0] || null;
+    const laterProg = upcomingProgs[1] || null;
+
+    let progPct = defaultProgressPct;
+    let remMins = defaultRemainingMins;
+    let stTime = startLabel;
+    let nxTime = nextLabel;
+    let ltTime = laterLabel;
+    let source = 'lineup';
+
+    if (currentProg) {
+      const span = Math.max(60000, currentProg.endMs - currentProg.startMs);
+      progPct = Math.max(5, Math.min(98, Math.round(((nowMs - currentProg.startMs) / span) * 100)));
+      remMins = Math.max(1, Math.round((currentProg.endMs - nowMs) / 60000));
+      stTime = formatClock(new Date(currentProg.startMs));
+      nxTime = formatClock(new Date(nextProg ? nextProg.startMs : currentProg.endMs));
+      ltTime = laterProg ? formatClock(new Date(laterProg.startMs)) : laterLabel;
+      source = currentProg.source || 'live-tv-guide';
+      realLiveMatchedCount++;
+    } else if (nextProg) {
+      nxTime = formatClock(new Date(nextProg.startMs));
+      source = nextProg.source || 'live-tv-guide';
+      realLiveMatchedCount++;
+    }
+
+    if (liveGame?.isLive) source = 'espn';
+
     epg[ch.slug] = {
       slug: ch.slug,
       name: ch.name,
-      now: liveGame ? `${liveGame.isLive ? 'LIVE: ' : ''}${liveGame.title}` : baseNow,
-      nowSubtitle: liveGame ? liveGame.detail : `${startLabel} – ${nextLabel}`,
-      next: liveGame ? baseNow : baseNext,
-      later: liveGame ? baseNext : baseLater,
-      startTime: startLabel,
-      nextTime: nextLabel,
-      laterTime: laterLabel,
-      progressPct,
-      remainingMins,
-      isLiveGame: Boolean(liveGame?.isLive)
+      now: liveGame ? `${liveGame.isLive ? 'LIVE: ' : ''}${liveGame.title}` : (currentProg ? currentProg.title : baseNow),
+      nowSubtitle: liveGame ? liveGame.detail : `${stTime} – ${nxTime}`,
+      desc: currentProg?.desc || nextProg?.desc || '',
+      next: liveGame ? (currentProg ? currentProg.title : baseNow) : (nextProg ? nextProg.title : baseNext),
+      later: laterProg ? laterProg.title : (liveGame ? baseNext : baseLater),
+      startTime: stTime,
+      nextTime: nxTime,
+      laterTime: ltTime,
+      progressPct: progPct,
+      remainingMins: remMins,
+      isLiveGame: Boolean(liveGame?.isLive),
+      source
     };
   }
 
-  res.json({ updatedAt: now.toISOString(), progressPct, remainingMins, epg });
+  res.json({
+    updatedAt: now.toISOString(),
+    progressPct: defaultProgressPct,
+    remainingMins: defaultRemainingMins,
+    realScheduleMatched: realLiveMatchedCount,
+    epg
+  });
 });
 
 // Smart "More Like This" similar shows & movies recommender (franchise + genre + network + type scoring)

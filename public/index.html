@@ -115,6 +115,10 @@
           ⌨️
         </button>
 
+        <button onclick="toggleTvCastModal(true)" id="castHeaderBtn" class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-cyan-500/30 text-xs font-bold text-cyan-300 items-center gap-1" title="Phone-to-TV Companion Remote & Cast">
+          <span>📲</span><span class="hidden md:inline">TV Cast</span>
+        </button>
+
         <button onclick="toggleLeanbackMode()" id="leanbackHeaderBtn" class="hidden lg:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="TCL Google TV 10-Foot Leanback Mode">
           📺 TV Mode
         </button>
@@ -150,6 +154,9 @@
             <span>❤️ Favorites</span>
             <span class="px-1.5 py-0.5 rounded fubu-gradient text-white font-bold" id="favCountMenu">0</span>
           </button>
+          <button onclick="toggleTvCastModal(true); toggleProfileMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 font-medium flex items-center justify-between">
+            <span>📲 Phone-to-TV Remote &amp; Cast</span>
+          </button>
           <button onclick="switchView('settings'); toggleProfileMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-white/10 font-medium flex items-center justify-between">
             <span>⚙️ WiFi, Tunnel & Sync Settings</span>
           </button>
@@ -176,10 +183,28 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v15.0</div>
-      Smart VOD Auto-Next • Custom M3U Importer • Last Ch Recall • My Stuff Hub • TV Leanback Mode.
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v16.0</div>
+      Phone-to-TV Cast • Real Live TV Guide • Sports Quad &amp; Box Scores • 6-Digit Cloud Sync PIN.
     </div>
   </aside>
+
+  <!-- PHONE-TO-TV COMPANION REMOTE & INSTANT CAST MODAL -->
+  <div id="tvCastModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this)toggleTvCastModal(false)">
+    <div class="w-full max-w-lg rounded-2xl bg-[#0f1221] border border-cyan-500/40 p-4 sm:p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-black text-white">📲 Phone-to-TV Companion Remote &amp; Cast</h2>
+          <p class="text-xs text-slate-400">Pair any Pixel/phone to any TCL Google TV or laptop with a private 4-digit code.</p>
+        </div>
+        <button onclick="toggleTvCastModal(false)" class="px-2.5 py-1 rounded-lg bg-[#161b30] hover:bg-rose-600 text-xs font-bold shrink-0">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 bg-[#07080f] p-1 rounded-xl border border-white/10 text-xs font-bold">
+        <button id="castTabReceiver" onclick="state.tvCastTab='receiver';renderTvCastModal()" class="py-2 rounded-lg transition">📺 This Screen is a TV</button>
+        <button id="castTabRemote" onclick="state.tvCastTab='remote';renderTvCastModal()" class="py-2 rounded-lg transition">📱 Control a TV (Remote)</button>
+      </div>
+      <div id="tvCastModalBody" class="space-y-3"></div>
+    </div>
+  </div>
 
   <!-- SMART GLOBAL COMMAND & VOICE SEARCH PALETTE (Cmd/Ctrl+K) -->
   <div id="commandPaletteModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center p-3 sm:p-6 pt-12 sm:pt-20" onclick="if(event.target===this)toggleCommandPalette(false)">
@@ -320,6 +345,7 @@
               <button id="chPrevBtn" onclick="prevChannel()" class="hidden px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Previous Channel ([)">CH -</button>
               <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Next Channel (])">CH +</button>
               <button id="minimizePlayerBtn" onclick="minimizePlayer()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Minimize to Mini-Player (Swipe down on mobile)">⌄ Mini</button>
+              <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="hidden px-2.5 py-1 rounded bg-cyan-600/30 border border-cyan-400/50 hover:bg-cyan-500 hover:text-black text-cyan-200 font-bold" title="Cast this stream directly to your paired TV">📲 Cast to TV</button>
               <button id="theaterBtn" onclick="toggleTheaterMode()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Theater Mode (T)">🎭 Theater</button>
               <button id="pipBtn" onclick="togglePip()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Picture-in-Picture (P)">⧉ PiP</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold" title="Auto-switch if stream stalls">⚡ Failover: ON</button>
@@ -494,8 +520,336 @@
       playerMinimized: false,
       showCustomImportPanel: false,
       reorderMode: false,
-      draggedSlug: ''
+      draggedSlug: '',
+      cloudPin: localStorage.getItem('fubu_cloud_pin') || '',
+      profileName: localStorage.getItem('fubu_profile_name') || '',
+      xmltvUrl: localStorage.getItem('fubu_xmltv_url') || '',
+      tvReceiverCode: localStorage.getItem('fubu_tv_receiver_code') || '',
+      tvReceiverActive: false,
+      tvReceiverSeq: 0,
+      tvRemoteTargetCode: localStorage.getItem('fubu_tv_remote_code') || '',
+      tvCastTab: 'receiver',
+      epgRealMatched: 0
     };
+
+    // Phone-to-TV Companion Remote & Instant Cast Engine
+    let tvPollTimer = null;
+
+    function updateCastIndicators() {
+      const hdr = document.getElementById('castHeaderBtn');
+      const playerBtn = document.getElementById('castToTvPlayerBtn');
+      if (hdr) {
+        if (state.tvRemoteTargetCode) {
+          hdr.classList.add('fubu-gradient', 'text-white', 'border-transparent');
+          hdr.innerHTML = `<span>📲</span><span class="hidden md:inline">TV ${state.tvRemoteTargetCode}</span>`;
+        } else if (state.tvReceiverActive && state.tvReceiverCode) {
+          hdr.classList.add('bg-emerald-600/30', 'border-emerald-400/50', 'text-emerald-200');
+          hdr.innerHTML = `<span>📺</span><span class="hidden md:inline">Code ${state.tvReceiverCode}</span>`;
+        } else {
+          hdr.classList.remove('fubu-gradient', 'text-white', 'border-transparent', 'bg-emerald-600/30', 'border-emerald-400/50', 'text-emerald-200');
+          hdr.innerHTML = `<span>📲</span><span class="hidden md:inline">TV Cast</span>`;
+        }
+      }
+      if (playerBtn) {
+        playerBtn.classList.toggle('hidden', !state.tvRemoteTargetCode);
+      }
+    }
+
+    function toggleTvCastModal(force, tab = '') {
+      const modal = document.getElementById('tvCastModal');
+      if (!modal) return;
+      if (tab) state.tvCastTab = tab;
+      const open = typeof force === 'boolean' ? force : modal.classList.contains('hidden');
+      modal.classList.toggle('hidden', !open);
+      if (open) renderTvCastModal();
+    }
+
+    function renderTvCastModal() {
+      const tabR = document.getElementById('castTabReceiver');
+      const tabC = document.getElementById('castTabRemote');
+      const body = document.getElementById('tvCastModalBody');
+      if (!body) return;
+      if (tabR) tabR.className = `py-2 rounded-lg transition ${state.tvCastTab === 'receiver' ? 'fubu-gradient text-white shadow' : 'text-slate-400 hover:text-white'}`;
+      if (tabC) tabC.className = `py-2 rounded-lg transition ${state.tvCastTab === 'remote' ? 'fubu-gradient text-white shadow' : 'text-slate-400 hover:text-white'}`;
+
+      if (state.tvCastTab === 'receiver') {
+        const pairUrl = state.tvReceiverCode
+          ? `${window.location.origin}${window.location.pathname}#pair=${state.tvReceiverCode}`
+          : '';
+        body.innerHTML = `
+          <div class="p-4 rounded-xl bg-[#161b30] border border-white/10 space-y-3 text-center">
+            ${state.tvReceiverActive && state.tvReceiverCode ? `
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-black">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> TV READY • LISTENING FOR REMOTE
+              </div>
+              <div class="text-4xl font-black tracking-[0.25em] text-cyan-300 font-mono" id="tvPairingCodeDisplay">${state.tvReceiverCode}</div>
+              <div class="flex justify-center">
+                <img src="/api/qr.svg?data=${encodeURIComponent(pairUrl)}" alt="Scan to Pair TV" class="w-36 h-36 rounded-xl bg-white p-2 shadow-lg" />
+              </div>
+              <p class="text-xs text-slate-300">Scan with your Pixel camera or open Fubustreams on any phone → <b>TV Cast</b> → enter <b>${state.tvReceiverCode}</b>.</p>
+              <div class="flex flex-wrap justify-center gap-2 pt-1">
+                <button onclick="navigator.clipboard?.writeText('${pairUrl}');showToast('🔗 TV Pairing link copied!')" class="px-3 py-1.5 rounded-lg bg-[#0f1221] hover:bg-indigo-600 text-xs font-bold">🔗 Copy Pair Link</button>
+                <button onclick="stopTvReceiverMode()" class="px-3 py-1.5 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-bold">Stop Receiver</button>
+              </div>
+            ` : `
+              <p class="text-xs text-slate-300">Turn this TCL Google TV or browser into a Cast Receiver so your phone can tune channels, launch shows, or beam profiles directly here.</p>
+              <button id="startTvReceiverBtn" onclick="startTvReceiverMode()" class="px-5 py-2.5 rounded-xl fubu-gradient text-white text-xs font-black shadow">📺 Generate 4-Digit TV Pairing Code</button>
+            `}
+          </div>`;
+      } else {
+        body.innerHTML = `
+          <div class="p-4 rounded-xl bg-[#161b30] border border-white/10 space-y-3">
+            <div class="text-xs text-slate-300">Enter the 4-digit code shown on your TV screen:</div>
+            <div class="flex gap-2">
+              <input id="remoteTvCodeInput" type="text" maxlength="4" value="${state.tvRemoteTargetCode}" placeholder="e.g. 4829"
+                class="w-32 bg-[#07080f] border border-cyan-500/40 rounded-lg px-3 py-2 text-center text-base font-mono font-black tracking-widest text-cyan-300" />
+              <button id="connectRemoteBtn" onclick="connectPhoneRemote()" class="flex-1 px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📱 Pair with TV</button>
+              ${state.tvRemoteTargetCode ? `<button onclick="disconnectPhoneRemote()" class="px-3 py-2 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-xs font-bold">Unpair</button>` : ''}
+            </div>
+            ${state.tvRemoteTargetCode ? `
+              <div class="pt-3 border-t border-white/10 space-y-2.5">
+                <div class="text-[11px] font-bold text-emerald-300">● Connected to TV Room <span class="font-mono">${state.tvRemoteTargetCode}</span></div>
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                  <button onclick="sendTvCommand('ch_prev')" class="py-2 rounded-lg bg-[#0f1221] hover:bg-indigo-600 font-bold">CH -</button>
+                  <button onclick="sendTvCommand('ch_last')" class="py-2 rounded-lg bg-[#0f1221] hover:bg-indigo-600 font-bold">↩ Last Ch</button>
+                  <button onclick="sendTvCommand('ch_next')" class="py-2 rounded-lg bg-[#0f1221] hover:bg-indigo-600 font-bold">CH +</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <button onclick="beamProfileToTv()" class="py-2 rounded-lg bg-cyan-600/25 border border-cyan-400/40 hover:bg-cyan-500 hover:text-black text-cyan-200 font-bold">🔄 Beam Profile to TV</button>
+                  <button onclick="sendTvCommand('close_player')" class="py-2 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white font-bold">✕ Stop TV Player</button>
+                </div>
+                <p class="text-[11px] text-slate-400">Tip: While paired, tap <b>📲 Cast to TV</b> in the player or on any live sports game to play it straight on the TV!</p>
+              </div>
+            ` : ''}
+          </div>`;
+      }
+    }
+
+    async function startTvReceiverMode() {
+      try {
+        const res = await fetch('/api/tv-pair/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ existingCode: state.tvReceiverCode, tvName: state.profileName || 'Living Room TV' })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.code) throw new Error(data.error || 'Could not create room');
+        state.tvReceiverCode = data.code;
+        state.tvReceiverSeq = Number(data.seq) || 0;
+        state.tvReceiverActive = true;
+        localStorage.setItem('fubu_tv_receiver_code', data.code);
+        clearInterval(tvPollTimer);
+        tvPollTimer = setInterval(pollTvRoom, 2500);
+        updateCastIndicators();
+        renderTvCastModal();
+        showToast(`📺 TV Pairing Code ${data.code} active!`, 3200);
+      } catch (err) {
+        showToast(`❌ TV Pairing error: ${err.message}`);
+      }
+    }
+
+    function stopTvReceiverMode() {
+      clearInterval(tvPollTimer);
+      tvPollTimer = null;
+      state.tvReceiverActive = false;
+      updateCastIndicators();
+      renderTvCastModal();
+      showToast('TV Receiver stopped');
+    }
+
+    async function pollTvRoom() {
+      if (!state.tvReceiverActive || !state.tvReceiverCode) return;
+      try {
+        const r = await fetch(`/api/tv-pair/${state.tvReceiverCode}/poll?since=${state.tvReceiverSeq}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d.command && Number(d.seq) > state.tvReceiverSeq) {
+          state.tvReceiverSeq = Number(d.seq);
+          executeTvCastCommand(d.command);
+        }
+      } catch (_) {}
+    }
+
+    function executeTvCastCommand(cmd) {
+      if (!cmd || !cmd.type) return;
+      const p = cmd.payload || {};
+      const from = cmd.senderName || 'Phone Remote';
+      if (cmd.type === 'play_channel' && p.slug) {
+        const idx = state.channels.findIndex(c => c.slug === p.slug);
+        if (idx >= 0) {
+          toggleTvCastModal(false);
+          playChannelByIndex(idx);
+          showToast(`📲 ${from} cast ${state.channels[idx].name} to TV`, 3500);
+        }
+      } else if (cmd.type === 'play_sports' && p.gameId) {
+        toggleTvCastModal(false);
+        playSportsById(p.gameId);
+        showToast(`📲 ${from} cast Live Sports to TV`, 3500);
+      } else if (cmd.type === 'play_vod' && p.item) {
+        toggleTvCastModal(false);
+        const id = registerItem(p.item);
+        playVodById(id, p.season || 1, p.episode || 1);
+        showToast(`📲 ${from} cast ${p.item.title} to TV`, 3500);
+      } else if (cmd.type === 'ch_next') {
+        nextChannel();
+      } else if (cmd.type === 'ch_prev') {
+        prevChannel();
+      } else if (cmd.type === 'ch_last') {
+        recallLastChannel();
+      } else if (cmd.type === 'close_player') {
+        closePlayer();
+        showToast(`📲 ${from} stopped playback`);
+      } else if (cmd.type === 'sync_profile' && p.code) {
+        try {
+          applySyncProfile(p.code);
+          renderView();
+          showToast(`🔄 ${from} synced profile to this TV!`, 3800);
+        } catch (_) {}
+      }
+    }
+
+    function connectPhoneRemote(explicitCode = '') {
+      const inp = document.getElementById('remoteTvCodeInput');
+      const code = String(explicitCode || inp?.value || '').replace(/\D/g, '');
+      if (!/^\d{4}$/.test(code)) return showToast('⚠️ Enter a 4-digit TV Pairing Code');
+      state.tvRemoteTargetCode = code;
+      localStorage.setItem('fubu_tv_remote_code', code);
+      updateCastIndicators();
+      renderTvCastModal();
+      showToast(`📱 Paired with TV ${code}! Tap "Cast to TV" anywhere.`, 3400);
+    }
+
+    function disconnectPhoneRemote() {
+      state.tvRemoteTargetCode = '';
+      localStorage.removeItem('fubu_tv_remote_code');
+      updateCastIndicators();
+      renderTvCastModal();
+      showToast('Unpaired from TV');
+    }
+
+    async function sendTvCommand(type, payload = {}) {
+      if (!state.tvRemoteTargetCode) {
+        toggleTvCastModal(true, 'remote');
+        return showToast('Enter your TV 4-digit code first');
+      }
+      try {
+        const r = await fetch(`/api/tv-pair/${state.tvRemoteTargetCode}/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, payload, senderName: state.profileName || 'Phone Remote' })
+        });
+        if (!r.ok) throw new Error('TV unreachable');
+        showToast(`📲 Sent to TV ${state.tvRemoteTargetCode}!`);
+      } catch (err) {
+        showToast(`❌ Cast failed: ${err.message}`);
+      }
+    }
+
+    function castCurrentStreamToTv() {
+      const cur = state.currentStream;
+      if (!cur) return;
+      if (cur.kind === 'live' && cur.slug) {
+        sendTvCommand('play_channel', { slug: cur.slug });
+      } else if (cur.kind === 'vod' && cur.item) {
+        sendTvCommand('play_vod', {
+          item: { id: cur.item.id, title: cur.item.title, type: cur.item.type, year: cur.item.year, tmdbId: cur.item.tmdbId, imdbId: cur.item.imdbId, mazeId: cur.item.mazeId, poster: cur.item.poster, backdrop: cur.item.backdrop, network: cur.item.network },
+          season: cur.season || 1,
+          episode: cur.episode || 1
+        });
+      }
+    }
+
+    function beamProfileToTv() {
+      sendTvCommand('sync_profile', { code: encodeSyncCode() });
+    }
+
+    // 6-Digit Cloud Sync PIN (Multi-User Friends & Family Cloud Sync via Vercel Blob)
+    async function saveCloudSyncPin() {
+      const st = document.getElementById('cloudSyncStatus');
+      const nameInp = document.getElementById('profileNameInput');
+      if (nameInp && nameInp.value.trim()) {
+        state.profileName = nameInp.value.trim().slice(0, 32);
+        localStorage.setItem('fubu_profile_name', state.profileName);
+      }
+      if (st) st.textContent = '☁️ Saving profile to cloud...';
+      try {
+        const profile = { ...buildCompactProfile(), profileName: state.profileName || 'My Profile' };
+        const res = await fetch('/api/cloud-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile, pin: state.cloudPin, label: state.profileName || 'My Profile' })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.pin) throw new Error(data.error || 'Cloud sync failed');
+        state.cloudPin = data.pin;
+        localStorage.setItem('fubu_cloud_pin', data.pin);
+        const msg = `✅ Saved to Cloud PIN ${data.formattedPin} (${data.storage})`;
+        state.cloudSyncMsg = msg;
+        showToast(msg, 4000);
+        renderView();
+      } catch (err) {
+        const msg = `❌ Cloud save failed: ${err.message}`;
+        state.cloudSyncMsg = msg;
+        if (st) st.textContent = msg;
+        showToast(msg, 3600);
+      }
+    }
+
+    async function loadCloudSyncPin() {
+      const inp = document.getElementById('cloudPinInput');
+      const st = document.getElementById('cloudSyncStatus');
+      const rawPin = String(inp?.value || '').replace(/\D/g, '');
+      if (!/^\d{6}$/.test(rawPin)) {
+        return showToast('⚠️ Enter a 6-digit Sync PIN (e.g. 849-201)');
+      }
+      if (st) st.textContent = '☁️ Loading profile from cloud...';
+      try {
+        const res = await fetch(`/api/cloud-sync/${rawPin}`);
+        const data = await res.json();
+        if (!res.ok || !data.profile) throw new Error(data.error || 'PIN not found');
+        state.cloudPin = data.pin;
+        localStorage.setItem('fubu_cloud_pin', data.pin);
+        if (data.label) {
+          state.profileName = data.label;
+          localStorage.setItem('fubu_profile_name', data.label);
+        }
+        const applied = applySyncProfile(JSON.stringify(data.profile));
+        const msg = `✅ Loaded "${data.label}" (PIN ${data.formattedPin}) — ${applied.totalFavs} Favorites, ${applied.totalCw} Continue Watching`;
+        state.cloudSyncMsg = msg;
+        showToast(msg, 4200);
+        renderView();
+      } catch (err) {
+        const msg = `❌ Cloud load failed: ${err.message}`;
+        state.cloudSyncMsg = msg;
+        if (st) st.textContent = msg;
+        showToast(msg, 3600);
+      }
+    }
+
+    // 1-Click Sports Quad MultiView Launcher
+    function launchSportsQuad(sportFilter = 'ALL') {
+      let pool = sportFilter === 'ALL'
+        ? [...state.sports]
+        : state.sports.filter(s => s.sport === sportFilter);
+      if (!pool.length) pool = [...state.sports];
+      const slots = [null, null, null, null];
+      pool.slice(0, 4).forEach((ev, idx) => {
+        slots[idx] = { title: ev.title, links: ev.links, linkIdx: 0 };
+      });
+      // Fill any remaining empty slots with top sports channels (ESPN, ESPN 2, TNT, NBA TV)
+      const fallbackSlugs = ['espn', 'espn2', 'tnt', 'nbatv'];
+      for (let i = 0; i < 4; i++) {
+        if (!slots[i]) {
+          const ch = state.channels.find(c => c.slug === fallbackSlugs[i]) || state.channels[i];
+          if (ch) slots[i] = { title: ch.name, links: ch.links, linkIdx: 0 };
+        }
+      }
+      state.multiViewSlots = slots;
+      state.soloAudioSlot = 0;
+      saveMultiView();
+      switchView('multiview');
+      showToast(`⊞ Sports Quad loaded (${sportFilter === 'ALL' ? 'Top 4 Games' : sportFilter})!`, 3200);
+    }
 
     const PRESET_FAV_TEAMS = ['Lakers', 'Raptors', 'Canadiens', 'Chiefs', 'Bills', 'Celtics', 'Knicks', 'Maple Leafs', 'Eagles', 'Cowboys'];
     let prevSportsStateMap = new Map();
@@ -1730,6 +2084,11 @@
           toggleCommandPalette(false);
           return;
         }
+        const tvCastModal = document.getElementById('tvCastModal');
+        if (tvCastModal && !tvCastModal.classList.contains('hidden')) {
+          toggleTvCastModal(false);
+          return;
+        }
         const nextOverlay = document.getElementById('nextEpCountdownOverlay');
         if (nextOverlay && !nextOverlay.classList.contains('hidden')) {
           cancelNextEpisodeCountdown();
@@ -2953,6 +3312,13 @@
         } catch (_) {
           showToast('⚠️ Could not read sync link data.', 3000);
         }
+      } else if (hash.startsWith('#pair=')) {
+        const code = hash.slice(6).replace(/\D/g, '').slice(0, 4);
+        if (/^\d{4}$/.test(code)) {
+          connectPhoneRemote(code);
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          toggleTvCastModal(true, 'remote');
+        }
       } else if (hash.startsWith('#view=')) {
         const target = hash.slice(6).toLowerCase();
         const allowed = ['home', 'livetv', 'sports', 'multiview', 'movies', 'series', 'tvguide', 'favorites', 'settings'];
@@ -3061,31 +3427,69 @@
               </div>
             </div>
 
-            <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/35 space-y-3">
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/35 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div class="font-bold text-sm text-cyan-400">🔄 One-Click Cross-Device Profile Backup & Sync</div>
-                <p class="text-xs text-slate-400 mt-0.5">Transfer Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Game Alerts (${state.gameAlerts.length}), Favorite Teams (${state.favoriteTeams.length}), Custom Channel Lineup, MultiView slots & Settings between your laptop, Pixel phone, and TCL TV.</p>
+                <div class="font-bold text-sm text-cyan-300">📲 Phone-to-TV Companion Remote &amp; Cast</div>
+                <div class="text-xs text-slate-400">Pair your Pixel/phone to your TCL Google TV with a private 4-digit code or QR scan so anyone can browse on their phone and cast straight to the TV.</div>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <button onclick="copySyncCode()" class="px-3.5 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📋 Copy Sync Code</button>
-                <button onclick="copySyncUrl()" class="px-3.5 py-2 rounded-lg bg-cyan-600/25 border border-cyan-500/40 hover:bg-cyan-600 text-cyan-200 hover:text-white text-xs font-bold">🔗 Copy Sync URL</button>
-                <button onclick="downloadProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">⬇️ Download JSON</button>
-                <button onclick="exportProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">📋 Copy JSON</button>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleTvCastModal(true, 'receiver')" class="px-3.5 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📺 Pair This TV</button>
+                <button onclick="toggleTvCastModal(true, 'remote')" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">📱 Open Remote</button>
               </div>
-              <input id="syncCodePreview" type="text" readonly value="${currentCode}" onclick="this.select()"
-                class="w-full bg-[#07080f] border border-white/10 rounded-lg px-3 py-2 text-[11px] font-mono text-cyan-300" />
-              <div class="pt-2 border-t border-white/10 space-y-2">
-                <label class="text-xs font-bold text-slate-200 block">Import from Another Device (Paste Sync Code, Sync URL, or JSON)</label>
-                <textarea id="importSyncInput" rows="2" placeholder="Paste FUBU-... sync code, https://...#sync=... URL, or backup JSON here..."
-                  class="w-full bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500"></textarea>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button onclick="importProfileFromInput()" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📥 Restore / Merge Profile</button>
-                  <label class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold cursor-pointer">
-                    📁 Import JSON File
-                    <input type="file" accept=".json,application/json" onchange="importProfileFromFile(event)" class="hidden" />
-                  </label>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/35 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-sm text-cyan-400">☁️ 6-Digit Cloud Sync PIN (Friends &amp; Family Multi-Device Sync)</div>
+                  <p class="text-xs text-slate-400 mt-0.5">Save your personal Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Saved Channels (${state.savedChannels.length}), Custom M3U (${state.customChannels.length}), Game Alerts (${state.gameAlerts.length}), and Channel Lineup to a private 6-digit PIN (${state.healthInfo.storageBackend || 'Cloud'}).</p>
                 </div>
-                <div id="syncStatusMsg" class="text-[11px] text-emerald-300 font-semibold"></div>
+                ${state.cloudPin ? `<span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono font-black text-xs" id="activeCloudPinBadge">PIN: ${state.cloudPin.slice(0,3)}-${state.cloudPin.slice(3)}</span>` : ''}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input id="profileNameInput" type="text" value="${(state.profileName || '').replace(/"/g, '&quot;')}" placeholder="Profile Name (e.g. Living Room, Alex)"
+                  class="bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white sm:col-span-2" />
+                <button id="saveCloudPinBtn" onclick="saveCloudSyncPin()" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-black shadow">☁️ ${state.cloudPin ? 'Update Cloud PIN' : 'Save to Cloud PIN'}</button>
+              </div>
+              <div class="flex flex-wrap gap-2 items-center">
+                <input id="cloudPinInput" type="text" maxlength="7" placeholder="Enter 6-digit PIN (e.g. 849-201)"
+                  class="flex-1 min-w-[160px] bg-[#161b30] border border-cyan-500/35 rounded-lg px-3 py-2 text-xs font-mono text-cyan-200 placeholder-slate-500" />
+                <button id="loadCloudPinBtn" onclick="loadCloudSyncPin()" class="px-4 py-2 rounded-lg bg-cyan-600/30 border border-cyan-400/50 hover:bg-cyan-500 hover:text-black text-cyan-200 text-xs font-black">📥 Load from PIN</button>
+              </div>
+              <div id="cloudSyncStatus" class="text-[11px] text-emerald-300 font-semibold">${state.cloudSyncMsg || ''}</div>
+              <details class="pt-2 border-t border-white/10">
+                <summary class="text-xs font-bold text-slate-300 cursor-pointer hover:text-cyan-300">Manual Offline Backup (Sync Code / Sync URL / JSON)</summary>
+                <div class="pt-3 space-y-2.5">
+                  <div class="flex flex-wrap gap-2">
+                    <button onclick="copySyncCode()" class="px-3.5 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📋 Copy Sync Code</button>
+                    <button onclick="copySyncUrl()" class="px-3.5 py-2 rounded-lg bg-cyan-600/25 border border-cyan-500/40 hover:bg-cyan-600 text-cyan-200 hover:text-white text-xs font-bold">🔗 Copy Sync URL</button>
+                    <button onclick="downloadProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">⬇️ Download JSON</button>
+                    <button onclick="exportProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">📋 Copy JSON</button>
+                  </div>
+                  <input id="syncCodePreview" type="text" readonly value="${currentCode}" onclick="this.select()"
+                    class="w-full bg-[#07080f] border border-white/10 rounded-lg px-3 py-2 text-[11px] font-mono text-cyan-300" />
+                  <textarea id="importSyncInput" rows="2" placeholder="Paste FUBU-... sync code, https://...#sync=... URL, or backup JSON here..."
+                    class="w-full bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500"></textarea>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="importProfileFromInput()" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📥 Restore / Merge Profile</button>
+                    <label class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold cursor-pointer">
+                      📁 Import JSON File
+                      <input type="file" accept=".json,application/json" onchange="importProfileFromFile(event)" class="hidden" />
+                    </label>
+                  </div>
+                  <div id="syncStatusMsg" class="text-[11px] text-emerald-300 font-semibold"></div>
+                </div>
+              </details>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/25 space-y-2.5">
+              <div class="font-bold text-sm text-cyan-400">📅 Optional Custom XMLTV Program Guide URL</div>
+              <p class="text-xs text-slate-400">Built-in live US/CA TV Guide + ESPN games are active automatically (${state.epgRealMatched} live network schedules matched today). Optionally add an XMLTV <code class="text-white">.xml</code> / <code class="text-white">.xml.gz</code> feed (e.g. epgshare01 or iptv-org/epg).</p>
+              <div class="flex flex-wrap gap-2">
+                <input id="xmltvUrlInput" type="url" value="${(state.xmltvUrl || '').replace(/"/g, '&quot;')}" placeholder="https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz"
+                  class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
+                <button onclick="state.xmltvUrl=document.getElementById('xmltvUrlInput').value.trim();localStorage.setItem('fubu_xmltv_url',state.xmltvUrl);refreshEpg().then(()=>{showToast('✅ TV Guide refreshed!');renderView();});"
+                  class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-bold">Save &amp; Refresh Guide</button>
               </div>
             </div>
 
@@ -3165,11 +3569,15 @@
                         <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="h-5 w-10 object-contain" />
                         <span>${ch.name}</span>
                       </td>
-                      <td class="p-3 min-w-[210px]">
+                      <td class="p-3 min-w-[230px]">
                         <div class="flex items-center justify-between gap-2">
-                          <span class="font-semibold text-white truncate">${epgInfo.now}</span>
+                          <div class="flex items-center gap-1.5 min-w-0">
+                            ${epgInfo.source && epgInfo.source !== 'lineup' ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[9px] font-black uppercase shrink-0">${epgInfo.source === 'espn' ? 'LIVE GAME' : 'REAL GUIDE'}</span>` : ''}
+                            <span class="font-semibold text-white truncate">${epgInfo.now}</span>
+                          </div>
                           <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] shrink-0">${epgInfo.remainingMins}m left</span>
                         </div>
+                        ${epgInfo.desc ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">${epgInfo.desc}</div>` : ''}
                         <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden mt-1.5">
                           <div class="h-full fubu-gradient" style="width:${epgInfo.progressPct}%"></div>
                         </div>
@@ -3503,7 +3911,13 @@
                 <h1 class="text-2xl font-black">4-Screen MultiView</h1>
                 <p class="text-xs text-slate-400">Watch up to 4 live channels side-by-side • Tap 🔊 on any screen for solo audio.</p>
               </div>
-              <button onclick="state.multiViewSlots=[null,null,null,null];state.soloAudioSlot=-1;saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#161b30] text-xs font-bold hover:bg-rose-600">Clear All</button>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button onclick="launchSportsQuad('ALL')" class="px-3 py-1.5 rounded-lg fubu-gradient text-white text-xs font-black shadow">⊞ Top 4 Sports Quad</button>
+                <button onclick="launchSportsQuad('NBA BASKETBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">🏀 NBA</button>
+                <button onclick="launchSportsQuad('NFL FOOTBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">🏈 NFL</button>
+                <button onclick="launchSportsQuad('NHL HOCKEY')" class="px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">🏒 NHL</button>
+                <button onclick="state.multiViewSlots=[null,null,null,null];state.soloAudioSlot=-1;saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#161b30] text-xs font-bold hover:bg-rose-600">Clear All</button>
+              </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               ${state.multiViewSlots.map((slot, idx) => {
@@ -3630,6 +4044,7 @@
                     ${st}
                   </button>
                 `).join('')}
+                <button id="launchSportsQuadBtn" onclick="launchSportsQuad(state.sportsFilter)" class="px-3 py-1 rounded-full fubu-gradient text-white text-xs font-black shadow" title="Load top 4 games directly into 4-Cam MultiView">⊞ Sports Quad (4-Cam)</button>
                 <button id="testSportsAlertBtn" onclick="simulateGameAlert()" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 hover:bg-amber-400 hover:text-black text-amber-200 text-xs font-bold" title="Test Live Game Alert Banner">🔔 Test Alert</button>
               </div>
             </div>
@@ -3660,22 +4075,58 @@
                   const spIdx = state.sports.findIndex(x => x.id === ev.id);
                   const isFavTeam = matchesFavoriteTeam(ev);
                   const alertOn = isGameAlertOn(ev.id);
+                  const hasBox = Array.isArray(ev.awayLinescores) && ev.awayLinescores.length > 0;
+                  const pLabel = ev.sport === 'NHL HOCKEY' ? 'P' : 'Q';
                   return `
                   <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-4 rounded-xl bg-[#0f1221] border ${isFavTeam ? 'border-amber-400 shadow-lg shadow-amber-500/10' : ev.isLive ? 'border-cyan-500/40' : 'border-indigo-500/20'} hover:border-cyan-400 transition flex flex-col justify-between gap-3">
-                    <div>
-                      <div class="flex flex-wrap items-center justify-between gap-1 text-xs mb-1.5">
+                    <div class="space-y-2">
+                      <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
                         <div class="flex items-center gap-1.5">
                           <span class="font-bold text-cyan-400 uppercase">${ev.sport}</span>
-                          ${isFavTeam ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px] font-black">⭐ FAV TEAM</span>' : ''}
+                          ${isFavTeam ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px] font-black">⭐ FAV</span>' : ''}
                           ${ev.isOvertime ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-black">⚡ OT</span>' : ev.isCloseLate ? '<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-300 text-[10px] font-black">🔥 CLOSE</span>' : ''}
                         </div>
                         <span class="px-2 py-0.5 rounded bg-white/5 text-[10px] font-bold text-slate-300">${ev.network || 'LIVE'}</span>
                       </div>
-                      <h3 class="font-bold text-base">${ev.title}</h3>
-                      <div class="text-xs font-mono ${ev.isLive ? 'text-emerald-400 font-bold' : 'text-slate-400'} mt-1">${ev.score || ev.time}</div>
+
+                      <div class="space-y-1.5 bg-[#0b0e1a] rounded-lg p-2.5 border border-white/5">
+                        <div class="flex items-center justify-between gap-2 text-sm">
+                          <div class="flex items-center gap-2 min-w-0">
+                            ${ev.awayLogo ? `<img src="${ev.awayLogo}" onerror="this.style.display='none'" alt="${ev.awayTeam || ''}" class="w-6 h-6 object-contain shrink-0" />` : ''}
+                            <span class="font-bold text-white truncate">${ev.awayTeam || ev.title.split('@')[0]?.trim()}</span>
+                            ${ev.awayRecord ? `<span class="text-[10px] text-slate-500 font-mono shrink-0">(${ev.awayRecord})</span>` : ''}
+                          </div>
+                          <span class="font-mono font-black text-base ${ev.isLive ? 'text-white' : 'text-slate-400'}">${ev.isLive ? ev.awayScore : '—'}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-sm">
+                          <div class="flex items-center gap-2 min-w-0">
+                            ${ev.homeLogo ? `<img src="${ev.homeLogo}" onerror="this.style.display='none'" alt="${ev.homeTeam || ''}" class="w-6 h-6 object-contain shrink-0" />` : ''}
+                            <span class="font-bold text-white truncate">${ev.homeTeam || ev.title.split('@')[1]?.trim() || ''}</span>
+                            ${ev.homeRecord ? `<span class="text-[10px] text-slate-500 font-mono shrink-0">(${ev.homeRecord})</span>` : ''}
+                          </div>
+                          <span class="font-mono font-black text-base ${ev.isLive ? 'text-white' : 'text-slate-400'}">${ev.isLive ? ev.homeScore : '—'}</span>
+                        </div>
+                        ${hasBox ? `
+                          <div class="pt-1.5 mt-1 border-t border-white/5 overflow-x-auto no-scrollbar">
+                            <table class="w-full text-[10px] font-mono text-center text-slate-400">
+                              <thead><tr><th class="text-left">TEAM</th>${ev.awayLinescores.map((_, pi) => `<th>${pi < (pLabel === 'P' ? 3 : 4) ? pLabel + (pi + 1) : 'OT'}</th>`).join('')}<th class="text-cyan-300">T</th></tr></thead>
+                              <tbody>
+                                <tr><td class="text-left font-bold text-slate-200">${ev.awayAbbr || 'AWY'}</td>${ev.awayLinescores.map(v => `<td>${v}</td>`).join('')}<td class="font-black text-white">${ev.awayScore}</td></tr>
+                                <tr><td class="text-left font-bold text-slate-200">${ev.homeAbbr || 'HOM'}</td>${(ev.homeLinescores || []).map(v => `<td>${v}</td>`).join('')}<td class="font-black text-white">${ev.homeScore}</td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        ` : ''}
+                      </div>
+
+                      <div class="flex items-center justify-between gap-2 text-[11px]">
+                        <span class="font-mono ${ev.isLive ? 'text-emerald-400 font-bold' : 'text-slate-400'} truncate">${ev.time || ev.score}</span>
+                        ${ev.venue ? `<span class="text-slate-500 truncate max-w-[50%]">${ev.venue}</span>` : ''}
+                      </div>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5">
                       <button onclick="event.stopPropagation(); playSportsByIndex(${spIdx})" class="flex-1 py-2 rounded-lg fubu-gradient text-xs font-bold">▶ Watch (${ev.links.length})</button>
+                      ${state.tvRemoteTargetCode ? `<button onclick="event.stopPropagation(); sendTvCommand('play_sports', { gameId: '${String(ev.id).replace(/'/g, "\\'")}' })" class="px-2.5 py-2 rounded-lg bg-cyan-600/25 border border-cyan-400/40 hover:bg-cyan-500 hover:text-black text-cyan-200 text-xs font-bold shrink-0" title="Cast game to TV">📲 TV</button>` : ''}
                       <button onclick="toggleGameAlert('${String(ev.id).replace(/'/g, "\\'")}', event)"
                         class="px-3 py-2 rounded-lg text-xs font-bold border transition shrink-0 ${alertOn ? 'bg-amber-400 text-black border-amber-300 shadow' : 'bg-[#161b30] hover:bg-indigo-600/40 text-slate-200 border-white/10'}"
                         title="Get notified at tip-off, close finish & overtime">
@@ -4254,11 +4705,13 @@
 
     async function refreshEpg() {
       try {
-        const res = await fetch('/api/epg');
+        const qs = state.xmltvUrl ? `?xmltv=${encodeURIComponent(state.xmltvUrl)}` : '';
+        const res = await fetch(`/api/epg${qs}`);
         if (!res.ok) return;
         const data = await res.json();
         if (data.epg) {
           state.epg = data.epg;
+          state.epgRealMatched = Number(data.realScheduleMatched || 0);
           if (state.miniGuideOpen) renderMiniGuide();
           if (state.currentStream?.kind === 'live' && state.currentStream.slug && state.epg[state.currentStream.slug]) {
             const e = state.epg[state.currentStream.slug];
@@ -4277,7 +4730,7 @@
         fetch('/api/channels').then(r => r.json()),
         fetch('/api/sports').then(r => r.json()),
         fetch('/api/catalog').then(r => r.json()),
-        fetch('/api/epg').then(r => r.json()).catch(() => ({ epg: {} }))
+        fetch(`/api/epg${state.xmltvUrl ? `?xmltv=${encodeURIComponent(state.xmltvUrl)}` : ''}`).then(r => r.json()).catch(() => ({ epg: {} }))
       ]);
 
       state.healthInfo = healthRes;
@@ -4288,6 +4741,7 @@
       state.sports = spRes.events || [];
       prevSportsStateMap = new Map(state.sports.map(ev => [String(ev.id), { state: ev.state || (ev.isLive ? 'in' : 'pre'), isLive: ev.isLive }]));
       state.epg = epgRes.epg || {};
+      state.epgRealMatched = Number(epgRes.realScheduleMatched || 0);
       const baseCatalog = catRes.items || [];
       const baseById = new Map(baseCatalog.map(i => [String(i.id), i]));
       const baseByImdb = new Map(baseCatalog.filter(i => i.imdbId).map(i => [String(i.imdbId), i]));
@@ -4361,12 +4815,13 @@
 
       checkUrlHashSync();
       window.addEventListener('hashchange', () => {
-        if ((window.location.hash || '').startsWith('#sync=') || (window.location.hash || '').startsWith('#view=')) {
+        if ((window.location.hash || '').startsWith('#sync=') || (window.location.hash || '').startsWith('#pair=') || (window.location.hash || '').startsWith('#view=')) {
           checkUrlHashSync();
           renderView();
         }
       });
       applyLeanbackMode();
+      updateCastIndicators();
       initPlayerTouchGestures();
       registerPwaServiceWorker();
       renderView();

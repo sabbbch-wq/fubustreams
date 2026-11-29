@@ -7,10 +7,12 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "axios": "^1.7.2",
     "cors": "^2.8.5",
     "express": "^4.22.3",
-    "iptv-playlist-parser": "^0.13.0"
+    "iptv-playlist-parser": "^0.13.0",
+    "qrcode": "^1.5.4"
   },
   "keywords": [],
   "author": "",
