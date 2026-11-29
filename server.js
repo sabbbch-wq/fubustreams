@@ -6,10 +6,10 @@ const os = require('os');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '14.0';
+const APP_VERSION = '15.0';
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 const staticDir = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
 app.use(express.static(staticDir));
@@ -1156,6 +1156,106 @@ app.post('/api/stream-health/report', (req, res) => {
     });
   }
   res.json({ ok: true });
+});
+
+// Custom M3U / Xtream / Direct Stream URL Parser (SSRF-safe, avoids browser CORS failures)
+function parseM3uText(rawText, limit = 100) {
+  const lines = String(rawText || '').split(/\r?\n/);
+  const parsed = [];
+  const seenUrls = new Set();
+  let meta = null;
+
+  const slugify = (str, idx) => {
+    const base = String(str || 'channel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 28) || 'stream';
+    return `custom-${base}-${idx}`;
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith('#EXTINF:')) {
+      const logoMatch = line.match(/tvg-logo="([^"]+)"/i);
+      const groupMatch = line.match(/group-title="([^"]+)"/i);
+      const nameAttr = line.match(/tvg-name="([^"]+)"/i);
+      const commaIdx = line.lastIndexOf(',');
+      const displayName = (commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : '') || (nameAttr ? nameAttr[1].trim() : '');
+      meta = {
+        name: displayName || `Custom Channel ${parsed.length + 1}`,
+        category: (groupMatch && groupMatch[1].trim()) || 'Custom',
+        logo: (logoMatch && /^https?:\/\//i.test(logoMatch[1].trim())) ? logoMatch[1].trim() : ''
+      };
+    } else if (/^https?:\/\//i.test(line)) {
+      if (seenUrls.has(line)) { meta = null; continue; }
+      seenUrls.add(line);
+      const entryName = meta?.name || `Custom Stream ${parsed.length + 1}`;
+      parsed.push({
+        slug: slugify(entryName, parsed.length + 1),
+        name: entryName.slice(0, 48),
+        category: (meta?.category || 'Custom').slice(0, 24),
+        logo: meta?.logo || '',
+        streamUrl: line,
+        isCustom: true
+      });
+      meta = null;
+      if (parsed.length >= limit) break;
+    }
+  }
+  return parsed;
+}
+
+app.post('/api/parse-m3u', async (req, res) => {
+  const { url = '', text = '', limit = 80 } = req.body || {};
+  const maxItems = Math.min(120, Math.max(1, Number(limit) || 80));
+
+  try {
+    let rawText = String(text || '').trim();
+    if (!rawText && url) {
+      const cleanUrl = String(url).trim();
+      if (!/^https?:\/\//i.test(cleanUrl)) {
+        return res.status(400).json({ error: 'Playlist URL must start with http:// or https://' });
+      }
+      let parsedUrl;
+      try { parsedUrl = new URL(cleanUrl); } catch (_) { return res.status(400).json({ error: 'Malformed URL' }); }
+      if (isBlockedPrivateHost(parsedUrl.hostname)) {
+        return res.status(403).json({ error: 'Private/local hosts are not allowed' });
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      const upstream = await fetch(cleanUrl, {
+        signal: controller.signal,
+        redirect: 'follow',
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
+      });
+      clearTimeout(timer);
+      if (!upstream.ok) return res.status(502).json({ error: `Upstream returned HTTP ${upstream.status}` });
+      rawText = await upstream.text();
+
+      // If the URL itself is a direct HLS media playlist (.m3u8 with #EXT-X-TARGETDURATION / #EXT-X-STREAM-INF), return it as 1 playable custom channel!
+      const isDirectHls = rawText.includes('#EXT-X-TARGETDURATION') || rawText.includes('#EXT-X-STREAM-INF');
+      if (isDirectHls) {
+        const baseName = decodeURIComponent(parsedUrl.pathname.split('/').filter(Boolean).pop() || parsedUrl.hostname)
+          .replace(/\.(m3u8?|ts)$/i, '').replace(/[-_]+/g, ' ').trim() || parsedUrl.hostname;
+        return res.json({
+          channels: [{
+            slug: `custom-${baseName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}-${Date.now().toString(36).slice(-4)}`,
+            name: baseName.slice(0, 40),
+            category: 'Custom',
+            logo: '',
+            streamUrl: cleanUrl,
+            isCustom: true
+          }]
+        });
+      }
+    }
+
+    if (!rawText) return res.status(400).json({ error: 'Provide an M3U URL or playlist text' });
+    const channels = parseM3uText(rawText, maxItems);
+    if (!channels.length) return res.status(400).json({ error: 'No playable stream URLs found in playlist' });
+    res.json({ channels });
+  } catch (err) {
+    res.status(502).json({ error: `Could not load playlist: ${err.message}` });
+  }
 });
 
 function resolveBroadcastChannel(broadcast, defaultCh) {

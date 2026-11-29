@@ -45,6 +45,24 @@
       100% { transform: scale(1.07); }
     }
     .spotlight-zoom { animation: kenBurns 12s ease-out forwards; }
+
+    /* TCL Google TV 10-Foot Leanback Mode */
+    body.leanback-mode { font-size: 18px; }
+    body.leanback-mode main { max-width: 1840px; padding-left: 2rem; padding-right: 2rem; }
+    body.leanback-mode button:focus-visible,
+    body.leanback-mode a:focus-visible,
+    body.leanback-mode [tabindex]:focus-visible {
+      outline: 4px solid #22d3ee !important;
+      outline-offset: 3px !important;
+      box-shadow: 0 0 0 8px rgba(34, 211, 238, 0.35), 0 12px 32px rgba(0, 0, 0, 0.65) !important;
+      transform: scale(1.05);
+      z-index: 25;
+    }
+    body.leanback-mode #channelGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 1.25rem !important; }
+    body.leanback-mode #channelGrid img { max-height: 44px !important; max-width: 115px !important; }
+    body.leanback-mode #topNavPills button { font-size: 0.95rem !important; padding: 0.5rem 1.1rem !important; }
+    body.leanback-mode h1 { font-size: 2.4rem !important; }
+    body.leanback-mode h2 { font-size: 1.65rem !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -95,6 +113,10 @@
 
         <button onclick="toggleShortcutsModal()" id="shortcutsHeaderBtn" class="hidden md:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="Keyboard & TV Remote Shortcuts (?)">
           ⌨️
+        </button>
+
+        <button onclick="toggleLeanbackMode()" id="leanbackHeaderBtn" class="hidden lg:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="TCL Google TV 10-Foot Leanback Mode">
+          📺 TV Mode
         </button>
 
         <button onclick="toggleWideMode()" id="wideModeBtn" class="hidden md:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="Full-Width Mode">
@@ -154,8 +176,8 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v14.0</div>
-      Live Game Alerts • Custom Channel Lineup • PWA App • Self-Healing HLS • Profile Sync.
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v15.0</div>
+      Smart VOD Auto-Next • Custom M3U Importer • Last Ch Recall • My Stuff Hub • TV Leanback Mode.
     </div>
   </aside>
 
@@ -224,6 +246,7 @@
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Live Mini-Guide</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">G</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Fullscreen</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">F</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Prev / Next CH</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">[ / ]</kbd></div>
+        <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Last Channel</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">L / Backspace</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Focus Search</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">/</kbd></div>
         <div class="p-2.5 rounded-lg bg-[#161b30] flex justify-between"><span class="text-slate-300">Close / Back</span><kbd class="px-1.5 py-0.5 rounded bg-black/50 text-cyan-300 font-mono">Esc</kbd></div>
       </div>
@@ -235,12 +258,13 @@
     <div id="playerContainer" class="max-w-[1600px] mx-auto px-3 sm:px-5 py-4">
       <div id="playerGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div id="playerVideoCol" class="lg:col-span-8 flex flex-col">
-          <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-indigo-500/30 shadow-2xl">
+          <div id="playerMediaBox" class="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-indigo-500/30 shadow-2xl">
             <iframe id="mainIframe" class="w-full h-full border-0"
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; gyroscope"
               allowfullscreen></iframe>
             <video id="hlsVideoPlayer" class="hidden w-full h-full bg-black object-contain" controls playsinline webkit-playsinline crossorigin="anonymous"></video>
             <div id="streamStatusPill" class="hidden absolute top-3 left-3 z-20 px-3 py-1 rounded-full bg-[#0f1221]/90 border border-cyan-400/40 text-[11px] font-bold text-cyan-300 pointer-events-none">Connecting...</div>
+            <div id="gestureSeekHud" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-4 py-2 rounded-full bg-black/85 border border-cyan-400/60 text-sm font-black text-cyan-200 pointer-events-none shadow-2xl">⏩ +15s</div>
             <button id="unmutePill" onclick="unmuteMainVideo()" class="hidden absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full fubu-gradient text-white text-xs font-black shadow-lg">🔇 Tap to Unmute</button>
             <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/50 via-transparent to-transparent">
               <span class="px-4 py-1.5 rounded-full bg-[#0f1221]/95 border border-cyan-400/50 text-xs font-bold text-cyan-300">🛡️ Tap once to start & block popup ad</span>
@@ -288,10 +312,14 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="miniGuideBtn" onclick="toggleMiniGuide()" class="hidden px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-600 hover:text-white font-bold" title="Live Mini-Guide (G)">📺 Guide</button>
+              <button id="lastChBtn" onclick="recallLastChannel()" class="hidden px-2.5 py-1 rounded bg-indigo-600/25 border border-indigo-400/40 text-indigo-200 hover:bg-indigo-600 hover:text-white font-bold" title="Toggle Previous Channel (L / Backspace)">↩ Last Ch</button>
               <button id="skipIntroBtn" onclick="skipIntro85()" class="hidden px-2.5 py-1 rounded bg-indigo-600/30 border border-indigo-400/40 text-cyan-200 hover:bg-indigo-600 hover:text-white font-bold" title="Skip Intro / Jump +85s (S)">⏩ Skip Intro (+85s)</button>
-              <button id="upNextCountdownBtn" onclick="startNextEpisodeCountdown(10)" class="hidden px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-600 hover:text-white font-bold" title="Auto-Play Next Episode Countdown (N)">⏭ Up Next</button>
+              <button id="autoNextPillBtn" onclick="toggleAutoPlayNext(); updateAutoNextPill();" class="hidden px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold" title="Auto-Play Next Episode when episode finishes">⏭ Auto-Next: ON</button>
+              <button id="quickNextEpBtn" onclick="playNextEpisodeNow()" class="hidden px-2.5 py-1 rounded fubu-gradient text-white font-bold shadow" title="Advance to Next Episode immediately">Next Ep ▶</button>
+              <button id="upNextCountdownBtn" onclick="startNextEpisodeCountdown(10)" class="hidden px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-600 hover:text-white font-bold" title="Preview Auto-Play Next Episode Countdown (N)">⏳ Up Next</button>
               <button id="chPrevBtn" onclick="prevChannel()" class="hidden px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Previous Channel ([)">CH -</button>
               <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Next Channel (])">CH +</button>
+              <button id="minimizePlayerBtn" onclick="minimizePlayer()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Minimize to Mini-Player (Swipe down on mobile)">⌄ Mini</button>
               <button id="theaterBtn" onclick="toggleTheaterMode()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Theater Mode (T)">🎭 Theater</button>
               <button id="pipBtn" onclick="togglePip()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Picture-in-Picture (P)">⧉ PiP</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold" title="Auto-switch if stream stalls">⚡ Failover: ON</button>
@@ -368,6 +396,21 @@
     </div>
   </section>
 
+  <!-- FLOATING MINIMIZED MINI-PLAYER BAR (Mobile Swipe-Down / Mini Button) -->
+  <div id="miniPlayerBar" class="hidden fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:w-96 z-40 rounded-2xl bg-[#0f1221]/95 border border-cyan-400/50 p-3 shadow-2xl backdrop-blur-md flex items-center justify-between gap-2.5">
+    <div class="flex items-center gap-2 min-w-0 cursor-pointer" onclick="expandMiniPlayer()">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+      <div class="min-w-0">
+        <div id="miniPlayerBadge" class="text-[10px] font-black text-cyan-300 uppercase">NOW PLAYING</div>
+        <div id="miniPlayerTitle" class="text-xs font-bold text-white truncate">Stream</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="expandMiniPlayer()" class="px-2.5 py-1.5 rounded-lg fubu-gradient text-white text-xs font-black">▲ Expand</button>
+      <button onclick="closePlayer()" class="px-2.5 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold">✕</button>
+    </div>
+  </div>
+
   <main id="mainContent" class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-6 space-y-9"></main>
 
   <script>
@@ -438,6 +481,18 @@
       activeAlertGameId: '',
       channelOrder: JSON.parse(localStorage.getItem('fubu_channel_order') || '[]'),
       defaultChannels: [],
+      customChannels: JSON.parse(localStorage.getItem('fubu_custom_channels') || '[]'),
+      savedChannels: JSON.parse(localStorage.getItem('fubu_saved_channels') || '[]'),
+      myStuffTab: 'watchlist',
+      prevChannelSlug: '',
+      lastChannelSlug: localStorage.getItem('fubu_last_channel') || '',
+      leanbackMode: (() => {
+        const stored = localStorage.getItem('fubu_leanback');
+        if (stored !== null) return JSON.parse(stored);
+        return /Android TV|GoogleTV|TCL|BRAVIA|AFT/i.test(navigator.userAgent || '') || (window.innerWidth >= 1920 && !('ontouchstart' in window));
+      })(),
+      playerMinimized: false,
+      showCustomImportPanel: false,
       reorderMode: false,
       draggedSlug: ''
     };
@@ -621,9 +676,54 @@
       } catch (_) {}
     }
 
-    // Custom Live TV Channel Reordering & Pinned Lineup
+    // Custom Live TV Channel Reordering & Pinned Lineup + Custom M3U / Direct Channels
+    function buildCustomChannelObj(raw) {
+      const url = String(raw.streamUrl || '').trim();
+      const name = String(raw.name || 'Custom Channel').trim();
+      const slug = String(raw.slug || `custom-${Date.now()}`);
+      const isHls = /\.m3u8?(\?|$)/i.test(url) || /\/live\/|hls|manifest/i.test(url) || !/embed|player/i.test(url);
+      const proxiedUrl = `/api/hls-proxy?url=${encodeURIComponent(url)}`;
+      const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="44" viewBox="0 0 120 44"><rect width="120" height="44" rx="10" fill="#1e1b4b"/><text x="60" y="27" fill="#22d3ee" font-family="sans-serif" font-weight="900" font-size="14" text-anchor="middle">${name.slice(0, 10).toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text></svg>`)}`;
+      return {
+        id: 'EXT',
+        slug,
+        name,
+        category: raw.category || 'Custom',
+        logo: raw.logo || fallbackSvg,
+        isCustom: true,
+        streamUrl: url,
+        links: isHls
+          ? [
+              {
+                label: 'Custom Direct HLS',
+                url: proxiedUrl,
+                rawUrl: url,
+                iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}`,
+                directUrl: url,
+                isHls: true
+              },
+              {
+                label: 'Direct Stream Embed',
+                url,
+                iframeUrl: url,
+                directUrl: url
+              }
+            ]
+          : [
+              {
+                label: 'Custom Embed Stream',
+                url,
+                iframeUrl: url,
+                directUrl: url
+              }
+            ]
+      };
+    }
+
     function applyChannelOrder() {
-      const base = state.defaultChannels.length ? state.defaultChannels : state.channels;
+      const builtIn = state.defaultChannels.length ? state.defaultChannels : state.channels.filter(c => !c.isCustom);
+      const customBuilt = (state.customChannels || []).filter(c => c && c.streamUrl).map(buildCustomChannelObj);
+      const base = [...builtIn, ...customBuilt];
       if (!base.length) return;
       if (!state.channelOrder.length) {
         state.channels = [...base];
@@ -648,6 +748,226 @@
         const newIdx = state.channels.findIndex(c => c.slug === state.currentStream.slug);
         if (newIdx >= 0) state.currentStream.channelIndex = newIdx;
       }
+    }
+
+    function saveCustomChannels() {
+      localStorage.setItem('fubu_custom_channels', JSON.stringify(state.customChannels));
+      applyChannelOrder();
+      if (state.miniGuideOpen) renderMiniGuide();
+      renderView();
+    }
+
+    function addSingleCustomChannel(prefix = 'set') {
+      const nameEl = document.getElementById(`${prefix}CustomChName`);
+      const urlEl = document.getElementById(`${prefix}CustomChUrl`);
+      const catEl = document.getElementById(`${prefix}CustomChCat`);
+      const logoEl = document.getElementById(`${prefix}CustomChLogo`);
+      const name = (nameEl?.value || '').trim();
+      const streamUrl = (urlEl?.value || '').trim();
+      const category = (catEl?.value || 'Custom').trim() || 'Custom';
+      const logo = (logoEl?.value || '').trim();
+      if (!name || !/^https?:\/\//i.test(streamUrl)) {
+        return showToast('⚠️ Enter a channel name and valid http(s):// stream URL');
+      }
+      const slug = `custom-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}-${Date.now().toString(36).slice(-4)}`;
+      state.customChannels = [{ slug, name, category, logo, streamUrl, isCustom: true }, ...state.customChannels.filter(c => c.streamUrl !== streamUrl)].slice(0, 120);
+      if (nameEl) nameEl.value = '';
+      if (urlEl) urlEl.value = '';
+      if (logoEl) logoEl.value = '';
+      saveCustomChannels();
+      showToast(`✅ Added "${name}" to your Live TV lineup!`);
+    }
+
+    async function importM3uPlaylist(prefix = 'set') {
+      const urlEl = document.getElementById(`${prefix}M3uUrlInput`);
+      const textEl = document.getElementById(`${prefix}M3uTextInput`);
+      const statusEl = document.getElementById(`${prefix}M3uStatus`);
+      const url = (urlEl?.value || '').trim();
+      const text = (textEl?.value || '').trim();
+      if (!url && !text) {
+        return showToast('⚠️ Paste an .m3u/.m3u8 playlist URL or raw #EXTM3U text');
+      }
+      if (statusEl) statusEl.textContent = '⏳ Importing playlist...';
+      try {
+        const res = await fetch('/api/parse-m3u', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, text, limit: 80 })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.channels?.length) {
+          throw new Error(data.error || 'No playable channels found');
+        }
+        const existingUrls = new Set(state.customChannels.map(c => c.streamUrl));
+        let added = 0;
+        for (const ch of data.channels) {
+          if (!existingUrls.has(ch.streamUrl)) {
+            state.customChannels.push(ch);
+            existingUrls.add(ch.streamUrl);
+            added++;
+          }
+        }
+        state.customChannels = state.customChannels.slice(0, 150);
+        if (urlEl) urlEl.value = '';
+        if (textEl) textEl.value = '';
+        saveCustomChannels();
+        const msg = `✅ Imported ${added} custom channel${added === 1 ? '' : 's'} (${state.customChannels.length} total)!`;
+        if (statusEl) statusEl.textContent = msg;
+        showToast(msg, 3600);
+      } catch (err) {
+        const msg = `❌ M3U import failed: ${err.message}`;
+        if (statusEl) statusEl.textContent = msg;
+        showToast(msg, 3600);
+      }
+    }
+
+    function removeCustomChannel(slug, e) {
+      if (e) e.stopPropagation();
+      const ch = state.customChannels.find(c => c.slug === slug);
+      state.customChannels = state.customChannels.filter(c => c.slug !== slug);
+      state.savedChannels = state.savedChannels.filter(s => s !== slug);
+      localStorage.setItem('fubu_saved_channels', JSON.stringify(state.savedChannels));
+      saveCustomChannels();
+      showToast(`🗑️ Removed ${ch?.name || 'custom channel'}`);
+    }
+
+    function clearCustomChannels() {
+      state.customChannels = [];
+      saveCustomChannels();
+      showToast('🗑️ Cleared all custom M3U channels');
+    }
+
+    function isChannelSaved(slug) {
+      return state.savedChannels.includes(String(slug));
+    }
+
+    function toggleSavedChannel(slug, e) {
+      if (e) e.stopPropagation();
+      const s = String(slug);
+      const ch = state.channels.find(c => c.slug === s);
+      if (isChannelSaved(s)) {
+        state.savedChannels = state.savedChannels.filter(x => x !== s);
+        showToast(`Removed ${ch?.name || 'channel'} from Saved Channels`);
+      } else {
+        state.savedChannels = [s, ...state.savedChannels].slice(0, 60);
+        showToast(`❤️ Saved ${ch?.name || 'channel'} to My Stuff`);
+      }
+      localStorage.setItem('fubu_saved_channels', JSON.stringify(state.savedChannels));
+      if (state.currentStream?.kind === 'live' && state.currentStream.slug === s) {
+        const btn = document.getElementById('playerFavBtn');
+        if (btn) btn.textContent = isChannelSaved(s) ? '❤️' : '♡';
+      }
+      updateHeaderBadges();
+      renderView();
+    }
+
+    // TCL Google TV 10-Foot Leanback Mode
+    function applyLeanbackMode() {
+      document.body.classList.toggle('leanback-mode', Boolean(state.leanbackMode));
+      const btn = document.getElementById('leanbackHeaderBtn');
+      if (btn) {
+        btn.classList.toggle('fubu-gradient', Boolean(state.leanbackMode));
+        btn.classList.toggle('text-white', Boolean(state.leanbackMode));
+        btn.textContent = state.leanbackMode ? '📺 TV Mode ON' : '📺 TV Mode';
+      }
+    }
+
+    function toggleLeanbackMode(force) {
+      state.leanbackMode = typeof force === 'boolean' ? force : !state.leanbackMode;
+      localStorage.setItem('fubu_leanback', JSON.stringify(state.leanbackMode));
+      applyLeanbackMode();
+      showToast(state.leanbackMode ? '📺 10-Foot TV Leanback Mode: ON' : '📺 10-Foot TV Leanback Mode: OFF');
+      if (state.view === 'settings') renderView();
+    }
+
+    // Mobile Swipe-Down Mini-Player & Double-Tap ±15s Gestures
+    let gestureHudTimer = null;
+    function showGestureHud(text) {
+      const hud = document.getElementById('gestureSeekHud');
+      if (!hud) return;
+      clearTimeout(gestureHudTimer);
+      hud.textContent = text;
+      hud.classList.remove('hidden');
+      gestureHudTimer = setTimeout(() => hud.classList.add('hidden'), 950);
+    }
+
+    function seekDelta15(deltaSec) {
+      const video = document.getElementById('hlsVideoPlayer');
+      if (video && !video.classList.contains('hidden')) {
+        const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
+        const target = Math.max(0, Math.min(dur - 1, (video.currentTime || 0) + deltaSec));
+        if (Number.isFinite(target)) video.currentTime = target;
+      } else {
+        const iframe = document.getElementById('mainIframe');
+        try { iframe?.contentWindow?.postMessage({ event: 'seek', offset: deltaSec }, '*'); } catch (_) {}
+      }
+      showGestureHud(deltaSec > 0 ? `⏩ +${deltaSec}s` : `⏪ ${deltaSec}s`);
+    }
+
+    function minimizePlayer() {
+      if (!state.currentStream) return;
+      state.playerMinimized = true;
+      document.getElementById('playerSection')?.classList.add('hidden');
+      const bar = document.getElementById('miniPlayerBar');
+      if (bar) {
+        document.getElementById('miniPlayerBadge').textContent = state.currentStream.badge || 'PLAYING';
+        document.getElementById('miniPlayerTitle').textContent = state.currentStream.title || 'Stream';
+        bar.classList.remove('hidden');
+      }
+      showToast('⌄ Player minimized — tap Expand to return');
+    }
+
+    function expandMiniPlayer() {
+      state.playerMinimized = false;
+      document.getElementById('miniPlayerBar')?.classList.add('hidden');
+      const sec = document.getElementById('playerSection');
+      if (sec) {
+        sec.classList.remove('hidden');
+        sec.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    function initPlayerTouchGestures() {
+      const box = document.getElementById('playerMediaBox');
+      if (!box || box.dataset.gesturesBound) return;
+      box.dataset.gesturesBound = '1';
+      let lastTapTime = 0;
+      let lastTapSide = '';
+      let touchStartY = 0;
+      let touchStartX = 0;
+
+      box.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      box.addEventListener('touchend', (e) => {
+        if (!e.changedTouches.length) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+        // Swipe down > 75px -> minimize player to Mini-Player Bar
+        if (dy > 75 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+          minimizePlayer();
+          return;
+        }
+        // Double-tap left (<35%) or right (>65%) -> -15s / +15s seek
+        if (Math.abs(dx) < 20 && Math.abs(dy) < 20) {
+          const rect = box.getBoundingClientRect();
+          const relX = (t.clientX - rect.left) / Math.max(1, rect.width);
+          const side = relX < 0.35 ? 'left' : relX > 0.65 ? 'right' : 'center';
+          const now = Date.now();
+          if (side !== 'center' && side === lastTapSide && now - lastTapTime < 340) {
+            seekDelta15(side === 'right' ? 15 : -15);
+            lastTapTime = 0;
+            lastTapSide = '';
+          } else {
+            lastTapTime = now;
+            lastTapSide = side;
+          }
+        }
+      }, { passive: true });
     }
 
     function saveChannelOrder(slugs) {
@@ -720,6 +1040,8 @@
       const el = document.getElementById('toastBanner');
       if (!el) return;
       clearTimeout(toastTimer);
+      el.classList.toggle('bottom-20', Boolean(state.playerMinimized));
+      el.classList.toggle('bottom-5', !state.playerMinimized);
       el.textContent = msg;
       el.classList.remove('hidden');
       toastTimer = setTimeout(() => el.classList.add('hidden'), durationMs);
@@ -761,13 +1083,142 @@
       }
     }
 
-    // Netflix-Style Auto-Play Next Episode Countdown & Skip Intro (+85s)
+    // Netflix-Style Auto-Play Next Episode Countdown (Dual-Engine: postMessage + Episode Runtime Watch Timer) & Skip Intro (+85s)
     let nextEpCountdownTimer = null;
     let nextEpSecondsLeft = 0;
+    let vodWatchTimer = null;
+    let vodElapsedSec = 0;
+    let vodTotalSec = 0;
+    let vodWatchedMarked = false;
+    let vodCountdownTriggered = false;
+    let vodEmbedPaused = false;
+
+    function updateAutoNextPill() {
+      const btn = document.getElementById('autoNextPillBtn');
+      if (!btn) return;
+      const remMin = vodTotalSec > 0 ? Math.max(0, Math.ceil((vodTotalSec - vodElapsedSec) / 60)) : 0;
+      btn.textContent = state.autoPlayNext ? `⏭ Auto-Next: ON` : `⏭ Auto-Next: OFF`;
+      btn.title = state.autoPlayNext
+        ? `Auto-Next active${remMin ? ` (~${remMin}m remaining in episode)` : ''}`
+        : 'Auto-Play Next Episode is paused';
+      btn.className = state.autoPlayNext
+        ? 'px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold'
+        : 'px-2.5 py-1 rounded bg-[#161b30] border border-white/10 text-slate-400 font-bold';
+    }
+
+    function markCurrentEpisodeWatched() {
+      const cur = state.currentStream;
+      if (!cur || cur.kind !== 'vod' || cur.item?.type !== 'tv') return;
+      const k = `${cur.item.id}-S${cur.season}E${cur.episode}`;
+      if (!state.watchedEpisodes[k]) {
+        state.watchedEpisodes[k] = true;
+        localStorage.setItem('fubu_watched_eps', JSON.stringify(state.watchedEpisodes));
+        if (state.view === 'details' && state.detailItem && String(state.detailItem.id) === String(cur.item.id)) {
+          renderView();
+        }
+      }
+      vodWatchedMarked = true;
+    }
+
+    function stopVodAutoNextTimer() {
+      clearInterval(vodWatchTimer);
+      vodWatchTimer = null;
+      vodElapsedSec = 0;
+      vodTotalSec = 0;
+      vodWatchedMarked = false;
+      vodCountdownTriggered = false;
+      vodEmbedPaused = false;
+    }
+
+    function startVodAutoNextTimer(runtimeMins = 42) {
+      stopVodAutoNextTimer();
+      const cur = state.currentStream;
+      if (!cur || cur.kind !== 'vod' || cur.item?.type !== 'tv') return;
+      vodTotalSec = Math.max(60, Math.round((Number(runtimeMins) || 42) * 60));
+      updateAutoNextPill();
+
+      vodWatchTimer = setInterval(() => {
+        if (state.currentStream !== cur) {
+          stopVodAutoNextTimer();
+          return;
+        }
+        // Pause timer automatically if browser tab is hidden or embed reported paused
+        if (document.hidden || vodEmbedPaused) return;
+        vodElapsedSec += 1;
+        const pct = vodElapsedSec / vodTotalSec;
+        if (pct >= 0.85 && !vodWatchedMarked) {
+          markCurrentEpisodeWatched();
+          const cwIdx = state.continueWatching.findIndex(c => String(c.id) === String(cur.item.id));
+          if (cwIdx >= 0) {
+            state.continueWatching[cwIdx].progressPct = Math.max(state.continueWatching[cwIdx].progressPct || 0, 92);
+            localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+          }
+        }
+        const remSec = vodTotalSec - vodElapsedSec;
+        if (vodElapsedSec % 30 === 0) updateAutoNextPill();
+        if (remSec <= 10 && !vodCountdownTriggered && state.autoPlayNext) {
+          vodCountdownTriggered = true;
+          markCurrentEpisodeWatched();
+          startNextEpisodeCountdown(10);
+        }
+      }, 1000);
+    }
+
+    // Listen for cross-origin embed player progress/ended postMessages (AutoEmbed, VidLink, VidSrc, 2Embed, MultiEmbed)
+    window.addEventListener('message', (event) => {
+      const cur = state.currentStream;
+      if (!cur || cur.kind !== 'vod' || cur.item?.type !== 'tv') return;
+      let msg = event.data;
+      if (typeof msg === 'string') {
+        try { msg = JSON.parse(msg); } catch (_) { msg = { event: msg }; }
+      }
+      if (!msg || typeof msg !== 'object') return;
+      const evtType = String(msg.event || msg.type || msg.data?.event || '').toLowerCase();
+      const currentTime = Number(msg.currentTime ?? msg.data?.currentTime ?? msg.progress?.watched ?? NaN);
+      const duration = Number(msg.duration ?? msg.data?.duration ?? msg.progress?.duration ?? NaN);
+
+      if (evtType === 'pause' || evtType === 'paused') {
+        vodEmbedPaused = true;
+      } else if (evtType === 'play' || evtType === 'playing') {
+        vodEmbedPaused = false;
+      }
+
+      if (Number.isFinite(currentTime) && Number.isFinite(duration) && duration > 60) {
+        vodElapsedSec = Math.max(0, Math.round(currentTime));
+        vodTotalSec = Math.round(duration);
+        const ratio = currentTime / duration;
+        if (ratio >= 0.85 && !vodWatchedMarked) markCurrentEpisodeWatched();
+        if ((ratio >= 0.98 || duration - currentTime <= 12) && !vodCountdownTriggered && state.autoPlayNext) {
+          vodCountdownTriggered = true;
+          markCurrentEpisodeWatched();
+          startNextEpisodeCountdown(10);
+          return;
+        }
+      }
+
+      if (['ended', 'complete', 'finished', 'video_ended', 'playback_ended'].includes(evtType)) {
+        markCurrentEpisodeWatched();
+        if (!vodCountdownTriggered && state.autoPlayNext) {
+          vodCountdownTriggered = true;
+          startNextEpisodeCountdown(10);
+        }
+      }
+    });
+
+    // Helper hooks for instant verification of episode completion & runtime watch timer
+    window.fubuSetVodTimerRemaining = (secondsLeft) => {
+      if (!vodTotalSec) vodTotalSec = 1800;
+      vodElapsedSec = Math.max(0, vodTotalSec - Math.max(0, Number(secondsLeft) || 0));
+      updateAutoNextPill();
+    };
+    window.fubuSimulateEpisodeEnd = () => {
+      window.postMessage({ type: 'PLAYER_EVENT', event: 'ended' }, '*');
+    };
 
     function toggleAutoPlayNext() {
       state.autoPlayNext = !state.autoPlayNext;
       localStorage.setItem('fubu_autonext', JSON.stringify(state.autoPlayNext));
+      updateAutoNextPill();
       showToast(state.autoPlayNext ? '⏭ Auto-Play Next Episode: ON' : '⏭ Auto-Play Next Episode: OFF');
     }
 
@@ -835,6 +1286,7 @@
     }
 
     function playNextEpisodeNow() {
+      markCurrentEpisodeWatched();
       cancelNextEpisodeCountdown();
       playNextEpisode();
     }
@@ -1365,6 +1817,9 @@
       } else if ((e.key === '[' || e.key === 'PageDown') && state.currentStream?.kind === 'live') {
         e.preventDefault();
         prevChannel();
+      } else if ((k === 'l' || e.key === 'Backspace') && state.currentStream?.kind === 'live') {
+        e.preventDefault();
+        recallLastChannel();
       }
     });
 
@@ -1562,6 +2017,8 @@
       if (state.currentStream?.item) {
         toggleFavoriteById(state.currentStream.item.id);
         document.getElementById('playerFavBtn').textContent = isFavorited(state.currentStream.item.id) ? '❤️' : '♡';
+      } else if (state.currentStream?.kind === 'live' && state.currentStream.slug) {
+        toggleSavedChannel(state.currentStream.slug);
       }
     }
 
@@ -1684,9 +2141,37 @@
       return linkObj.url;
     }
 
+    function updateLastChButton() {
+      const btn = document.getElementById('lastChBtn');
+      if (!btn) return;
+      const isLive = state.currentStream?.kind === 'live';
+      const targetSlug = state.prevChannelSlug || (state.lastChannelSlug !== state.currentStream?.slug ? state.lastChannelSlug : '');
+      const prevCh = targetSlug ? state.channels.find(c => c.slug === targetSlug) : null;
+      btn.classList.toggle('hidden', !(isLive && prevCh));
+      if (prevCh) {
+        btn.textContent = `↩ ${prevCh.name}`;
+        btn.title = `Jump back to ${prevCh.name} (L / Backspace)`;
+      }
+    }
+
+    function recallLastChannel() {
+      const targetSlug = state.prevChannelSlug || state.lastChannelSlug;
+      if (!targetSlug) return showToast('Tune to 2 channels first to toggle Last Channel');
+      const idx = state.channels.findIndex(c => c.slug === targetSlug);
+      if (idx >= 0) {
+        playChannelByIndex(idx);
+        showToast(`↩ Switched to ${state.channels[idx].name}`);
+      }
+    }
+
     function playChannelByIndex(idx) {
       const ch = state.channels[idx];
       if (!ch) return;
+      if (state.currentStream?.kind === 'live' && state.currentStream.slug && state.currentStream.slug !== ch.slug) {
+        state.prevChannelSlug = state.currentStream.slug;
+        state.lastChannelSlug = state.currentStream.slug;
+        localStorage.setItem('fubu_last_channel', state.lastChannelSlug);
+      }
       state.currentStream = { kind: 'live', slug: ch.slug, title: ch.name, links: ch.links, badge: `LIVE TV • CH ${ch.id}`, activeIdx: 0, channelIndex: idx, runtime: 60 };
       openPlayerUI();
     }
@@ -1764,10 +2249,7 @@
         ? `${item.title} • S${season} E${episode}${epObj ? ': ' + epObj.name : ''}`
         : item.title;
 
-      if (item.type === 'tv') {
-        state.watchedEpisodes[`${item.id}-S${season}E${episode}`] = true;
-        localStorage.setItem('fubu_watched_eps', JSON.stringify(state.watchedEpisodes));
-      }
+      // Episode automatically receives "✓ Watched" at 85%+ runtime or on Auto-Next / Next Ep advance
       const prevCw = state.continueWatching.find(c => String(c.id) === String(item.id));
       const sameEp = prevCw && Number(prevCw.lastSeason) === Number(season) && Number(prevCw.lastEpisode) === Number(episode);
       const totalSeasonEps = state.detailEpisodesForId === String(item.id)
@@ -1837,17 +2319,29 @@
       const cur = state.currentStream;
       if (!cur || !cur.links?.length) return;
       const sec = document.getElementById('playerSection');
+      state.playerMinimized = false;
+      document.getElementById('miniPlayerBar')?.classList.add('hidden');
       sec.classList.remove('hidden');
       document.getElementById('playerTitle').textContent = cur.title;
       document.getElementById('nowWatchingTitle').textContent = cur.title;
       document.getElementById('playerBadge').textContent = cur.badge;
+      const isTvVod = cur.kind === 'vod' && cur.item?.type === 'tv';
       document.getElementById('chPlusBtn').classList.toggle('hidden', cur.kind !== 'live');
       document.getElementById('chPrevBtn').classList.toggle('hidden', cur.kind !== 'live');
       document.getElementById('miniGuideBtn').classList.toggle('hidden', cur.kind !== 'live');
       document.getElementById('skipIntroBtn').classList.toggle('hidden', cur.kind !== 'vod');
-      document.getElementById('upNextCountdownBtn').classList.toggle('hidden', !(cur.kind === 'vod' && cur.item?.type === 'tv'));
+      document.getElementById('autoNextPillBtn').classList.toggle('hidden', !isTvVod);
+      document.getElementById('quickNextEpBtn').classList.toggle('hidden', !isTvVod);
+      document.getElementById('upNextCountdownBtn').classList.toggle('hidden', !isTvVod);
       cancelNextEpisodeCountdown();
-      document.getElementById('playerFavBtn').textContent = cur.item && isFavorited(cur.item.id) ? '❤️' : '♡';
+      stopVodAutoNextTimer();
+      updateLastChButton();
+      if (isTvVod) {
+        startVodAutoNextTimer(cur.runtime || 42);
+      }
+      document.getElementById('playerFavBtn').textContent = cur.item
+        ? (isFavorited(cur.item.id) ? '❤️' : '♡')
+        : (cur.slug && isChannelSaved(cur.slug) ? '❤️' : '♡');
 
       const epgBar = document.getElementById('playerEpgBar');
       const epgEntry = cur.kind === 'live' && cur.slug ? state.epg[cur.slug] : null;
@@ -1861,7 +2355,6 @@
         epgBar.classList.add('hidden');
       }
 
-      const isTvVod = cur.kind === 'vod' && cur.item?.type === 'tv';
       const nextEpBtn = document.getElementById('nextEpBtn');
       if (nextEpBtn) {
         nextEpBtn.disabled = !isTvVod;
@@ -2141,6 +2634,9 @@
       clearTimeout(failoverTimer);
       clearTimeout(hlsStatusHideTimer);
       cancelNextEpisodeCountdown();
+      stopVodAutoNextTimer();
+      state.playerMinimized = false;
+      document.getElementById('miniPlayerBar')?.classList.add('hidden');
       if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
       const video = document.getElementById('hlsVideoPlayer');
       video.pause();
@@ -2201,7 +2697,7 @@
         ...(it.lastSeason ? { lastSeason: it.lastSeason, lastEpisode: it.lastEpisode, lastEpisodeName: it.lastEpisodeName || '', progressPct: it.progressPct || 30, updatedAt: it.updatedAt || Date.now() } : {})
       });
       return {
-        v: 14,
+        v: 15,
         ts: Date.now(),
         favorites: state.favorites.slice(0, 40).map(compactItem),
         continueWatching: state.continueWatching.slice(0, 20).map(compactItem),
@@ -2209,11 +2705,16 @@
         multiViewSlots: state.multiViewSlots.map(s => s ? { title: s.title, linkIdx: s.linkIdx || 0 } : null),
         gameAlerts: state.gameAlerts.slice(0, 30),
         favoriteTeams: state.favoriteTeams.slice(0, 20),
-        channelOrder: state.channelOrder.slice(0, 50),
+        channelOrder: state.channelOrder.slice(0, 60),
+        savedChannels: state.savedChannels.slice(0, 60),
+        customChannels: state.customChannels.slice(0, 40).map(c => ({
+          slug: c.slug, name: c.name, category: c.category || 'Custom', logo: c.logo || '', streamUrl: c.streamUrl, isCustom: true
+        })),
         settings: {
           spoilerMode: state.spoilerMode,
           shieldOn: state.shieldOn,
           autoPlayNext: state.autoPlayNext,
+          leanbackMode: state.leanbackMode,
           tunnelUrl: state.tunnelUrl
         }
       };
@@ -2357,13 +2858,33 @@
         state.favoriteTeams = mergedTeams.slice(0, 20);
         localStorage.setItem('fubu_fav_teams', JSON.stringify(state.favoriteTeams));
       }
+      if (Array.isArray(payload.customChannels) && payload.customChannels.length) {
+        const existingUrls = new Set(state.customChannels.map(c => c.streamUrl));
+        for (const c of payload.customChannels) {
+          if (c && c.streamUrl && !existingUrls.has(c.streamUrl)) {
+            state.customChannels.push({ ...c, isCustom: true });
+            existingUrls.add(c.streamUrl);
+          }
+        }
+        state.customChannels = state.customChannels.slice(0, 150);
+        localStorage.setItem('fubu_custom_channels', JSON.stringify(state.customChannels));
+      }
+      if (Array.isArray(payload.savedChannels)) {
+        state.savedChannels = [...new Set([...state.savedChannels, ...payload.savedChannels.map(String)])].slice(0, 60);
+        localStorage.setItem('fubu_saved_channels', JSON.stringify(state.savedChannels));
+      }
       if (Array.isArray(payload.channelOrder) && payload.channelOrder.length) {
         state.channelOrder = payload.channelOrder.map(String);
         localStorage.setItem('fubu_channel_order', JSON.stringify(state.channelOrder));
-        applyChannelOrder();
       }
+      applyChannelOrder();
 
       const cfg = payload.settings || payload;
+      if (typeof cfg.leanbackMode === 'boolean') {
+        state.leanbackMode = cfg.leanbackMode;
+        localStorage.setItem('fubu_leanback', JSON.stringify(state.leanbackMode));
+        applyLeanbackMode();
+      }
       if (typeof cfg.spoilerMode === 'boolean') {
         state.spoilerMode = cfg.spoilerMode;
         localStorage.setItem('fubu_spoiler', JSON.stringify(state.spoilerMode));
@@ -2481,6 +3002,52 @@
                   class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
                 <button onclick="addCustomFavoriteTeam()" class="px-3.5 py-1.5 rounded-lg fubu-gradient text-white text-xs font-bold shrink-0">+ Add</button>
               </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/30 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm text-cyan-300">📺 TCL Google TV 10-Foot Leanback Mode</div>
+                <div class="text-xs text-slate-400">Enlarges channel logos, cards, typography, and D-pad focus rings for couch viewing from 10 feet away.</div>
+              </div>
+              <button id="settingsLeanbackBtn" onclick="toggleLeanbackMode()" class="px-4 py-2 rounded-lg text-xs font-bold ${state.leanbackMode ? 'fubu-gradient text-white shadow' : 'bg-[#161b30]'}">${state.leanbackMode ? 'ON' : 'OFF'}</button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/35 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-sm text-cyan-400">📡 Add My Own Channels (M3U / Xtream / Direct URL)</div>
+                  <p class="text-xs text-slate-400 mt-0.5">Custom channels imported: <span class="font-bold text-white">${state.customChannels.length}</span> • Works with Live TV, TV Guide, Mini-Guide, MultiView, Reordering &amp; Profile Sync.</p>
+                </div>
+                ${state.customChannels.length ? `<button onclick="clearCustomChannels()" class="px-2.5 py-1 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-bold">🗑️ Clear Custom</button>` : ''}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input id="setCustomChName" type="text" placeholder="Channel Name (e.g. My News HD)" class="bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
+                <input id="setCustomChUrl" type="url" placeholder="https://.../stream.m3u8" class="bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white sm:col-span-2" />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <input id="setCustomChCat" type="text" placeholder="Category (Custom)" value="Custom" class="w-36 bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                <input id="setCustomChLogo" type="url" placeholder="Optional Logo URL" class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                <button onclick="addSingleCustomChannel('set')" class="px-4 py-1.5 rounded-lg fubu-gradient text-white text-xs font-black shrink-0">+ Add Channel</button>
+              </div>
+              <div class="pt-2 border-t border-white/10 space-y-2">
+                <div class="text-xs font-bold text-slate-200">Import .M3U / .M3U8 / Xtream Playlist URL or Text</div>
+                <div class="flex flex-wrap gap-2">
+                  <input id="setM3uUrlInput" type="url" placeholder="https://example.com/playlist.m3u" class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                  <button onclick="importM3uPlaylist('set')" class="px-4 py-1.5 rounded-lg bg-cyan-600/30 border border-cyan-400/50 hover:bg-cyan-500 hover:text-black text-cyan-200 text-xs font-black shrink-0">📥 Import M3U</button>
+                </div>
+                <textarea id="setM3uTextInput" rows="2" placeholder="Or paste raw #EXTM3U playlist text here..." class="w-full bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500"></textarea>
+                <div id="setM3uStatus" class="text-[11px] text-emerald-300 font-semibold"></div>
+              </div>
+              ${state.customChannels.length ? `
+                <div class="flex flex-wrap gap-1.5 pt-1 max-h-28 overflow-y-auto no-scrollbar">
+                  ${state.customChannels.map(c => `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#161b30] border border-cyan-500/30 text-[11px] font-semibold text-cyan-200">
+                      <span>${c.name}</span>
+                      <button onclick="removeCustomChannel('${c.slug}', event)" class="text-slate-400 hover:text-rose-400 font-bold" title="Remove ${c.name}">✕</button>
+                    </span>
+                  `).join('')}
+                </div>
+              ` : ''}
             </div>
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex flex-wrap items-center justify-between gap-3">
@@ -2867,14 +3434,60 @@
         return;
       }
 
-      if (state.view === 'favorites' || state.view === 'continue' || state.view === 'history') {
-        const titleMap = { favorites: 'Favorites', continue: 'Continue Watching', history: 'Watch History' };
-        const items = state.view === 'favorites' ? state.favorites : state.view === 'continue' ? state.continueWatching : state.history;
+      if (state.view === 'favorites') {
+        const savedChList = state.channels.filter(c => isChannelSaved(c.slug));
+        const watchedEpTotal = Object.keys(state.watchedEpisodes || {}).length;
+        const tabs = [
+          { id: 'watchlist', label: `❤️ Watchlist (${state.favorites.length})` },
+          { id: 'channels', label: `📺 Saved Channels (${savedChList.length})` },
+          { id: 'inprogress', label: `▶️ In-Progress (${state.continueWatching.length})` },
+          { id: 'history', label: `🕒 History (${state.history.length})` }
+        ];
+        const activeTab = state.myStuffTab || 'watchlist';
+        main.innerHTML = `
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 class="text-3xl font-black flex items-center gap-3">My Stuff • Favorites <span class="px-2.5 py-0.5 rounded-full fubu-gradient text-sm">${state.favorites.length + savedChList.length}</span></h1>
+                <p class="text-xs text-slate-400 mt-1">${state.favorites.length} Watchlist • ${savedChList.length} Saved Channels • ${state.continueWatching.length} In-Progress • ${watchedEpTotal} Watched Episodes</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${tabs.map(t => `
+                  <button onclick="state.myStuffTab='${t.id}';renderView()"
+                    class="px-3 py-1.5 rounded-full text-xs font-bold transition ${activeTab === t.id ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600/35 text-slate-300'}">${t.label}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            ${activeTab === 'watchlist' ? (
+              state.favorites.length === 0
+                ? `<div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">No saved shows or movies yet. Tap "+ Favorite" on any title to build your watchlist.</div>`
+                : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">${state.favorites.map(item => renderMediaCard(item, false)).join('')}</div>`
+            ) : activeTab === 'channels' ? (
+              savedChList.length === 0
+                ? `<div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm space-y-3"><div>No saved Live TV channels yet. Tap 🤍 on any channel card in Live TV or the player to save it here.</div><button onclick="switchView('livetv')" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-bold">Browse Live TV</button></div>`
+                : `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">${renderChannelCards(savedChList, false)}</div>`
+            ) : activeTab === 'inprogress' ? (
+              state.continueWatching.length === 0
+                ? `<div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">No in-progress episodes or movies yet. Start watching any show to track progress here.</div>`
+                : `<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${state.continueWatching.map(item => renderContinueWatchingCard(item)).join('')}</div>`
+            ) : (
+              state.history.length === 0
+                ? `<div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">Your watch history is empty.</div>`
+                : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">${state.history.map(item => renderMediaCard(item, false)).join('')}</div>`
+            )}
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'continue' || state.view === 'history') {
+        const titleMap = { continue: 'Continue Watching', history: 'Watch History' };
+        const items = state.view === 'continue' ? state.continueWatching : state.history;
         main.innerHTML = `
           <div class="space-y-5">
             <h1 class="text-3xl font-black flex items-center gap-3">${titleMap[state.view]} <span class="px-2.5 py-0.5 rounded-full fubu-gradient text-sm">${items.length}</span></h1>
             ${items.length === 0
-              ? `<div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">Nothing here yet. Click "+ Favorite" or play any title to populate this list.</div>`
+              ? `<div class="p-10 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-slate-400 text-sm">Nothing here yet. Play any title to populate this list.</div>`
               : state.view === 'continue'
                 ? `<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${items.map(item => renderContinueWatchingCard(item)).join('')}</div>`
                 : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">${items.map(item => renderMediaCard(item, false)).join('')}</div>`}
@@ -2948,6 +3561,10 @@
                   class="px-3 py-1.5 rounded-full text-xs font-bold transition ${state.reorderMode ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600/40 text-cyan-300 border border-cyan-500/30'}">
                   ${state.reorderMode ? '✓ Done Reordering' : '⇅ Reorder / Pin'}
                 </button>
+                <button id="toggleCustomImportBtn" onclick="state.showCustomImportPanel=!state.showCustomImportPanel;renderView()"
+                  class="px-3 py-1.5 rounded-full text-xs font-bold transition ${state.showCustomImportPanel ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600/40 text-emerald-300 border border-emerald-500/30'}">
+                  + Add M3U / Channel${state.customChannels.length ? ` (${state.customChannels.length})` : ''}
+                </button>
                 ${state.channelOrder.length ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 py-1.5 rounded-full bg-[#161b30] hover:bg-rose-600 text-xs font-bold text-slate-200">↺ Reset Order</button>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -2956,6 +3573,25 @@
                 ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${state.liveCategory === cat ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600 text-slate-200'}">${cat}</button>`).join('')}
               </div>
             </div>
+            ${state.showCustomImportPanel ? `
+              <div id="liveM3uImportPanel" class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/35 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="font-bold text-sm text-emerald-300">📡 Add Custom Channel or Import .M3U / Xtream Playlist</div>
+                  <button onclick="state.showCustomImportPanel=false;renderView()" class="px-2 py-0.5 rounded bg-white/10 hover:bg-rose-600 text-xs font-bold">✕</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input id="liveCustomChName" type="text" placeholder="Channel Name" class="bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
+                  <input id="liveCustomChUrl" type="url" placeholder="https://.../stream.m3u8" class="bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white sm:col-span-2" />
+                  <button onclick="addSingleCustomChannel('live')" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-black">+ Add Channel</button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <input id="liveM3uUrlInput" type="url" placeholder="Or paste .m3u / .m3u8 / Xtream playlist URL..." class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                  <button onclick="importM3uPlaylist('live')" class="px-4 py-1.5 rounded-lg bg-emerald-600/30 border border-emerald-400/50 hover:bg-emerald-500 hover:text-black text-emerald-200 text-xs font-black shrink-0">📥 Import Playlist</button>
+                </div>
+                <textarea id="liveM3uTextInput" rows="2" placeholder="Or paste raw #EXTM3U playlist lines here..." class="w-full bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500"></textarea>
+                <div id="liveM3uStatus" class="text-[11px] text-emerald-300 font-semibold"></div>
+              </div>
+            ` : ''}
             ${state.reorderMode ? `
               <div class="p-3 rounded-xl bg-indigo-950/50 border border-cyan-500/35 text-xs text-cyan-200 flex flex-wrap items-center justify-between gap-2">
                 <span>⇅ <b>Lineup Editor Active:</b> Drag &amp; drop any channel card on desktop, or use <b>📌 Top / ↑ / ↓</b> on Pixel &amp; TCL TV. Your order applies across Live TV, TV Guide, EPG Mini-Guide &amp; CH+/CH-.</span>
@@ -3117,6 +3753,61 @@
             ` : ''}
           </div>
         </section>
+
+        ${(() => {
+          const liveTrending = [];
+          state.sports.slice(0, 3).forEach((ev, idx) => {
+            liveTrending.push({
+              badge: ev.isLive ? `● LIVE ${ev.sport.split(' ')[0]}` : `🏟️ ${ev.sport.split(' ')[0]}`,
+              badgeClass: ev.isLive ? 'bg-rose-500/25 text-rose-300' : 'bg-cyan-500/20 text-cyan-300',
+              title: ev.title,
+              subtitle: `${ev.network || 'ESPN'} • ${ev.score || ev.time}`,
+              progress: ev.isLive ? 62 : 12,
+              onclick: `playSportsByIndex(${idx})`
+            });
+          });
+          ['espn', 'tnt', 'nbatv', 'bet', 'abc', 'fox'].forEach(slug => {
+            const chIdx = state.channels.findIndex(c => c.slug === slug);
+            if (chIdx < 0) return;
+            const ch = state.channels[chIdx];
+            const epg = state.epg[slug];
+            liveTrending.push({
+              badge: `● ON NOW • ${ch.name}`,
+              badgeClass: 'bg-emerald-500/20 text-emerald-300',
+              title: epg?.now || `${ch.name} Live Broadcast`,
+              subtitle: epg ? `${epg.remainingMins}m left • Next: ${epg.next}` : `${ch.category} Live HD`,
+              progress: epg?.progressPct || 45,
+              logo: ch.logo,
+              onclick: `playChannelByIndex(${chIdx})`
+            });
+          });
+          if (!liveTrending.length) return '';
+          return `
+          <section id="trendingLiveNowRow">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg sm:text-xl font-black flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span> Trending Live Now</h2>
+              <button onclick="switchView('tvguide')" class="text-xs font-bold text-cyan-400 hover:underline">Full 24/7 Guide →</button>
+            </div>
+            <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+              ${liveTrending.slice(0, 8).map(card => `
+                <button tabindex="0" onclick="${card.onclick}"
+                  class="shrink-0 w-60 sm:w-64 text-left p-3 rounded-xl bg-[#0f1221] border border-indigo-500/25 hover:border-cyan-400 transition flex flex-col justify-between gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase ${card.badgeClass} truncate">${card.badge}</span>
+                    ${card.logo ? `<img src="${card.logo}" onerror="this.style.display='none'" class="h-4 w-9 object-contain shrink-0" />` : '<span class="text-[10px] font-black text-cyan-300">▶ TUNE</span>'}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-black text-white truncate">${card.title}</div>
+                    <div class="text-[11px] text-slate-400 truncate mt-0.5">${card.subtitle}</div>
+                  </div>
+                  <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
+                    <div class="h-full fubu-gradient" style="width:${card.progress}%"></div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </section>`;
+        })()}
 
         ${state.continueWatching.length > 0 ? `
           <section id="continueWatchingRow">
@@ -3346,18 +4037,23 @@
         const isFirst = globalIdx === 0;
         const isLast = globalIdx === state.channels.length - 1;
         const isPinned = state.channelOrder[0] === ch.slug;
+        const isSaved = isChannelSaved(ch.slug);
         const dragAttrs = allowReorder
           ? `draggable="true" ondragstart="onChannelDragStart('${ch.slug}', event)" ondragover="onChannelDragOver(event)" ondrop="onChannelDrop('${ch.slug}', event)"`
           : '';
         return `
         <div tabindex="0" ${dragAttrs} onclick="playChannelByIndex(${globalIdx})"
-          class="relative cursor-pointer p-3 rounded-xl bg-[#0f1221] border ${isPinned ? 'border-cyan-400/60' : 'border-white/10'} hover:border-cyan-400 transition flex flex-col items-center text-center gap-1.5 group">
+          class="relative cursor-pointer p-3 rounded-xl bg-[#0f1221] border ${isPinned ? 'border-cyan-400/60' : ch.isCustom ? 'border-emerald-500/35' : 'border-white/10'} hover:border-cyan-400 transition flex flex-col items-center text-center gap-1.5 group">
           ${allowReorder ? `
-            <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[9px] font-mono text-slate-400">#${globalIdx + 1}</span>
-            <button onclick="pinChannelToTop('${ch.slug}', event)" title="Pin ${ch.name} to Top (#1)" aria-label="Pin ${ch.name} to Top"
-              class="absolute top-1.5 right-1.5 w-6 h-6 rounded-md flex items-center justify-center text-[11px] transition ${isPinned ? 'bg-cyan-500 text-black font-black' : 'bg-[#161b30]/90 hover:bg-cyan-500 hover:text-black text-slate-300'}">📌</button>
+            <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[9px] font-mono ${ch.isCustom ? 'text-emerald-300' : 'text-slate-400'}">${ch.isCustom ? 'M3U' : `#${globalIdx + 1}`}</span>
+            <div class="absolute top-1.5 right-1.5 flex items-center gap-1">
+              <button onclick="toggleSavedChannel('${ch.slug}', event)" title="${isSaved ? 'Remove from Saved Channels' : 'Save to My Stuff'}" aria-label="Save ${ch.name}"
+                class="w-6 h-6 rounded-md flex items-center justify-center text-[11px] bg-[#161b30]/90 hover:bg-indigo-600/60">${isSaved ? '❤️' : '🤍'}</button>
+              <button onclick="pinChannelToTop('${ch.slug}', event)" title="Pin ${ch.name} to Top (#1)" aria-label="Pin ${ch.name} to Top"
+                class="w-6 h-6 rounded-md flex items-center justify-center text-[11px] transition ${isPinned ? 'bg-cyan-500 text-black font-black' : 'bg-[#161b30]/90 hover:bg-cyan-500 hover:text-black text-slate-300'}">📌</button>
+            </div>
           ` : ''}
-          <div class="h-8 flex items-center justify-center ${allowReorder ? 'mt-2' : ''}">
+          <div class="h-8 flex items-center justify-center ${allowReorder ? 'mt-3' : ''}">
             <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="max-h-8 max-w-[85px] object-contain brightness-110" />
           </div>
           <div class="text-xs font-bold truncate w-full">${ch.name}</div>
@@ -3378,10 +4074,11 @@
             </span>
           `}
           ${allowReorder && state.reorderMode ? `
-            <div class="w-full pt-1.5 mt-0.5 border-t border-white/10 grid grid-cols-3 gap-1">
+            <div class="w-full pt-1.5 mt-0.5 border-t border-white/10 grid ${ch.isCustom ? 'grid-cols-4' : 'grid-cols-3'} gap-1">
               <button onclick="pinChannelToTop('${ch.slug}', event)" title="Pin to #1" class="py-1 rounded bg-cyan-600/25 hover:bg-cyan-500 hover:text-black text-cyan-200 text-[10px] font-black">📌 Top</button>
               <button onclick="moveChannelBy('${ch.slug}', -1, event)" ${isFirst ? 'disabled' : ''} title="Move Up" class="py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white text-[10px] font-black ${isFirst ? 'opacity-30 cursor-not-allowed' : ''}">↑</button>
               <button onclick="moveChannelBy('${ch.slug}', 1, event)" ${isLast ? 'disabled' : ''} title="Move Down" class="py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white text-[10px] font-black ${isLast ? 'opacity-30 cursor-not-allowed' : ''}">↓</button>
+              ${ch.isCustom ? `<button onclick="removeCustomChannel('${ch.slug}', event)" title="Remove custom channel" class="py-1 rounded bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white text-[10px] font-black">🗑️</button>` : ''}
             </div>
           ` : ''}
         </div>`;
@@ -3669,6 +4366,8 @@
           renderView();
         }
       });
+      applyLeanbackMode();
+      initPlayerTouchGestures();
       registerPwaServiceWorker();
       renderView();
 
