@@ -6,7 +6,7 @@ const os = require('os');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '13.1';
+const APP_VERSION = '14.0';
 
 app.use(cors());
 app.use(express.json());
@@ -1222,16 +1222,42 @@ app.get('/api/sports', async (req, res) => {
         const targetCh = resolveBroadcastChannel(broadcastNames.join(' '), lg.defaultCh);
         const exactId = resolveExactChannelId(targetCh, map);
         const hlsItems = findMatchingHlsList(targetCh, hlsMap);
+        const periodNum = Number(ev.status?.period || 0);
+        const shortDetail = ev.status?.type?.shortDetail || 'Today';
+        const aScoreNum = Number(awayScore) || 0;
+        const hScoreNum = Number(homeScore) || 0;
+        const scoreDiff = Math.abs(aScoreNum - hScoreNum);
+        const isOvertime = statusState === 'in' && (
+          (lg.sport === 'NHL HOCKEY' && periodNum >= 4) ||
+          (lg.sport !== 'NHL HOCKEY' && periodNum >= 5) ||
+          /\bOT\b|overtime|shootout/i.test(shortDetail)
+        );
+        const isCloseLate = statusState === 'in' && (
+          isOvertime ||
+          (lg.sport === 'NBA BASKETBALL' && periodNum >= 4 && scoreDiff <= 3) ||
+          (lg.sport === 'NFL FOOTBALL' && periodNum >= 4 && scoreDiff <= 8) ||
+          (lg.sport === 'NHL HOCKEY' && periodNum >= 3 && scoreDiff <= 1)
+        );
 
         liveEvents.push({
-          id: ev.id,
+          id: String(ev.id),
+          state: statusState,
           isLive: statusState === 'in',
+          period: periodNum,
+          displayClock: ev.status?.displayClock || '',
+          awayTeam: awayName,
+          homeTeam: homeName,
+          awayScore: aScoreNum,
+          homeScore: hScoreNum,
+          scoreDiff,
+          isOvertime,
+          isCloseLate,
           sport: lg.sport,
           network: broadcast,
           channelSlug: targetCh.slug,
-          time: ev.status?.type?.shortDetail || 'Today',
+          time: shortDetail,
           title: `${awayName} @ ${homeName}`,
-          score: statusState === 'in' ? `${away?.team?.abbreviation} ${awayScore} - ${homeScore} ${home?.team?.abbreviation}` : ev.status?.type?.shortDetail,
+          score: statusState === 'in' ? `${away?.team?.abbreviation} ${awayScore} - ${homeScore} ${home?.team?.abbreviation}` : shortDetail,
           links: buildChannelLinks(targetCh, exactId, activeDomain, hlsItems, zlive.map)
         });
       }
@@ -1242,20 +1268,21 @@ app.get('/api/sports', async (req, res) => {
 
   if (liveEvents.length > 0) return res.json({ events: liveEvents });
 
-  const makeFallback = (id, sport, network, time, title, score, chObj) => {
+  const makeFallback = (id, sport, network, time, title, score, chObj, extra = {}) => {
     const exactId = resolveExactChannelId(chObj, map);
     return {
-      id, isLive: true, sport, network, channelSlug: chObj.slug, time, title, score,
+      id, state: 'in', isLive: true, period: 3, displayClock: '04:12', scoreDiff: 3, isOvertime: false, isCloseLate: false,
+      sport, network, channelSlug: chObj.slug, time, title, score, ...extra,
       links: buildChannelLinks(chObj, exactId, activeDomain, findMatchingHlsList(chObj, hlsMap), zlive.map)
     };
   };
 
   res.json({
     events: [
-      makeFallback('nba-1', 'NBA BASKETBALL', 'ESPN', 'LIVE • Q3 04:12', 'Milwaukee Bucks @ Philadelphia 76ers', 'MIL 84 - 81 PHI', espnCh),
-      makeFallback('nba-2', 'NBA BASKETBALL', 'TNT', 'LIVE • Q2 08:45', 'Los Angeles Lakers @ Denver Nuggets', 'LAL 49 - 52 DEN', tntCh),
-      makeFallback('nba-3', 'NBA BASKETBALL', 'NBA TV', 'LIVE • Q4 06:20', 'Boston Celtics @ New York Knicks', 'BOS 98 - 95 NYK', nbaCh),
-      makeFallback('nhl-1', 'NHL HOCKEY', 'TSN 1', 'LIVE • 2nd Period', 'Montreal Canadiens @ Toronto Maple Leafs', 'MTL 2 - 2 TOR', tsnCh)
+      makeFallback('nba-1', 'NBA BASKETBALL', 'ESPN', 'LIVE • Q3 04:12', 'Milwaukee Bucks @ Philadelphia 76ers', 'MIL 84 - 81 PHI', espnCh, { period: 3, awayTeam: 'Bucks', homeTeam: '76ers', awayScore: 84, homeScore: 81, scoreDiff: 3 }),
+      makeFallback('nba-2', 'NBA BASKETBALL', 'TNT', 'LIVE • Q2 08:45', 'Los Angeles Lakers @ Denver Nuggets', 'LAL 49 - 52 DEN', tntCh, { period: 2, awayTeam: 'Lakers', homeTeam: 'Nuggets', awayScore: 49, homeScore: 52, scoreDiff: 3 }),
+      makeFallback('nba-3', 'NBA BASKETBALL', 'NBA TV', 'LIVE • Q4 06:20', 'Boston Celtics @ New York Knicks', 'BOS 98 - 95 NYK', nbaCh, { period: 4, awayTeam: 'Celtics', homeTeam: 'Knicks', awayScore: 98, homeScore: 95, scoreDiff: 3, isCloseLate: true }),
+      makeFallback('nhl-1', 'NHL HOCKEY', 'TSN 1', 'LIVE • 3rd Period', 'Montreal Canadiens @ Toronto Maple Leafs', 'MTL 2 - 2 TOR', tsnCh, { period: 3, awayTeam: 'Canadiens', homeTeam: 'Maple Leafs', awayScore: 2, homeScore: 2, scoreDiff: 0, isCloseLate: true })
     ]
   });
 });

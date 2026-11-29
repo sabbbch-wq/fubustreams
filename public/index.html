@@ -154,8 +154,8 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v13.1</div>
-      Verified VOD IDs • PWA App Mode • Self-Healing HLS • Cmd+K & Voice • Profile Sync.
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v14.0</div>
+      Live Game Alerts • Custom Channel Lineup • PWA App • Self-Healing HLS • Profile Sync.
     </div>
   </aside>
 
@@ -181,6 +181,25 @@
 
   <!-- FLOATING TOAST BANNER -->
   <div id="toastBanner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0f1221]/95 border border-cyan-400/50 text-xs font-bold text-cyan-200 shadow-2xl backdrop-blur-md"></div>
+
+  <!-- NON-BLOCKING LIVE SPORTS GAME ALERT BANNER -->
+  <div id="gameAlertBanner" class="hidden fixed top-16 right-3 z-50 w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-[#0b0e1a]/95 border border-cyan-400/60 p-3.5 shadow-2xl backdrop-blur-md space-y-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+        <span id="gameAlertBadge" class="text-[10px] font-black uppercase tracking-wider text-cyan-300 truncate">🚨 GAME STARTING NOW</span>
+      </div>
+      <button onclick="dismissGameAlertBanner()" aria-label="Dismiss game alert" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-rose-600 text-xs font-bold text-white shrink-0">✕</button>
+    </div>
+    <div class="space-y-0.5">
+      <div id="gameAlertTitle" class="text-sm font-black text-white truncate">Matchup</div>
+      <div id="gameAlertMeta" class="text-xs text-emerald-300 font-mono truncate">LIVE • ESPN</div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="gameAlertWatchBtn" onclick="watchActiveGameAlert()" class="flex-1 px-3 py-2 rounded-xl fubu-gradient text-white text-xs font-black shadow">▶ Watch Live</button>
+      <button onclick="dismissGameAlertBanner()" class="px-3 py-2 rounded-xl bg-[#161b30] hover:bg-white/10 text-slate-300 text-xs font-bold">Later</button>
+    </div>
+  </div>
 
   <!-- KEYBOARD & TV REMOTE SHORTCUTS MODAL -->
   <div id="shortcutsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)toggleShortcutsModal(false)">
@@ -412,8 +431,289 @@
       cmdQuery: '',
       cmdItems: [],
       cmdSelectedIdx: 0,
-      cmdLoading: false
+      cmdLoading: false,
+      gameAlerts: JSON.parse(localStorage.getItem('fubu_game_alerts') || '[]'),
+      favoriteTeams: JSON.parse(localStorage.getItem('fubu_fav_teams') || '[]'),
+      sportsFavOnly: false,
+      activeAlertGameId: '',
+      channelOrder: JSON.parse(localStorage.getItem('fubu_channel_order') || '[]'),
+      defaultChannels: [],
+      reorderMode: false,
+      draggedSlug: ''
     };
+
+    const PRESET_FAV_TEAMS = ['Lakers', 'Raptors', 'Canadiens', 'Chiefs', 'Bills', 'Celtics', 'Knicks', 'Maple Leafs', 'Eagles', 'Cowboys'];
+    let prevSportsStateMap = new Map();
+    let alertedStages = {};
+    let gameAlertAutoHideTimer = null;
+
+    function matchesFavoriteTeam(ev) {
+      if (!ev || !state.favoriteTeams.length) return false;
+      const hay = `${ev.title || ''} ${ev.awayTeam || ''} ${ev.homeTeam || ''}`.toLowerCase();
+      return state.favoriteTeams.some(t => t && hay.includes(String(t).toLowerCase()));
+    }
+
+    function toggleFavoriteTeam(team) {
+      const clean = String(team || '').trim();
+      if (!clean) return;
+      const exists = state.favoriteTeams.some(t => t.toLowerCase() === clean.toLowerCase());
+      if (exists) {
+        state.favoriteTeams = state.favoriteTeams.filter(t => t.toLowerCase() !== clean.toLowerCase());
+        showToast(`Removed ${clean} from Favorite Teams`);
+      } else {
+        state.favoriteTeams = [...state.favoriteTeams, clean].slice(0, 20);
+        showToast(`⭐ Added ${clean} to Favorite Teams!`);
+      }
+      localStorage.setItem('fubu_fav_teams', JSON.stringify(state.favoriteTeams));
+      renderView();
+    }
+
+    function addCustomFavoriteTeam() {
+      const inp = document.getElementById('customFavTeamInput');
+      const val = (inp?.value || '').trim();
+      if (!val) return showToast('Enter a team name (e.g., Warriors, Bruins, Ravens)');
+      if (!state.favoriteTeams.some(t => t.toLowerCase() === val.toLowerCase())) {
+        state.favoriteTeams = [...state.favoriteTeams, val].slice(0, 20);
+        localStorage.setItem('fubu_fav_teams', JSON.stringify(state.favoriteTeams));
+        showToast(`⭐ Added ${val} to Favorite Teams!`);
+      }
+      if (inp) inp.value = '';
+      renderView();
+    }
+
+    function isGameAlertOn(gameId) {
+      return state.gameAlerts.includes(String(gameId));
+    }
+
+    async function toggleGameAlert(gameId, e) {
+      if (e) e.stopPropagation();
+      const idStr = String(gameId);
+      const ev = state.sports.find(s => String(s.id) === idStr);
+      if (isGameAlertOn(idStr)) {
+        state.gameAlerts = state.gameAlerts.filter(x => x !== idStr);
+        localStorage.setItem('fubu_game_alerts', JSON.stringify(state.gameAlerts));
+        showToast(`🔕 Alert removed${ev ? ` for ${ev.title}` : ''}`);
+        renderView();
+        return;
+      }
+      state.gameAlerts = [...new Set([...state.gameAlerts, idStr])].slice(0, 30);
+      localStorage.setItem('fubu_game_alerts', JSON.stringify(state.gameAlerts));
+      // Request Browser Notification permission ONLY when the user explicitly enables an alert
+      if ('Notification' in window && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (_) {}
+      }
+      showToast(`🔔 Alert set for ${ev ? ev.title : 'game'} (Tip-off, Close Finish & OT)`, 3400);
+      renderView();
+    }
+
+    function playSportsById(gameId) {
+      const idx = state.sports.findIndex(s => String(s.id) === String(gameId));
+      if (idx >= 0) {
+        playSportsByIndex(idx);
+      } else if (state.sports.length > 0) {
+        playSportsByIndex(0);
+      }
+    }
+
+    function dismissGameAlertBanner() {
+      clearTimeout(gameAlertAutoHideTimer);
+      document.getElementById('gameAlertBanner')?.classList.add('hidden');
+    }
+
+    function watchActiveGameAlert() {
+      const id = state.activeAlertGameId;
+      dismissGameAlertBanner();
+      if (id) playSportsById(id);
+    }
+
+    function fireGameAlert(ev, stageKey, badgeText, detailText) {
+      if (!ev) return;
+      const idStr = String(ev.id);
+      if (!alertedStages[idStr]) alertedStages[idStr] = {};
+      if (stageKey && stageKey !== 'test' && alertedStages[idStr][stageKey]) return;
+      if (stageKey && stageKey !== 'test') alertedStages[idStr][stageKey] = true;
+
+      state.activeAlertGameId = idStr;
+      const banner = document.getElementById('gameAlertBanner');
+      if (banner) {
+        document.getElementById('gameAlertBadge').textContent = badgeText;
+        document.getElementById('gameAlertTitle').textContent = ev.title;
+        document.getElementById('gameAlertMeta').textContent = `${detailText} • ${ev.network || 'LIVE TV'}`;
+        banner.classList.remove('hidden');
+        clearTimeout(gameAlertAutoHideTimer);
+        gameAlertAutoHideTimer = setTimeout(() => banner.classList.add('hidden'), 18000);
+      }
+
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          const notif = new Notification(`${badgeText}: ${ev.title}`, {
+            body: `${detailText} on ${ev.network || 'Fubustreams'} — click to watch live.`,
+            icon: '/icon-192.png'
+          });
+          notif.onclick = () => {
+            window.focus();
+            playSportsById(idStr);
+            notif.close();
+          };
+        } catch (_) {}
+      }
+    }
+
+    function simulateGameAlert(gameId = '') {
+      const ev = (gameId && state.sports.find(s => String(s.id) === String(gameId))) ||
+        state.sports.find(s => isGameAlertOn(s.id)) ||
+        state.sports[0];
+      if (!ev) return showToast('No sports games available right now.');
+      const isClose = Boolean(ev.isCloseLate);
+      const badge = ev.isOvertime
+        ? '⚡ OVERTIME ALERT'
+        : isClose
+        ? '🔥 CRUNCH TIME — CLOSE GAME'
+        : `🚨 ${ev.sport.split(' ')[0]} TIP-OFF LIVE`;
+      const detail = ev.score || ev.time || 'Game is live now';
+      fireGameAlert(ev, 'test', badge, detail);
+    }
+
+    function renderSportsTicker() {
+      const ticker = document.getElementById('tickerItems');
+      if (!ticker) return;
+      ticker.innerHTML = state.sports.slice(0, 12).map((ev, idx) => {
+        const isFavTeam = matchesFavoriteTeam(ev);
+        const alerted = isGameAlertOn(ev.id);
+        return `
+        <button onclick="playSportsByIndex(${idx})"
+          class="shrink-0 px-2.5 py-0.5 rounded ${isFavTeam ? 'bg-amber-500/20 border border-amber-400/50' : 'bg-[#161b30]'} hover:bg-indigo-600 transition flex items-center gap-1.5">
+          ${isFavTeam ? '<span class="text-amber-300">⭐</span>' : ''}
+          ${alerted ? '<span class="text-cyan-300">🔔</span>' : ''}
+          <span class="font-semibold">${ev.title}</span>
+          <span class="${ev.isLive ? 'text-emerald-400 font-bold' : 'text-cyan-400'} font-mono">${ev.score || ev.time}</span>
+        </button>`;
+      }).join('');
+    }
+
+    async function pollSportsAlerts() {
+      try {
+        const r = await fetch('/api/sports');
+        if (!r.ok) return;
+        const data = await r.json();
+        const freshEvents = data.events || [];
+        if (!freshEvents.length) return;
+
+        for (const ev of freshEvents) {
+          const idStr = String(ev.id);
+          const watched = isGameAlertOn(idStr) || matchesFavoriteTeam(ev);
+          const prev = prevSportsStateMap.get(idStr);
+          if (watched) {
+            if (prev && prev.state === 'pre' && ev.isLive) {
+              fireGameAlert(ev, 'tipoff', `🚨 ${ev.sport.split(' ')[0]} LIVE NOW`, `${ev.score || 'Just started'}`);
+            } else if (ev.isOvertime) {
+              fireGameAlert(ev, 'ot', `⚡ OVERTIME • ${ev.sport.split(' ')[0]}`, `${ev.score || ev.time}`);
+            } else if (ev.isCloseLate) {
+              fireGameAlert(ev, 'close', `🔥 CLOSE GAME • CRUNCH TIME`, `${ev.score || ev.time}`);
+            }
+          }
+          prevSportsStateMap.set(idStr, { state: ev.state || (ev.isLive ? 'in' : 'pre'), isLive: ev.isLive });
+        }
+
+        state.sports = freshEvents;
+        renderSportsTicker();
+        if (state.view === 'sports') renderView();
+      } catch (_) {}
+    }
+
+    // Custom Live TV Channel Reordering & Pinned Lineup
+    function applyChannelOrder() {
+      const base = state.defaultChannels.length ? state.defaultChannels : state.channels;
+      if (!base.length) return;
+      if (!state.channelOrder.length) {
+        state.channels = [...base];
+      } else {
+        const bySlug = new Map(base.map(c => [c.slug, c]));
+        const ordered = [];
+        const used = new Set();
+        for (const slug of state.channelOrder) {
+          const ch = bySlug.get(slug);
+          if (ch && !used.has(slug)) {
+            ordered.push(ch);
+            used.add(slug);
+          }
+        }
+        for (const ch of base) {
+          if (!used.has(ch.slug)) ordered.push(ch);
+        }
+        state.channels = ordered;
+      }
+      // Keep CH+/CH- index aligned if a Live TV stream is currently open
+      if (state.currentStream?.kind === 'live' && state.currentStream.slug) {
+        const newIdx = state.channels.findIndex(c => c.slug === state.currentStream.slug);
+        if (newIdx >= 0) state.currentStream.channelIndex = newIdx;
+      }
+    }
+
+    function saveChannelOrder(slugs) {
+      state.channelOrder = slugs;
+      localStorage.setItem('fubu_channel_order', JSON.stringify(slugs));
+      applyChannelOrder();
+      if (state.miniGuideOpen) renderMiniGuide();
+      renderView();
+    }
+
+    function pinChannelToTop(slug, e) {
+      if (e) e.stopPropagation();
+      const currentSlugs = state.channels.map(c => c.slug);
+      const next = [slug, ...currentSlugs.filter(s => s !== slug)];
+      const ch = state.channels.find(c => c.slug === slug);
+      saveChannelOrder(next);
+      showToast(`📌 Pinned ${ch?.name || slug} to #1 in your lineup!`);
+    }
+
+    function moveChannelBy(slug, delta, e) {
+      if (e) e.stopPropagation();
+      const currentSlugs = state.channels.map(c => c.slug);
+      const idx = currentSlugs.indexOf(slug);
+      const targetIdx = idx + delta;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= currentSlugs.length) return;
+      [currentSlugs[idx], currentSlugs[targetIdx]] = [currentSlugs[targetIdx], currentSlugs[idx]];
+      saveChannelOrder(currentSlugs);
+    }
+
+    function resetChannelOrder() {
+      state.channelOrder = [];
+      localStorage.removeItem('fubu_channel_order');
+      applyChannelOrder();
+      if (state.miniGuideOpen) renderMiniGuide();
+      showToast('↺ Live TV channel lineup reset to default order');
+      renderView();
+    }
+
+    function onChannelDragStart(slug, e) {
+      state.draggedSlug = slug;
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', slug);
+      }
+    }
+
+    function onChannelDragOver(e) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    }
+
+    function onChannelDrop(targetSlug, e) {
+      e.preventDefault();
+      const sourceSlug = state.draggedSlug || e.dataTransfer?.getData('text/plain');
+      state.draggedSlug = '';
+      if (!sourceSlug || sourceSlug === targetSlug) return;
+      const slugs = state.channels.map(c => c.slug);
+      const fromIdx = slugs.indexOf(sourceSlug);
+      const toIdx = slugs.indexOf(targetSlug);
+      if (fromIdx < 0 || toIdx < 0) return;
+      slugs.splice(fromIdx, 1);
+      slugs.splice(toIdx, 0, sourceSlug);
+      saveChannelOrder(slugs);
+      const ch = state.channels.find(c => c.slug === sourceSlug);
+      showToast(`⇅ Moved ${ch?.name || sourceSlug} to #${toIdx + 1}`);
+    }
 
     let toastTimer = null;
     function showToast(msg, durationMs = 2800) {
@@ -1901,12 +2201,15 @@
         ...(it.lastSeason ? { lastSeason: it.lastSeason, lastEpisode: it.lastEpisode, lastEpisodeName: it.lastEpisodeName || '', progressPct: it.progressPct || 30, updatedAt: it.updatedAt || Date.now() } : {})
       });
       return {
-        v: 13,
+        v: 14,
         ts: Date.now(),
         favorites: state.favorites.slice(0, 40).map(compactItem),
         continueWatching: state.continueWatching.slice(0, 20).map(compactItem),
         watchedEpisodes: state.watchedEpisodes,
         multiViewSlots: state.multiViewSlots.map(s => s ? { title: s.title, linkIdx: s.linkIdx || 0 } : null),
+        gameAlerts: state.gameAlerts.slice(0, 30),
+        favoriteTeams: state.favoriteTeams.slice(0, 20),
+        channelOrder: state.channelOrder.slice(0, 50),
         settings: {
           spoilerMode: state.spoilerMode,
           shieldOn: state.shieldOn,
@@ -2042,6 +2345,24 @@
         saveMultiView();
       }
 
+      if (Array.isArray(payload.gameAlerts)) {
+        state.gameAlerts = [...new Set([...state.gameAlerts, ...payload.gameAlerts.map(String)])].slice(0, 30);
+        localStorage.setItem('fubu_game_alerts', JSON.stringify(state.gameAlerts));
+      }
+      if (Array.isArray(payload.favoriteTeams)) {
+        const mergedTeams = [...state.favoriteTeams];
+        for (const t of payload.favoriteTeams) {
+          if (t && !mergedTeams.some(x => x.toLowerCase() === String(t).toLowerCase())) mergedTeams.push(String(t));
+        }
+        state.favoriteTeams = mergedTeams.slice(0, 20);
+        localStorage.setItem('fubu_fav_teams', JSON.stringify(state.favoriteTeams));
+      }
+      if (Array.isArray(payload.channelOrder) && payload.channelOrder.length) {
+        state.channelOrder = payload.channelOrder.map(String);
+        localStorage.setItem('fubu_channel_order', JSON.stringify(state.channelOrder));
+        applyChannelOrder();
+      }
+
       const cfg = payload.settings || payload;
       if (typeof cfg.spoilerMode === 'boolean') {
         state.spoilerMode = cfg.spoilerMode;
@@ -2141,10 +2462,42 @@
               </div>
             </div>
 
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-amber-500/35 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-sm text-amber-300">🔔 Live Sports Alerts & Favorite Teams</div>
+                  <p class="text-xs text-slate-400 mt-0.5">Active game reminders: <span class="font-bold text-white">${state.gameAlerts.length}</span> • Browser Notifications: <span class="font-bold text-cyan-300">${'Notification' in window ? Notification.permission : 'unsupported'}</span></p>
+                </div>
+                <button onclick="simulateGameAlert()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 hover:bg-amber-500 hover:text-black text-amber-200 text-xs font-bold">🔔 Test Alert</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${[...new Set([...PRESET_FAV_TEAMS, ...state.favoriteTeams])].map(team => {
+                  const active = state.favoriteTeams.some(t => t.toLowerCase() === team.toLowerCase());
+                  return `<button onclick="toggleFavoriteTeam('${team.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full text-xs font-bold transition ${active ? 'bg-amber-400 text-black shadow' : 'bg-[#161b30] hover:bg-indigo-600/40 text-slate-300'}">${active ? '⭐ ' : '+ '}${team}</button>`;
+                }).join('')}
+              </div>
+              <div class="flex gap-2">
+                <input id="customFavTeamInput" type="text" placeholder="Add any NBA, NFL, or NHL team (e.g. Warriors, Bruins)..."
+                  class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                <button onclick="addCustomFavoriteTeam()" class="px-3.5 py-1.5 rounded-lg fubu-gradient text-white text-xs font-bold shrink-0">+ Add</button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm">📺 Custom Live TV Channel Order</div>
+                <div class="text-xs text-slate-400">${state.channelOrder.length ? `Custom lineup active (${state.channels.slice(0, 3).map(c => c.name).join(', ')}...)` : 'Using default channel lineup.'}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="state.reorderMode=true;switchView('livetv')" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">⇅ Reorder in Live TV</button>
+                <button onclick="resetChannelOrder()" class="px-3.5 py-2 rounded-lg bg-[#161b30] hover:bg-rose-600 text-xs font-bold">↺ Reset Order</button>
+              </div>
+            </div>
+
             <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/35 space-y-3">
               <div>
                 <div class="font-bold text-sm text-cyan-400">🔄 One-Click Cross-Device Profile Backup & Sync</div>
-                <p class="text-xs text-slate-400 mt-0.5">Transfer Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Watched Episodes, MultiView slots & Settings between your laptop, Pixel phone, and TCL TV.</p>
+                <p class="text-xs text-slate-400 mt-0.5">Transfer Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Game Alerts (${state.gameAlerts.length}), Favorite Teams (${state.favoriteTeams.length}), Custom Channel Lineup, MultiView slots & Settings between your laptop, Pixel phone, and TCL TV.</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button onclick="copySyncCode()" class="px-3.5 py-2 rounded-lg fubu-gradient text-white text-xs font-black">📋 Copy Sync Code</button>
@@ -2587,54 +2940,116 @@
           c.name.toLowerCase().includes(state.channelSearch.toLowerCase())
         );
         main.innerHTML = `
-          <div>
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-              <h1 class="text-2xl font-black">24/7 Live TV Channels (${filtered.length})</h1>
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h1 class="text-2xl font-black">24/7 Live TV Channels (${filtered.length})</h1>
+                <button id="toggleReorderBtn" onclick="state.reorderMode=!state.reorderMode;renderView()"
+                  class="px-3 py-1.5 rounded-full text-xs font-bold transition ${state.reorderMode ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600/40 text-cyan-300 border border-cyan-500/30'}">
+                  ${state.reorderMode ? '✓ Done Reordering' : '⇅ Reorder / Pin'}
+                </button>
+                ${state.channelOrder.length ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 py-1.5 rounded-full bg-[#161b30] hover:bg-rose-600 text-xs font-bold text-slate-200">↺ Reset Order</button>` : ''}
+              </div>
               <div class="flex flex-wrap items-center gap-2">
                 <input type="text" value="${state.channelSearch}" oninput="state.channelSearch=this.value;renderView()" placeholder="Filter channels..."
                   class="bg-[#0f1221] border border-indigo-500/30 rounded-full px-3 py-1 text-xs text-white" />
                 ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${state.liveCategory === cat ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600 text-slate-200'}">${cat}</button>`).join('')}
               </div>
             </div>
-            <div id="channelGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">${renderChannelCards(filtered)}</div>
+            ${state.reorderMode ? `
+              <div class="p-3 rounded-xl bg-indigo-950/50 border border-cyan-500/35 text-xs text-cyan-200 flex flex-wrap items-center justify-between gap-2">
+                <span>⇅ <b>Lineup Editor Active:</b> Drag &amp; drop any channel card on desktop, or use <b>📌 Top / ↑ / ↓</b> on Pixel &amp; TCL TV. Your order applies across Live TV, TV Guide, EPG Mini-Guide &amp; CH+/CH-.</span>
+                <button onclick="resetChannelOrder()" class="px-2.5 py-1 rounded-lg bg-[#161b30] hover:bg-rose-600 text-white font-bold shrink-0">↺ Reset Default</button>
+              </div>
+            ` : ''}
+            <div id="channelGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">${renderChannelCards(filtered, true)}</div>
           </div>`;
         return;
       }
 
       if (state.view === 'sports') {
         const sportTypes = ['ALL', ...new Set(state.sports.map(s => s.sport))];
-        const filteredSports = state.sportsFilter === 'ALL' ? state.sports : state.sports.filter(s => s.sport === state.sportsFilter);
+        let filteredSports = state.sportsFilter === 'ALL' ? [...state.sports] : state.sports.filter(s => s.sport === state.sportsFilter);
+        if (state.sportsFavOnly && state.favoriteTeams.length) {
+          filteredSports = filteredSports.filter(ev => matchesFavoriteTeam(ev));
+        }
+        // Highlight & float favorite-team games and alerted games to top
+        filteredSports.sort((a, b) => {
+          const favDiff = Number(matchesFavoriteTeam(b)) - Number(matchesFavoriteTeam(a));
+          if (favDiff !== 0) return favDiff;
+          return Number(b.isLive) - Number(a.isLive);
+        });
 
         main.innerHTML = `
           <div class="space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <h1 class="text-2xl font-black">Live Sports & Real-Time Scoreboard</h1>
-              <div class="flex flex-wrap gap-1.5">
+              <div>
+                <h1 class="text-2xl font-black">Live Sports & Real-Time Scoreboard</h1>
+                <p class="text-xs text-slate-400 mt-0.5">Tap <b>🔔 Remind Me</b> on any game for instant Tip-Off, Close-Finish &amp; Overtime alerts.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
                 ${sportTypes.map(st => `
                   <button onclick="state.sportsFilter='${st}';renderView()"
                     class="px-3 py-1 rounded-full text-xs font-bold transition ${state.sportsFilter === st ? 'fubu-gradient text-white' : 'bg-[#161b30] hover:bg-indigo-600/30 text-slate-300'}">
                     ${st}
                   </button>
                 `).join('')}
+                <button id="testSportsAlertBtn" onclick="simulateGameAlert()" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 hover:bg-amber-400 hover:text-black text-amber-200 text-xs font-bold" title="Test Live Game Alert Banner">🔔 Test Alert</button>
               </div>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              ${filteredSports.map(ev => {
-                const spIdx = state.sports.findIndex(x => x.id === ev.id);
-                return `
-                <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-4 rounded-xl bg-[#0f1221] border ${ev.isLive ? 'border-cyan-500/40' : 'border-indigo-500/20'} hover:border-cyan-400 transition flex flex-col justify-between gap-3">
-                  <div>
-                    <div class="flex items-center justify-between text-xs mb-1">
-                      <span class="font-bold text-cyan-400 uppercase">${ev.sport}</span>
-                      <span class="px-2 py-0.5 rounded bg-white/5 text-[10px] font-bold text-slate-300">${ev.network || 'LIVE'}</span>
-                    </div>
-                    <h3 class="font-bold text-base">${ev.title}</h3>
-                    <div class="text-xs font-mono ${ev.isLive ? 'text-emerald-400 font-bold' : 'text-slate-400'} mt-1">${ev.score || ev.time}</div>
-                  </div>
-                  <button onclick="playSportsByIndex(${spIdx})" class="w-full py-2 rounded-lg fubu-gradient text-xs font-bold">▶ Watch (${ev.links.length} Sources)</button>
-                </div>`;
+
+            <div class="p-3 rounded-xl bg-[#0f1221] border border-indigo-500/20 flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="font-bold text-amber-300 mr-1">⭐ Favorite Teams:</span>
+              ${state.favoriteTeams.length ? `
+                <button id="favTeamsFilterPill" onclick="state.sportsFavOnly=!state.sportsFavOnly;renderView()"
+                  class="px-2.5 py-1 rounded-full font-bold transition ${state.sportsFavOnly ? 'bg-amber-400 text-black' : 'bg-amber-500/15 border border-amber-400/40 text-amber-200 hover:bg-amber-400 hover:text-black'}">
+                  ${state.sportsFavOnly ? '✓ My Teams Only' : `Filter My Teams (${state.favoriteTeams.length})`}
+                </button>
+              ` : ''}
+              ${[...new Set([...PRESET_FAV_TEAMS.slice(0, 6), ...state.favoriteTeams])].map(team => {
+                const active = state.favoriteTeams.some(t => t.toLowerCase() === team.toLowerCase());
+                return `<button onclick="toggleFavoriteTeam('${team.replace(/'/g, "\\'")}')"
+                  class="px-2.5 py-1 rounded-full font-bold transition ${active ? 'bg-amber-400 text-black shadow' : 'bg-[#161b30] hover:bg-indigo-600/40 text-slate-300'}">${active ? '⭐ ' : '+ '}${team}</button>`;
               }).join('')}
             </div>
+
+            ${filteredSports.length === 0 ? `
+              <div class="p-8 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-sm text-slate-400 space-y-3">
+                <div>No live or upcoming games match your Favorite Teams right now.</div>
+                <button onclick="state.sportsFavOnly=false;renderView()" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-bold">Show All Games</button>
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${filteredSports.map(ev => {
+                  const spIdx = state.sports.findIndex(x => x.id === ev.id);
+                  const isFavTeam = matchesFavoriteTeam(ev);
+                  const alertOn = isGameAlertOn(ev.id);
+                  return `
+                  <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-4 rounded-xl bg-[#0f1221] border ${isFavTeam ? 'border-amber-400 shadow-lg shadow-amber-500/10' : ev.isLive ? 'border-cyan-500/40' : 'border-indigo-500/20'} hover:border-cyan-400 transition flex flex-col justify-between gap-3">
+                    <div>
+                      <div class="flex flex-wrap items-center justify-between gap-1 text-xs mb-1.5">
+                        <div class="flex items-center gap-1.5">
+                          <span class="font-bold text-cyan-400 uppercase">${ev.sport}</span>
+                          ${isFavTeam ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px] font-black">⭐ FAV TEAM</span>' : ''}
+                          ${ev.isOvertime ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-black">⚡ OT</span>' : ev.isCloseLate ? '<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-300 text-[10px] font-black">🔥 CLOSE</span>' : ''}
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-white/5 text-[10px] font-bold text-slate-300">${ev.network || 'LIVE'}</span>
+                      </div>
+                      <h3 class="font-bold text-base">${ev.title}</h3>
+                      <div class="text-xs font-mono ${ev.isLive ? 'text-emerald-400 font-bold' : 'text-slate-400'} mt-1">${ev.score || ev.time}</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button onclick="event.stopPropagation(); playSportsByIndex(${spIdx})" class="flex-1 py-2 rounded-lg fubu-gradient text-xs font-bold">▶ Watch (${ev.links.length})</button>
+                      <button onclick="toggleGameAlert('${String(ev.id).replace(/'/g, "\\'")}', event)"
+                        class="px-3 py-2 rounded-lg text-xs font-bold border transition shrink-0 ${alertOn ? 'bg-amber-400 text-black border-amber-300 shadow' : 'bg-[#161b30] hover:bg-indigo-600/40 text-slate-200 border-white/10'}"
+                        title="Get notified at tip-off, close finish & overtime">
+                        ${alertOn ? '🔔 Alert ON' : '🔔 Remind Me'}
+                      </button>
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+            `}
           </div>`;
         return;
       }
@@ -2923,15 +3338,26 @@
         </div>`;
     }
 
-    function renderChannelCards(list) {
+    function renderChannelCards(list, allowReorder = false) {
       return list.map(ch => {
-        const globalIdx = state.channels.findIndex(x => x.name === ch.name);
+        const globalIdx = state.channels.findIndex(x => x.slug === ch.slug);
         const hasHls = ch.links.some(l => l.isHls);
         const epgInfo = state.epg[ch.slug] || null;
+        const isFirst = globalIdx === 0;
+        const isLast = globalIdx === state.channels.length - 1;
+        const isPinned = state.channelOrder[0] === ch.slug;
+        const dragAttrs = allowReorder
+          ? `draggable="true" ondragstart="onChannelDragStart('${ch.slug}', event)" ondragover="onChannelDragOver(event)" ondrop="onChannelDrop('${ch.slug}', event)"`
+          : '';
         return `
-        <div tabindex="0" onclick="playChannelByIndex(${globalIdx})"
-          class="cursor-pointer p-3 rounded-xl bg-[#0f1221] border border-white/10 hover:border-cyan-400 transition flex flex-col items-center text-center gap-1.5">
-          <div class="h-8 flex items-center justify-center">
+        <div tabindex="0" ${dragAttrs} onclick="playChannelByIndex(${globalIdx})"
+          class="relative cursor-pointer p-3 rounded-xl bg-[#0f1221] border ${isPinned ? 'border-cyan-400/60' : 'border-white/10'} hover:border-cyan-400 transition flex flex-col items-center text-center gap-1.5 group">
+          ${allowReorder ? `
+            <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[9px] font-mono text-slate-400">#${globalIdx + 1}</span>
+            <button onclick="pinChannelToTop('${ch.slug}', event)" title="Pin ${ch.name} to Top (#1)" aria-label="Pin ${ch.name} to Top"
+              class="absolute top-1.5 right-1.5 w-6 h-6 rounded-md flex items-center justify-center text-[11px] transition ${isPinned ? 'bg-cyan-500 text-black font-black' : 'bg-[#161b30]/90 hover:bg-cyan-500 hover:text-black text-slate-300'}">📌</button>
+          ` : ''}
+          <div class="h-8 flex items-center justify-center ${allowReorder ? 'mt-2' : ''}">
             <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="max-h-8 max-w-[85px] object-contain brightness-110" />
           </div>
           <div class="text-xs font-bold truncate w-full">${ch.name}</div>
@@ -2951,6 +3377,13 @@
               ${hasHls ? '● HLS + ' : ''}${ch.links.length} Sources
             </span>
           `}
+          ${allowReorder && state.reorderMode ? `
+            <div class="w-full pt-1.5 mt-0.5 border-t border-white/10 grid grid-cols-3 gap-1">
+              <button onclick="pinChannelToTop('${ch.slug}', event)" title="Pin to #1" class="py-1 rounded bg-cyan-600/25 hover:bg-cyan-500 hover:text-black text-cyan-200 text-[10px] font-black">📌 Top</button>
+              <button onclick="moveChannelBy('${ch.slug}', -1, event)" ${isFirst ? 'disabled' : ''} title="Move Up" class="py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white text-[10px] font-black ${isFirst ? 'opacity-30 cursor-not-allowed' : ''}">↑</button>
+              <button onclick="moveChannelBy('${ch.slug}', 1, event)" ${isLast ? 'disabled' : ''} title="Move Down" class="py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white text-[10px] font-black ${isLast ? 'opacity-30 cursor-not-allowed' : ''}">↓</button>
+            </div>
+          ` : ''}
         </div>`;
       }).join('');
     }
@@ -3152,8 +3585,11 @@
 
       state.healthInfo = healthRes;
       document.getElementById('modeBadgeText').textContent = state.tunnelUrl ? 'Residential Tunnel' : (healthRes.mode || 'Cloud');
-      state.channels = chRes.channels || [];
+      state.defaultChannels = [...(chRes.channels || [])];
+      state.channels = [...state.defaultChannels];
+      applyChannelOrder();
       state.sports = spRes.events || [];
+      prevSportsStateMap = new Map(state.sports.map(ev => [String(ev.id), { state: ev.state || (ev.isLive ? 'in' : 'pre'), isLive: ev.isLive }]));
       state.epg = epgRes.epg || {};
       const baseCatalog = catRes.items || [];
       const baseById = new Map(baseCatalog.map(i => [String(i.id), i]));
@@ -3224,13 +3660,7 @@
       }
       state.catalog = [...state.favorites, ...baseCatalog.filter(i => !seen.has(String(i.id)))];
 
-      document.getElementById('tickerItems').innerHTML = state.sports.slice(0, 10).map((ev, idx) => `
-        <button onclick="playSportsByIndex(${idx})"
-          class="shrink-0 px-2.5 py-0.5 rounded bg-[#161b30] hover:bg-indigo-600 transition flex items-center gap-2">
-          <span class="font-semibold">${ev.title}</span>
-          <span class="${ev.isLive ? 'text-emerald-400 font-bold' : 'text-cyan-400'} font-mono">${ev.score || ev.time}</span>
-        </button>
-      `).join('');
+      renderSportsTicker();
 
       checkUrlHashSync();
       window.addEventListener('hashchange', () => {
@@ -3241,6 +3671,11 @@
       });
       registerPwaServiceWorker();
       renderView();
+
+      // Poll live sports every 45 seconds for Tip-Off, Close-Game & Overtime alerts
+      setInterval(() => {
+        pollSportsAlerts();
+      }, 45000);
 
       // Refresh live EPG progress bars every 60 seconds
       setInterval(() => {
