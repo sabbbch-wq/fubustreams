@@ -20,7 +20,7 @@ try { QRCode = require('qrcode'); } catch (_) {}
 const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '17.0';
+const APP_VERSION = '17.1';
 
 // Helmet HTTP security headers (permissive for HLS/VOD cross-origin embeds & MultiView)
 app.use(helmet({
@@ -80,9 +80,17 @@ app.use(express.static(staticDir));
 // Active DaddyLive mirror domains (ordered by verified reachability)
 const DL_MIRRORS = [
   'https://thedaddy.li',
-  'https://daddylive.at',
   'https://thedaddy.pk'
 ];
+const DEFAULT_DL_EMBED_BASE = 'https://dembed.st/premiumtv/daddy.php';
+let sportsScheduleCache = {
+  updatedAt: 0,
+  embedUpdatedAt: 0,
+  embedBase: DEFAULT_DL_EMBED_BASE,
+  events: [],
+  sportsonline: [],
+  redzone: null
+};
 
 // Active ZLive embed domains for automatic fallback
 const ZLIVE_MIRRORS = [
@@ -1202,26 +1210,25 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
     });
   });
 
-  // 3. Active DaddyLive mirrors with automatic domain fallbacks
+  // 3. Active DaddyLive embeds via /stream/stream-{id}.php (passes required thedaddy.li Referer so dembed.st returns HTTP 200 instead of 403)
   const primaryMirror = activeDomain || DL_MIRRORS[0];
-  const secondaryMirror = DL_MIRRORS.find(d => d !== primaryMirror) || DL_MIRRORS[1];
+  const dlStreamPlayer = `${primaryMirror}/stream/stream-${exactId}.php`;
   const dlWatchPrimary = `${primaryMirror}/watch.php?id=${exactId}`;
-  const dlWatchSecondary = `${secondaryMirror}/watch.php?id=${exactId}`;
 
   links.push(
     {
-      label: `${new URL(primaryMirror).hostname} Live`,
+      label: `${channelObj.name || 'Live'} HD Player`,
+      url: dlStreamPlayer,
+      iframeUrl: dlStreamPlayer,
+      directUrl: dlStreamPlayer,
+      domainGroup: 'daddylive',
+      fallbackDomains: [dlStreamPlayer, dlWatchPrimary]
+    },
+    {
+      label: `${new URL(primaryMirror).hostname} All Servers`,
       url: dlWatchPrimary,
       iframeUrl: dlWatchPrimary,
       directUrl: dlWatchPrimary,
-      domainGroup: 'daddylive',
-      fallbackDomains: DL_MIRRORS.map(d => `${d}/watch.php?id=${exactId}`)
-    },
-    {
-      label: `${new URL(secondaryMirror).hostname} Backup`,
-      url: dlWatchSecondary,
-      iframeUrl: dlWatchSecondary,
-      directUrl: dlWatchSecondary,
       domainGroup: 'daddylive'
     },
     {
@@ -1438,11 +1445,364 @@ function resolveBroadcastChannel(broadcast, defaultCh) {
   return defaultCh;
 }
 
+// Live Per-Game Sports Schedule Scraper + Clean Embed Base Auto-Discovery (4-min cache)
+async function syncSportsGameSchedule() {
+  const now = Date.now();
+  const needSchedule = (now - sportsScheduleCache.updatedAt > 4 * 60 * 1000) || sportsScheduleCache.events.length === 0;
+  const needEmbedBase = (now - sportsScheduleCache.embedUpdatedAt > 20 * 60 * 1000);
+
+  if (!needSchedule && !needEmbedBase) return sportsScheduleCache;
+
+  const jobs = [];
+  if (needSchedule) {
+    jobs.push((async () => {
+      const page = await fetchFromActiveMirror('/');
+      if (!page || !page.text) return;
+      const re = /data-title="([^"]+)"[\s\S]*?<div class="schedule__channels">([\s\S]*?)<\/div>/gi;
+      const parsed = [];
+      let redzone = null;
+      let m;
+      while ((m = re.exec(page.text)) !== null) {
+        const rawTitle = m[1].replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+        const lowerTitle = rawTitle.toLowerCase();
+        let sport = null;
+        if (/\bnfl\b/i.test(lowerTitle)) sport = 'NFL FOOTBALL';
+        else if (/\bnba\b/i.test(lowerTitle) && !/g-league|gleague|wnba/i.test(lowerTitle)) sport = 'NBA BASKETBALL';
+        else if (/\bnhl\b/i.test(lowerTitle)) sport = 'NHL HOCKEY';
+        if (!sport) continue;
+
+        const chHtml = m[2];
+        const channels = [];
+        const seenIds = new Set();
+        const lre = /<a[^>]+href="[^"]*watch\.php\?id=(\d+)"[^>]*>([\s\S]*?)<\/a>/gi;
+        let lm;
+        while ((lm = lre.exec(chHtml)) !== null) {
+          const id = lm[1].trim();
+          const label = lm[2].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+          if (id && !seenIds.has(id)) {
+            seenIds.add(id);
+            channels.push({ id, label });
+          }
+        }
+        if (!channels.length) continue;
+
+        if (sport === 'NFL FOOTBALL' && /\bredzone\b/i.test(lowerTitle)) {
+          redzone = { sport, rawTitle, lowerTitle, channels };
+        } else {
+          parsed.push({ sport, rawTitle, lowerTitle, channels });
+        }
+      }
+      if (parsed.length > 0) {
+        sportsScheduleCache.events = parsed;
+        sportsScheduleCache.redzone = redzone;
+        sportsScheduleCache.updatedAt = now;
+      }
+    })().catch(() => {}));
+
+    // Also pull SportsOnline.st daily prog.txt as an independent backup per-game provider
+    jobs.push((async () => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3500);
+      const r = await fetch('https://sportsonline.st/prog.txt', {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+      });
+      clearTimeout(t);
+      if (!r.ok) return;
+      const txt = await r.text();
+      const soEvents = [];
+      for (const line of txt.split(/\r?\n/)) {
+        if (!line.includes('|') || !/https?:\/\//.test(line)) continue;
+        const [metaPart, urlPart] = line.split('|');
+        const url = (urlPart || '').trim().match(/https?:\/\/\S+/)?.[0];
+        if (!url) continue;
+        const lower = (metaPart || '').toLowerCase();
+        let sport = null;
+        if (/\bnfl\b/.test(lower)) sport = 'NFL FOOTBALL';
+        else if (/\bnba\b/.test(lower)) sport = 'NBA BASKETBALL';
+        else if (/\bnhl\b/.test(lower)) sport = 'NHL HOCKEY';
+        if (!sport) continue;
+        soEvents.push({ sport, lowerTitle: lower, url });
+      }
+      if (soEvents.length > 0) sportsScheduleCache.sportsonline = soEvents;
+    })().catch(() => {}));
+  }
+
+  if (needEmbedBase) {
+    jobs.push((async () => {
+      const primary = liveDirectoryCache.activeDomain || DL_MIRRORS[0];
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3500);
+      const r = await fetch(`${primary}/stream/stream-44.php`, {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36', Referer: `${primary}/` }
+      });
+      clearTimeout(t);
+      if (!r.ok) return;
+      const txt = await r.text();
+      const ifr = txt.match(/<iframe[^>]+src=["'](https?:\/\/[^"'?]+\/[^"'?]+\.php)\?id=\d+["']/i);
+      if (ifr && ifr[1]) {
+        sportsScheduleCache.embedBase = ifr[1];
+        sportsScheduleCache.embedUpdatedAt = now;
+      }
+    })().catch(() => {}));
+  }
+
+  await Promise.all(jobs);
+  return sportsScheduleCache;
+}
+
+function getSportsTeamTokens(shortName, fullName) {
+  const s = (shortName || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const f = (fullName || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const tokens = new Set([s, f].filter(Boolean));
+  if (s.includes('trail blazers')) tokens.add('blazers');
+  if (s.includes('76ers')) tokens.add('sixers');
+  if (s.includes('timberwolves')) tokens.add('wolves');
+  if (s.includes('maple leafs')) tokens.add('leafs');
+  if (s.includes('blue jackets')) tokens.add('jackets');
+  if (s.includes('golden knights')) tokens.add('knights');
+  if (s.includes('red wings')) tokens.add('wings');
+  if (s.includes('buccaneers')) tokens.add('bucs');
+  if (s.includes('mavericks')) tokens.add('mavs');
+  if (s.includes('cavaliers')) tokens.add('cavs');
+  if (s.includes('49ers')) tokens.add('niners');
+  const lastWord = s.split(' ').pop();
+  if (lastWord && lastWord.length >= 4) tokens.add(lastWord);
+  return [...tokens];
+}
+
+function matchSportsScheduleEvent(sport, awayShort, awayFull, homeShort, homeFull, scheduleEvents) {
+  const awayToks = getSportsTeamTokens(awayShort, awayFull);
+  const homeToks = getSportsTeamTokens(homeShort, homeFull);
+  if (!awayToks.length || !homeToks.length) return null;
+  return (scheduleEvents || []).find(ev => {
+    if (ev.sport !== sport) return false;
+    const t = ev.lowerTitle || '';
+    return awayToks.some(tok => t.includes(tok)) && homeToks.some(tok => t.includes(tok));
+  }) || null;
+}
+
+// Identify unrelated FAST News/Highlights streams that NEVER show live NFL/NBA/NHL games
+function isFastNewsOrHighlightsHls(url = '', label = '') {
+  const hay = `${url} ${label}`.toLowerCase();
+  return (
+    hay.includes('amagi.tv') ||
+    hay.includes('cbsnews') ||
+    hay.includes('nbc news now') ||
+    hay.includes('nbcnews') ||
+    hay.includes('espntheocho') ||
+    hay.includes('espn8 ocho') ||
+    hay.includes('cbs sports hq') ||
+    hay.includes('plu-5e9f2c05172a0f0007db4786') ||
+    hay.includes('nbc sports now') ||
+    hay.includes('99993008') ||
+    hay.includes('pontiscloud.com/live/gt/fox') ||
+    hay.includes('fox 4 live') ||
+    hay.includes('fox 13 live') ||
+    hay.includes('cbs local 1080p') ||
+    hay.includes('uplynk.com/channel/d1f868588ae5476dadaeff4501')
+  );
+}
+
+// Match a verified game broadcast label (e.g. "NBCS Bay Area", "TSN4", "FOX USA") to a ZLive HD mirror
+function resolveZliveForChannelLabel(label = '', zliveMap = {}) {
+  const l = label.toLowerCase();
+  const candidates = [];
+  if (l.includes('nbcs bay area') || l.includes('nbc sports bay area')) candidates.push('auto-nbc-sports-bay-area');
+  if (l.includes('nbcs boston') || l.includes('nbc sports boston')) candidates.push('auto-nbc-sports-boston');
+  if (l.includes('nbcs philadelphia') || l.includes('nbc sports philadelphia')) candidates.push('auto-nbc-sports-philadelphia');
+  if (l.includes('sportsnet one')) candidates.push('auto-sportsnet-one');
+  if (l.includes('sportsnet ontario')) candidates.push('auto-sportsnet-ontario');
+  if (l.includes('sportsnet 360')) candidates.push('auto-sportsnet-360');
+  if (l.includes('tsn4') || l.includes('tsn 4')) candidates.push('tsn4');
+  if (l.includes('nhl network')) candidates.push('auto-nhl-network');
+  if (l.includes('nfl network')) candidates.push('auto-nfl-network');
+  if (l.includes('nba tv')) candidates.push('auto-nba-tv');
+  if (l.includes('espn2') || l.includes('espn 2')) candidates.push('auto-espn2');
+  else if (l.includes('espn') && !l.includes('brazil') && !l.includes('argentina') && !l.includes('nl')) candidates.push('auto-espn', 'espn-backup');
+  if (l.includes('cbs usa') || l === 'cbs' || l.includes('cbsny')) candidates.push('auto-cbs');
+  if (l.includes('fox usa') || l === 'fox' || l.includes('foxny')) candidates.push('auto-fox');
+  if (l.includes('nbc usa') || l === 'nbc' || l.includes('nbcny')) candidates.push('auto-nbc');
+  if (l.includes('tnt usa') || l === 'tnt') candidates.push('auto-tnt');
+
+  for (const slug of candidates) {
+    const entry = zliveMap[slug.toLowerCase()];
+    if (entry?.url) return { label: `ZLive ${entry.name || label}`, url: entry.url };
+  }
+  return null;
+}
+
+function scoreSportsChannel(ch) {
+  const l = (ch.label || '').toLowerCase();
+  if (/nfl sunday ticket|nba league pass|nhl gamecenter|nfl redzone/i.test(l)) {
+    return Number(ch.id) < 1000 ? 100 : 92; // Primary dedicated feed first, secondary HD feed next
+  }
+  if (/^(cbs|fox|nbc|espn|abc|tnt|tbs|msg|yes|nesn|spectrum|nbcs|altitude|chicago sports|nhl network|nba tv|tsn|sportsnet)/i.test(l) && !/brazil|argentina|nl|deportes/i.test(l)) {
+    return 85;
+  }
+  if (/sky sports|viaplay|5action|channel 5|bein sports english/i.test(l)) return 75;
+  if (/rds|tva sports/i.test(l)) return 60;
+  if (/event sd/i.test(l)) return 50;
+  if (/backup stream/i.test(l)) return 40;
+  return 10; // Foreign-language feeds kept low priority
+}
+
+// Build exact per-game links (clean ad-free dembed HLS player + verified game broadcasts + SportsOnline + ZLive)
+function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], zliveMap = {}, sportsonlineMatch = null) {
+  const primaryMirror = activeDomain || DL_MIRRORS[0];
+  const cleanBase = embedBase || DEFAULT_DL_EMBED_BASE;
+  const links = [];
+  const seenUrls = new Set();
+
+  const pushLink = (obj) => {
+    if (!obj || !obj.url || seenUrls.has(obj.url)) return;
+    seenUrls.add(obj.url);
+    links.push(obj);
+  };
+
+  if (matchedSchedule && matchedSchedule.channels && matchedSchedule.channels.length > 0) {
+    const sorted = [...matchedSchedule.channels].sort((a, b) => scoreSportsChannel(b) - scoreSportsChannel(a));
+    // Prefer English/dedicated game feeds; fall back to top available if none scored >= 40
+    const englishFeeds = sorted.filter(c => scoreSportsChannel(c) >= 40);
+    const chosen = (englishFeeds.length > 0 ? englishFeeds : sorted).slice(0, 5);
+    const primaryGameCh = chosen[0];
+
+    const labelCounts = {};
+    chosen.forEach((ch) => {
+      labelCounts[ch.label] = (labelCounts[ch.label] || 0) + 1;
+      const suffix = labelCounts[ch.label] > 1 ? ` ${labelCounts[ch.label]}` : '';
+      // Use /stream/stream-{id}.php so browser automatically sends Referer: https://thedaddy.li/ to dembed.st (fixes cross-origin 403!)
+      const streamUrl = `${primaryMirror}/stream/stream-${ch.id}.php`;
+      const watchUrl = `${primaryMirror}/watch.php?id=${ch.id}`;
+      pushLink({
+        label: `${ch.label}${suffix} (HD)`,
+        url: streamUrl,
+        iframeUrl: streamUrl,
+        directUrl: streamUrl,
+        domainGroup: 'daddylive',
+        gameSpecific: true,
+        streamId: ch.id,
+        fallbackDomains: [streamUrl, watchUrl]
+      });
+    });
+
+    // Independent SportsOnline.st match stream if this game is on today's prog.txt
+    if (sportsonlineMatch?.url) {
+      pushLink({
+        label: 'SportsOnline HD',
+        url: sportsonlineMatch.url,
+        iframeUrl: sportsonlineMatch.url,
+        directUrl: sportsonlineMatch.url,
+        domainGroup: 'sportsonline',
+        gameSpecific: true
+      });
+    }
+
+    // Add matching ZLive HD mirror ONLY for a verified broadcast channel actually carrying THIS game
+    for (const ch of chosen) {
+      const zMatch = resolveZliveForChannelLabel(ch.label, zliveMap);
+      if (zMatch) {
+        pushLink({
+          label: `${zMatch.label} (ZLive HD)`,
+          url: zMatch.url,
+          iframeUrl: zMatch.url,
+          directUrl: zMatch.url,
+          domainGroup: 'zlive',
+          gameSpecific: true
+        });
+        break;
+      }
+    }
+
+    // Add multi-tab Watch Page (All 7 Player Backends) + Residential Tunnel for the primary exact game ID
+    const primaryWatchUrl = `${primaryMirror}/watch.php?id=${primaryGameCh.id}`;
+    pushLink({
+      label: `All Servers (#${primaryGameCh.id})`,
+      url: primaryWatchUrl,
+      iframeUrl: primaryWatchUrl,
+      directUrl: primaryWatchUrl,
+      domainGroup: 'daddylive',
+      gameSpecific: true
+    });
+    pushLink({
+      label: 'Residential Tunnel',
+      url: `/api/stream-frame?url=${encodeURIComponent(primaryWatchUrl)}`,
+      iframeUrl: `/api/stream-frame?url=${encodeURIComponent(primaryWatchUrl)}`,
+      directUrl: primaryWatchUrl,
+      isProxy: true,
+      gameSpecific: true
+    });
+
+    return { links, verifiedFeed: primaryGameCh.label, matchVerified: true };
+  }
+
+  // Upcoming national game not yet on today's schedule (e.g. tomorrow's Monday Night Football on ESPN):
+  // NEVER lead with unrelated FAST News/Highlights HLS — lead with the REAL live broadcast channel!
+  const dlStream = `${primaryMirror}/stream/stream-${exactId}.php`;
+  const dlWatch = `${primaryMirror}/watch.php?id=${exactId}`;
+  pushLink({
+    label: `${targetCh.name} Live HD`,
+    url: dlStream,
+    iframeUrl: dlStream,
+    directUrl: dlStream,
+    domainGroup: 'daddylive',
+    fallbackDomains: [dlStream, dlWatch]
+  });
+
+  // Matching ZLive HD Mirror for the national broadcast channel
+  (targetCh.zliveSlugs || []).forEach((zSlug, idx) => {
+    const entry = zliveMap[zSlug.toLowerCase()];
+    const zUrl = entry?.url || `${ZLIVE_MIRRORS[0]}/embed/${zSlug}`;
+    pushLink({
+      label: idx === 0 ? `${targetCh.name} ZLive HD` : `${targetCh.name} ZLive ${idx + 1}`,
+      url: zUrl,
+      iframeUrl: zUrl,
+      directUrl: zUrl,
+      domainGroup: 'zlive'
+    });
+  });
+
+  pushLink({
+    label: `${targetCh.name} All Servers`,
+    url: dlWatch,
+    iframeUrl: dlWatch,
+    directUrl: dlWatch,
+    domainGroup: 'daddylive'
+  });
+
+  // Only include genuine non-FAST live sports HLS feeds (blocks CBS News, FOX Local News, NBC News NOW, ESPN8 Ocho, CBS Sports HQ)
+  const genuineHls = rankHlsItemsByHealth(hlsItems).filter(h => !isFastNewsOrHighlightsHls(h.url, h.label));
+  genuineHls.slice(0, 2).forEach((hlsItem, idx) => {
+    const proxiedUrl = `/api/hls-proxy?url=${encodeURIComponent(hlsItem.url)}`;
+    pushLink({
+      label: hlsItem.label || `${targetCh.name} Direct HLS ${idx + 1}`,
+      url: proxiedUrl,
+      rawUrl: hlsItem.url,
+      iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}`,
+      directUrl: hlsItem.url,
+      isHls: true,
+      health: hlsItem.health || { status: 'ready', latencyMs: null }
+    });
+  });
+
+  pushLink({
+    label: 'Residential Tunnel',
+    url: `/api/stream-frame?url=${encodeURIComponent(dlWatch)}`,
+    iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlWatch)}`,
+    directUrl: dlWatch,
+    isProxy: true
+  });
+
+  return { links, verifiedFeed: targetCh.name, matchVerified: false };
+}
+
 app.get('/api/sports', async (req, res) => {
-  const [{ map, activeDomain }, hlsMap, zlive] = await Promise.all([
+  const [{ map, activeDomain }, hlsMap, zlive, sportsSched] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
-    syncZliveDirectory()
+    syncZliveDirectory(),
+    syncSportsGameSchedule()
   ]);
 
   const espnCh = getChannelBySlug('espn');
@@ -1476,6 +1836,8 @@ app.get('/api/sports', async (req, res) => {
         const home = comp.competitors?.find(c => c.homeAway === 'home');
         const awayName = away?.team?.shortDisplayName || away?.team?.abbreviation || 'Away';
         const homeName = home?.team?.shortDisplayName || home?.team?.abbreviation || 'Home';
+        const awayFull = away?.team?.displayName || awayName;
+        const homeFull = home?.team?.displayName || homeName;
         const awayScore = away?.score || '0';
         const homeScore = home?.score || '0';
         const broadcastNames = (comp.broadcasts || []).flatMap(b => b.names || []);
@@ -1484,6 +1846,19 @@ app.get('/api/sports', async (req, res) => {
         const targetCh = resolveBroadcastChannel(broadcastNames.join(' '), lg.defaultCh);
         const exactId = resolveExactChannelId(targetCh, map);
         const hlsItems = findMatchingHlsList(targetCh, hlsMap);
+        const matchedSched = matchSportsScheduleEvent(lg.sport, awayName, awayFull, homeName, homeFull, sportsSched.events);
+        const soMatch = matchSportsScheduleEvent(lg.sport, awayName, awayFull, homeName, homeFull, sportsSched.sportsonline);
+        const gameStreamInfo = buildSportsGameLinks(
+          matchedSched,
+          targetCh,
+          exactId,
+          activeDomain,
+          sportsSched.embedBase,
+          hlsItems,
+          zlive.map,
+          soMatch
+        );
+
         const periodNum = Number(ev.status?.period || 0);
         const shortDetail = ev.status?.type?.shortDetail || 'Today';
         const aScoreNum = Number(awayScore) || 0;
@@ -1526,14 +1901,62 @@ app.get('/api/sports', async (req, res) => {
           sport: lg.sport,
           network: broadcast,
           channelSlug: targetCh.slug,
+          matchVerified: gameStreamInfo.matchVerified,
+          verifiedFeed: gameStreamInfo.verifiedFeed,
           time: shortDetail,
           title: `${awayName} @ ${homeName}`,
           score: statusState === 'in' ? `${away?.team?.abbreviation} ${awayScore} - ${homeScore} ${home?.team?.abbreviation}` : shortDetail,
-          links: buildChannelLinks(targetCh, exactId, activeDomain, hlsItems, zlive.map)
+          links: gameStreamInfo.links
         });
       }
     } catch (_) {}
   }));
+
+  // Include live NFL RedZone whip-around coverage whenever it is on today's live sports schedule
+  if (sportsSched.redzone && sportsSched.redzone.channels.length > 0) {
+    const anyLiveNfl = liveEvents.some(e => e.sport === 'NFL FOOTBALL' && e.isLive);
+    const rzStreamInfo = buildSportsGameLinks(
+      sportsSched.redzone,
+      espnCh,
+      '667',
+      activeDomain,
+      sportsSched.embedBase,
+      [],
+      zlive.map
+    );
+    liveEvents.unshift({
+      id: 'nfl-redzone',
+      state: anyLiveNfl ? 'in' : 'pre',
+      isLive: anyLiveNfl,
+      period: 0,
+      displayClock: '',
+      awayTeam: 'NFL RedZone',
+      homeTeam: 'Every Touchdown Live',
+      awayAbbr: 'RZ',
+      homeAbbr: 'NFL',
+      awayLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png',
+      homeLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png',
+      awayRecord: '7 Hours',
+      homeRecord: 'Commercial-Free',
+      awayLinescores: [],
+      homeLinescores: [],
+      venue: 'NFL RedZone Whip-Around',
+      awayScore: 0,
+      homeScore: 0,
+      scoreDiff: 0,
+      isOvertime: false,
+      isCloseLate: false,
+      sport: 'NFL FOOTBALL',
+      network: 'NFL RedZone',
+      channelSlug: 'espn',
+      matchVerified: true,
+      verifiedFeed: 'NFL RedZone',
+      time: anyLiveNfl ? 'LIVE • Whip-Around' : 'Sunday 1:00 PM ET',
+      title: 'NFL RedZone — Live Whip-Around',
+      score: anyLiveNfl ? 'LIVE • REDZONE' : 'NFL REDZONE',
+      links: rzStreamInfo.links
+    });
+  }
 
   liveEvents.sort((a, b) => Number(b.isLive) - Number(a.isLive));
 
@@ -1541,10 +1964,11 @@ app.get('/api/sports', async (req, res) => {
 
   const makeFallback = (id, sport, network, time, title, score, chObj, extra = {}) => {
     const exactId = resolveExactChannelId(chObj, map);
+    const info = buildSportsGameLinks(null, chObj, exactId, activeDomain, sportsSched.embedBase, findMatchingHlsList(chObj, hlsMap), zlive.map);
     return {
       id, state: 'in', isLive: true, period: 3, displayClock: '04:12', scoreDiff: 3, isOvertime: false, isCloseLate: false,
-      sport, network, channelSlug: chObj.slug, time, title, score, ...extra,
-      links: buildChannelLinks(chObj, exactId, activeDomain, findMatchingHlsList(chObj, hlsMap), zlive.map)
+      sport, network, channelSlug: chObj.slug, matchVerified: false, verifiedFeed: chObj.name, time, title, score, ...extra,
+      links: info.links
     };
   };
 
