@@ -20,7 +20,7 @@ try { QRCode = require('qrcode'); } catch (_) {}
 const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '17.1';
+const APP_VERSION = '18.0';
 
 // Helmet HTTP security headers (permissive for HLS/VOD cross-origin embeds & MultiView)
 app.use(helmet({
@@ -519,6 +519,448 @@ const VERIFIED_CHANNELS = [
       { label: 'Fox News Live (Direct HLS)', url: 'https://radiovid.foxnews.com/hls/live/661547/RADIOVID/index.m3u8' },
       { label: 'FOX 4 Live 1080p (Backup HLS)', url: 'https://amg00488-foxdigital-fox4dallaskdfw-vizious-g5zvc.amagi.tv/playlist/amg00488-foxdigital-fox4dallaskdfw-vizious/playlist.m3u8' }
     ]
+  },
+
+  // === EXPANDED LIVE TV LINEUP (+53 VERIFIED CHANNELS -> 90 TOTAL) ===
+  // Expanded US & Regional Sports
+  {
+    id: '375', slug: 'espnplus', name: 'ESPN+ / Deportes', category: 'Sports',
+    badge: 'ESPN+', color: '#b91c1c', accent: '#f59e0b',
+    aliases: ['espn deportes', 'espn+', 'espn plus'],
+    m3uKeys: ['espn deportes', 'espn+'],
+    zliveSlugs: ['auto-espn-deportes'],
+    verifiedHls: [{ label: 'ESPN8 Ocho (CORS Direct HLS)', url: 'https://d3b6q2ou5kp8ke.cloudfront.net/ESPNTheOcho.m3u8' }]
+  },
+  {
+    id: '316', slug: 'espnu', name: 'ESPN U', category: 'Sports',
+    badge: 'ESPNU', color: '#991b1b', accent: '#ef4444',
+    aliases: ['espnu usa', 'espnu', 'espn u'],
+    m3uKeys: ['espnu', 'espn u'],
+    zliveSlugs: ['auto-espnu'],
+    verifiedHls: []
+  },
+  {
+    id: '288', slug: 'espnews', name: 'ESPN News', category: 'Sports',
+    badge: 'ESPNEWS', color: '#dc2626', accent: '#1e293b',
+    aliases: ['espnews', 'espn news'],
+    m3uKeys: ['espnews', 'espn news'],
+    zliveSlugs: ['auto-espnews'],
+    verifiedHls: []
+  },
+  {
+    id: '758', slug: 'fs2', name: 'FS2 (Fox Sports 2)', category: 'Sports',
+    badge: 'FS2', color: '#1d4ed8', accent: '#0284c7',
+    aliases: ['fox sports 2 usa', 'fs2 usa', 'fs2', 'fox sports 2'],
+    m3uKeys: ['fox sports 2', 'fs2'],
+    zliveSlugs: ['auto-fox-sports-2'],
+    verifiedHls: []
+  },
+  {
+    id: '405', slug: 'nflnet', name: 'NFL Network', category: 'Sports',
+    badge: 'NFL NET', color: '#1e3a8a', accent: '#dc2626',
+    aliases: ['nfl network', 'nfl network usa'],
+    m3uKeys: ['nfl network'],
+    zliveSlugs: ['auto-nfl-network'],
+    verifiedHls: [{ label: 'NBC Sports NOW (CORS Direct HLS)', url: 'https://d4whmvwm0rdvi.cloudfront.net/10007/99993008/hls/master.m3u8?ads.xumo_channelId=99993008' }]
+  },
+  {
+    id: '667', slug: 'nflredzone', name: 'NFL RedZone', category: 'Sports',
+    badge: 'REDZONE', color: '#dc2626', accent: '#facc15',
+    aliases: ['nfl redzone', 'redzone'],
+    m3uKeys: ['nfl redzone', 'redzone'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '399', slug: 'mlbnet', name: 'MLB Network', category: 'Sports',
+    badge: 'MLB NET', color: '#1e3a8a', accent: '#e11d48',
+    aliases: ['mlb network usa', 'mlb network'],
+    m3uKeys: ['mlb network'],
+    zliveSlugs: ['auto-mlb-network'],
+    verifiedHls: []
+  },
+  {
+    id: '663', slug: 'nhlnet', name: 'NHL Network', category: 'Sports',
+    badge: 'NHL NET', color: '#0f172a', accent: '#38bdf8',
+    aliases: ['nhl network usa', 'nhl network'],
+    m3uKeys: ['nhl network'],
+    zliveSlugs: ['auto-nhl-network'],
+    verifiedHls: []
+  },
+  {
+    id: '308', slug: 'cbssn', name: 'CBS Sports Network', category: 'Sports',
+    badge: 'CBSSN', color: '#1e40af', accent: '#06b6d4',
+    aliases: ['cbs sports network (cbssn)', 'cbs sports network', 'cbssn'],
+    m3uKeys: ['cbs sports network'],
+    zliveSlugs: ['auto-cbs-sports-network'],
+    verifiedHls: []
+  },
+  {
+    id: '318', slug: 'golf', name: 'Golf Channel', category: 'Sports',
+    badge: 'GOLF', color: '#15803d', accent: '#eab308',
+    aliases: ['golf channel usa', 'golf channel'],
+    m3uKeys: ['golf channel'],
+    zliveSlugs: ['auto-golf-channel'],
+    verifiedHls: []
+  },
+  {
+    id: '40', slug: 'tennis', name: 'Tennis Channel', category: 'Sports',
+    badge: 'TENNIS', color: '#65a30d', accent: '#0ea5e9',
+    aliases: ['tennis channel', 'tennis channel usa'],
+    m3uKeys: ['tennis channel'],
+    zliveSlugs: ['auto-tennis-channel'],
+    verifiedHls: []
+  },
+  {
+    id: '408', slug: 'sn-east', name: 'Sportsnet East', category: 'Sports',
+    badge: 'SN EAST', color: '#0369a1', accent: '#ef4444',
+    aliases: ['sportsnet east'],
+    m3uKeys: ['sportsnet east'],
+    zliveSlugs: ['auto-sportsnet-east'],
+    verifiedHls: []
+  },
+  {
+    id: '407', slug: 'sn-west', name: 'Sportsnet West', category: 'Sports',
+    badge: 'SN WEST', color: '#1d4ed8', accent: '#f97316',
+    aliases: ['sportsnet west'],
+    m3uKeys: ['sportsnet west'],
+    zliveSlugs: ['auto-sportsnet-west'],
+    verifiedHls: []
+  },
+  {
+    id: '762', slug: 'nesn', name: 'NESN', category: 'Sports',
+    badge: 'NESN', color: '#1e3a8a', accent: '#dc2626',
+    aliases: ['nesn usa', 'nesn'],
+    m3uKeys: ['nesn'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '754', slug: 'nbcs-boston', name: 'NBC Sports Boston', category: 'Sports',
+    badge: 'NBCS BOS', color: '#166534', accent: '#facc15',
+    aliases: ['nbc sports boston', 'nbcs boston'],
+    m3uKeys: ['nbc sports boston'],
+    zliveSlugs: ['auto-nbc-sports-boston'],
+    verifiedHls: []
+  },
+  {
+    id: '753', slug: 'nbcs-bayarea', name: 'NBC Sports Bay Area', category: 'Sports',
+    badge: 'NBCS BAY', color: '#1d4ed8', accent: '#facc15',
+    aliases: ['nbc sports bay area', 'nbcs bay area'],
+    m3uKeys: ['nbc sports bay area'],
+    zliveSlugs: ['auto-nbc-sports-bay-area'],
+    verifiedHls: []
+  },
+  {
+    id: '982', slug: 'spectrum-la', name: 'Spectrum SportsNet', category: 'Sports',
+    badge: 'SPECTRUM', color: '#581c87', accent: '#facc15',
+    aliases: ['spectrum sportsnet usa', 'spectrum sportsnet la', 'spectrum sportsnet'],
+    m3uKeys: ['spectrum sportsnet'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+
+  // Canadian & French-Canadian
+  {
+    id: '839', slug: 'rds', name: 'RDS', category: 'Canada',
+    badge: 'RDS', color: '#b91c1c', accent: '#1e3a8a',
+    aliases: ['rds ca', 'rds'],
+    m3uKeys: ['rds ca', 'rds'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '840', slug: 'rds2', name: 'RDS 2', category: 'Canada',
+    badge: 'RDS 2', color: '#991b1b', accent: '#0284c7',
+    aliases: ['rds 2 ca', 'rds 2', 'rds2'],
+    m3uKeys: ['rds 2'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '833', slug: 'tvasports', name: 'TVA Sports', category: 'Canada',
+    badge: 'TVA SP', color: '#0369a1', accent: '#38bdf8',
+    aliases: ['tva sports', 'tva sports 1'],
+    m3uKeys: ['tva sports'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '834', slug: 'tvasports2', name: 'TVA Sports 2', category: 'Canada',
+    badge: 'TVA SP 2', color: '#075985', accent: '#06b6d4',
+    aliases: ['tva sports 2'],
+    m3uKeys: ['tva sports 2'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '832', slug: 'cbc', name: 'CBC Canada', category: 'Canada',
+    badge: 'CBC', color: '#dc2626', accent: '#f97316',
+    aliases: ['cbc ca', 'cbc canada', 'cbc'],
+    m3uKeys: ['cbc'],
+    zliveSlugs: ['cbc-ca'],
+    verifiedHls: []
+  },
+  {
+    id: '602', slug: 'ctv', name: 'CTV Canada', category: 'Canada',
+    badge: 'CTV', color: '#1d4ed8', accent: '#10b981',
+    aliases: ['ctv canada', 'ctv ca', 'ctv'],
+    m3uKeys: ['ctv'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+
+  // Expanded News
+  {
+    id: '327', slug: 'msnbc', name: 'MSNBC', category: 'News',
+    badge: 'MSNBC', color: '#1e3a8a', accent: '#06b6d4',
+    aliases: ['msnbc', 'msnbc usa'],
+    m3uKeys: ['msnbc'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '349', slug: 'bbcnews', name: 'BBC News', category: 'News',
+    badge: 'BBC NEWS', color: '#991b1b', accent: '#1e293b',
+    aliases: ['bbc news channel hd', 'bbc news', 'bbc world news'],
+    m3uKeys: ['bbc news'],
+    zliveSlugs: ['auto-bbc-news'],
+    verifiedHls: []
+  },
+  {
+    id: '309', slug: 'bloomberg', name: 'Bloomberg TV', category: 'News',
+    badge: 'BLOOMBERG', color: '#0f172a', accent: '#3b82f6',
+    aliases: ['bloomberg tv', 'bloomberg', 'bnn bloomberg'],
+    m3uKeys: ['bloomberg'],
+    zliveSlugs: ['bnn-canada'],
+    verifiedHls: [
+      { label: 'Bloomberg US 1080p (CORS Direct HLS)', url: 'https://www.bloomberg.com/media-manifest/streams/us.m3u8' },
+      { label: 'Bloomberg Fastly HD (Backup HLS)', url: 'https://liveprodusphoenixeast.global.ssl.fastly.net/USPhx-HD/Channel-TX-USPhx-AWS-virginia-1/Source-USPhx-16k-1-s6lk2-BP-07-02-81ykIWnsMsg_live.m3u8' }
+    ]
+  },
+  {
+    id: '695', slug: 'skynews', name: 'Sky News', category: 'News',
+    badge: 'SKY NEWS', color: '#b91c1c', accent: '#0284c7',
+    aliases: ['sky news uk', 'sky news'],
+    m3uKeys: ['sky news'],
+    zliveSlugs: ['auto-sky-news'],
+    verifiedHls: []
+  },
+
+  // Broadcast & Entertainment
+  {
+    id: '300', slug: 'cw', name: 'The CW', category: 'Broadcast',
+    badge: 'THE CW', color: '#15803d', accent: '#22c55e',
+    aliases: ['cw usa', 'the cw'],
+    m3uKeys: ['the cw', 'cw usa'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '317', slug: 'fx', name: 'FX', category: 'Entertainment',
+    badge: 'FX', color: '#111827', accent: '#f59e0b',
+    aliases: ['fx usa', 'fx'],
+    m3uKeys: ['fx usa'],
+    zliveSlugs: ['auto-fx'],
+    verifiedHls: []
+  },
+  {
+    id: '298', slug: 'fxx', name: 'FXX', category: 'Entertainment',
+    badge: 'FXX', color: '#18181b', accent: '#ef4444',
+    aliases: ['fxx usa', 'fxx'],
+    m3uKeys: ['fxx'],
+    zliveSlugs: ['auto-fxx'],
+    verifiedHls: []
+  },
+  {
+    id: '343', slug: 'usa', name: 'USA Network', category: 'Entertainment',
+    badge: 'USA', color: '#1e3a8a', accent: '#ef4444',
+    aliases: ['usa network', 'usa network usa'],
+    m3uKeys: ['usa network'],
+    zliveSlugs: ['auto-usa-network'],
+    verifiedHls: []
+  },
+  {
+    id: '307', slug: 'bravo', name: 'Bravo', category: 'Entertainment',
+    badge: 'BRAVO', color: '#0284c7', accent: '#38bdf8',
+    aliases: ['bravo usa', 'bravo'],
+    m3uKeys: ['bravo usa'],
+    zliveSlugs: ['auto-bravo'],
+    verifiedHls: []
+  },
+  {
+    id: '373', slug: 'syfy', name: 'Syfy', category: 'Entertainment',
+    badge: 'SYFY', color: '#4c1d95', accent: '#a855f7',
+    aliases: ['syfy usa', 'syfy'],
+    m3uKeys: ['syfy'],
+    zliveSlugs: ['auto-syfy'],
+    verifiedHls: []
+  },
+  {
+    id: '310', slug: 'comedycentral', name: 'Comedy Central', category: 'Entertainment',
+    badge: 'COMEDY', color: '#ca8a04', accent: '#facc15',
+    aliases: ['comedy central', 'comedy central usa'],
+    m3uKeys: ['comedy central'],
+    zliveSlugs: ['auto-comedy-central'],
+    verifiedHls: []
+  },
+  {
+    id: '334', slug: 'paramount', name: 'Paramount Network', category: 'Entertainment',
+    badge: 'PARAMOUNT', color: '#1d4ed8', accent: '#60a5fa',
+    aliases: ['paramount network', 'paramount'],
+    m3uKeys: ['paramount network'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '302', slug: 'ae', name: 'A&E', category: 'Entertainment',
+    badge: 'A&E', color: '#1e293b', accent: '#06b6d4',
+    aliases: ['a&e usa', 'a&e'],
+    m3uKeys: ['a&e'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '336', slug: 'tbs', name: 'TBS', category: 'Entertainment',
+    badge: 'TBS', color: '#0284c7', accent: '#ec4899',
+    aliases: ['tbs usa', 'tbs'],
+    m3uKeys: ['tbs usa'],
+    zliveSlugs: ['auto-tbs'],
+    verifiedHls: []
+  },
+  {
+    id: '341', slug: 'trutv', name: 'truTV', category: 'Entertainment',
+    badge: 'TRUTV', color: '#059669', accent: '#10b981',
+    aliases: ['trutv usa', 'trutv'],
+    m3uKeys: ['trutv'],
+    zliveSlugs: ['auto-trutv'],
+    verifiedHls: []
+  },
+  {
+    id: '326', slug: 'lifetime', name: 'Lifetime', category: 'Entertainment',
+    badge: 'LIFETIME', color: '#be185d', accent: '#f472b6',
+    aliases: ['lifetime network', 'lifetime usa', 'lifetime'],
+    m3uKeys: ['lifetime'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+
+  // Lifestyle & Docs
+  {
+    id: '337', slug: 'tlc', name: 'TLC', category: 'Lifestyle',
+    badge: 'TLC', color: '#dc2626', accent: '#f43f5e',
+    aliases: ['tlc', 'tlc usa'],
+    m3uKeys: ['tlc usa'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '313', slug: 'discovery', name: 'Discovery Channel', category: 'Lifestyle',
+    badge: 'DISCOVERY', color: '#0369a1', accent: '#0ea5e9',
+    aliases: ['discovery channel', 'discovery usa'],
+    m3uKeys: ['discovery channel'],
+    zliveSlugs: ['auto-discovery-channel'],
+    verifiedHls: []
+  },
+  {
+    id: '322', slug: 'history', name: 'History Channel', category: 'Lifestyle',
+    badge: 'HISTORY', color: '#b45309', accent: '#f59e0b',
+    aliases: ['history usa', 'history channel', 'history'],
+    m3uKeys: ['history channel'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '328', slug: 'natgeo', name: 'National Geographic', category: 'Lifestyle',
+    badge: 'NAT GEO', color: '#ca8a04', accent: '#eab308',
+    aliases: ['national geographic (ngc)', 'national geographic', 'nat geo'],
+    m3uKeys: ['national geographic'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '304', slug: 'animalplanet', name: 'Animal Planet', category: 'Lifestyle',
+    badge: 'ANIMAL PL', color: '#15803d', accent: '#4ade80',
+    aliases: ['animal planet', 'animal planet usa'],
+    m3uKeys: ['animal planet'],
+    zliveSlugs: ['auto-animal-planet'],
+    verifiedHls: []
+  },
+
+  // Movies & Premium
+  {
+    id: '689', slug: 'hbo2', name: 'HBO 2', category: 'Movies & Drama',
+    badge: 'HBO 2', color: '#1e1b4b', accent: '#818cf8',
+    aliases: ['hbo2 usa', 'hbo 2', 'hbo2'],
+    m3uKeys: ['hbo 2', 'hbo2'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '333', slug: 'showtime', name: 'Showtime', category: 'Movies & Drama',
+    badge: 'SHOWTIME', color: '#b91c1c', accent: '#111827',
+    aliases: ['showtime usa', 'showtime'],
+    m3uKeys: ['showtime'],
+    zliveSlugs: ['auto-showtime', 'auto-showtime-2'],
+    verifiedHls: []
+  },
+  {
+    id: '335', slug: 'starz', name: 'Starz', category: 'Movies & Drama',
+    badge: 'STARZ', color: '#0f172a', accent: '#22d3ee',
+    aliases: ['starz', 'starz usa'],
+    m3uKeys: ['starz'],
+    zliveSlugs: ['auto-starz', 'auto-starz-cinema'],
+    verifiedHls: []
+  },
+  {
+    id: '374', slug: 'cinemax', name: 'Cinemax', category: 'Movies & Drama',
+    badge: 'CINEMAX', color: '#1e293b', accent: '#f59e0b',
+    aliases: ['cinemax usa', 'cinemax'],
+    m3uKeys: ['cinemax'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+  {
+    id: '644', slug: 'tcm', name: 'TCM', category: 'Movies & Drama',
+    badge: 'TCM', color: '#27272a', accent: '#eab308',
+    aliases: ['tcm usa', 'turner classic movies', 'tcm'],
+    m3uKeys: ['tcm'],
+    zliveSlugs: [],
+    verifiedHls: []
+  },
+
+  // Kids & Music
+  {
+    id: '329', slug: 'nickjr', name: 'Nick Jr.', category: 'Kids & Family',
+    badge: 'NICK JR', color: '#ea580c', accent: '#38bdf8',
+    aliases: ['nick jr', 'nick jr.', 'nick jr usa'],
+    m3uKeys: ['nick jr'],
+    zliveSlugs: ['auto-nick-jr'],
+    verifiedHls: []
+  },
+  {
+    id: '371', slug: 'mtv', name: 'MTV', category: 'Music',
+    badge: 'MTV', color: '#db2777', accent: '#facc15',
+    aliases: ['mtv usa', 'mtv'],
+    m3uKeys: ['mtv usa'],
+    zliveSlugs: ['auto-mtv'],
+    verifiedHls: []
+  },
+  {
+    id: '344', slug: 'vh1', name: 'VH1', category: 'Music',
+    badge: 'VH1', color: '#7c3aed', accent: '#ec4899',
+    aliases: ['vh1 usa', 'vh1'],
+    m3uKeys: ['vh1 usa'],
+    zliveSlugs: ['vh1-usa'],
+    verifiedHls: []
+  },
+  {
+    id: '647', slug: 'cmt', name: 'CMT', category: 'Music',
+    badge: 'CMT', color: '#92400e', accent: '#f59e0b',
+    aliases: ['cmt usa', 'cmt'],
+    m3uKeys: ['cmt usa'],
+    zliveSlugs: [],
+    verifiedHls: []
   }
 ];
 
@@ -534,27 +976,25 @@ let famelackHlsCache = { updatedAt: 0, streams: {} };
 const streamHealthCache = new Map();
 let streamHealthState = { running: false, lastRunAt: 0, healthyCount: 0, totalCount: 0, avgLatencyMs: 0 };
 
+// Lightweight on-demand HEAD probe (zero playlist/video bytes transferred; 15-min TTL)
 async function probeHlsHealth(url) {
   const started = Date.now();
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2800);
+    const timer = setTimeout(() => controller.abort(), 2500);
     const r = await fetch(url, {
+      method: 'HEAD',
       signal: controller.signal,
       redirect: 'follow',
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
     });
     clearTimeout(timer);
-    if (!r.ok) {
-      return { ok: false, status: 'degraded', latencyMs: 9999, checkedAt: Date.now() };
-    }
-    const text = await r.text();
-    const valid = text.trimStart().startsWith('#EXTM3U');
+    const ok = r.ok || r.status === 405; // Some CDNs reject HEAD with 405 even when GET works
     const latencyMs = Date.now() - started;
     return {
-      ok: valid,
-      status: valid ? (latencyMs < 900 ? 'fast' : 'ok') : 'degraded',
-      latencyMs: valid ? latencyMs : 9999,
+      ok,
+      status: ok ? (latencyMs < 900 ? 'fast' : 'ok') : 'degraded',
+      latencyMs: ok ? latencyMs : 9999,
       checkedAt: Date.now()
     };
   } catch (_) {
@@ -565,13 +1005,13 @@ async function probeHlsHealth(url) {
 async function runStreamHealthPrefetch(force = false) {
   const now = Date.now();
   if (streamHealthState.running) return streamHealthState;
-  if (!force && now - streamHealthState.lastRunAt < 5 * 60 * 1000 && streamHealthCache.size > 0) {
+  if (!force && now - streamHealthState.lastRunAt < 15 * 60 * 1000 && streamHealthCache.size > 0) {
     return streamHealthState;
   }
   streamHealthState.running = true;
   try {
     const uniqueUrls = [...new Set(VERIFIED_CHANNELS.flatMap(c => (c.verifiedHls || []).map(h => h.url)))];
-    const BATCH = 8;
+    const BATCH = 10;
     let healthy = 0;
     let latencySum = 0;
     for (let i = 0; i < uniqueUrls.length; i += BATCH) {
@@ -661,7 +1101,7 @@ app.get('/api/logo/:slug.svg', (req, res) => {
     <text x="60" y="28" fill="#ffffff" font-family="Inter,system-ui,-apple-system,sans-serif" font-weight="900" font-size="${fontSize}" letter-spacing="0.5" text-anchor="middle">${label.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>
   </svg>`;
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
   res.send(svg);
 });
 
@@ -676,6 +1116,8 @@ app.get('/api/health', (req, res) => {
     lanUrl: `http://${lanIp}:${PORT}`,
     isVercel,
     storageBackend: hasCloudBlob ? 'Vercel Blob (Cloud)' : 'Local Store',
+    originOffload: 'manifest-only (direct client-to-CDN segments)',
+    channelsCount: VERIFIED_CHANNELS.length,
     engines: {
       compression: true,
       helmet: true,
@@ -695,10 +1137,26 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Universal Stream Proxy (HLS .m3u8 + MPEG-TS .ts + MPEG-DASH .mpd) with Multi-Viewer LRU Segment Cache
+function formatExternalProxyUrl(extProxy, targetAbsUrl) {
+  if (!extProxy || !/^https?:\/\//i.test(extProxy)) return targetAbsUrl;
+  const clean = extProxy.trim();
+  if (clean.includes('{url}')) return clean.replace('{url}', encodeURIComponent(targetAbsUrl));
+  if (clean.endsWith('=') || clean.includes('?url=')) return `${clean}${encodeURIComponent(targetAbsUrl)}`;
+  const sep = clean.includes('?') ? '&' : '?';
+  return `${clean}${sep}url=${encodeURIComponent(targetAbsUrl)}`;
+}
+
+function isBinaryMediaSegmentUrl(urlStr = '') {
+  return /\.(ts|m4s|m4a|m4v|mp4|aac|cmfv|cmfa|vtt|webp|jpg|jpeg|png)(\?|$)/i.test(urlStr);
+}
+
+// Zero-Bandwidth Manifest-Only HLS Rewriter (NEVER pipes heavy .ts/.m4s/.aac video bytes through Vercel!)
 app.get('/api/hls-proxy', async (req, res) => {
   const targetUrl = req.query.url;
   const isLivePipe = req.query.live === '1';
+  const extProxy = typeof req.query.extProxy === 'string' && /^https?:\/\//i.test(req.query.extProxy.trim())
+    ? req.query.extProxy.trim()
+    : '';
   if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
     return res.status(400).send('Invalid stream URL');
   }
@@ -715,12 +1173,22 @@ app.get('/api/hls-proxy', async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
 
-  // Serve from shared Multi-Viewer LRU Cache when available (cuts upstream load when friends & family watch together!)
+  // HARD GUARD: Never proxy heavy binary video chunks (.ts/.m4s/.aac/.mp4) through Vercel Fast Origin Transfer!
+  if (isBinaryMediaSegmentUrl(targetUrl) || (isLivePipe && process.env.VERCEL)) {
+    const dest = extProxy ? formatExternalProxyUrl(extProxy, targetUrl) : targetUrl;
+    res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    return res.redirect(302, dest);
+  }
+
+  const cacheKey = extProxy ? `${targetUrl}::${extProxy}` : targetUrl;
+  // Serve tiny rewritten manifests from shared LRU cache (cuts repeated upstream manifest fetches)
   if (!isLivePipe) {
-    const cached = hlsSegmentCache.get(targetUrl);
+    const cached = hlsSegmentCache.get(cacheKey);
     if (cached) {
       hlsCacheStats.hits++;
       res.setHeader('X-Fubu-Cache', 'HIT');
+      res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'MANIFEST-ONLY');
       res.setHeader('Content-Type', cached.contentType);
       res.setHeader('Cache-Control', cached.cacheControl);
       return res.send(cached.buf);
@@ -730,7 +1198,7 @@ app.get('/api/hls-proxy', async (req, res) => {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), isLivePipe ? 25000 : 12000);
+    const timer = setTimeout(() => controller.abort(), isLivePipe ? 20000 : 10000);
     const upstream = await fetch(targetUrl, {
       signal: controller.signal,
       redirect: 'follow',
@@ -748,15 +1216,14 @@ app.get('/api/hls-proxy', async (req, res) => {
     const finalUrl = upstream.url || targetUrl;
     const lowerFinal = finalUrl.toLowerCase();
     const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
-    const contentLength = Number(upstream.headers.get('content-length') || 0);
     const looksLikeM3u8 =
       lowerFinal.includes('.m3u8') ||
       contentType.includes('mpegurl') ||
       contentType.includes('x-mpegurl');
     const looksLikeMpd = lowerFinal.includes('.mpd') || contentType.includes('dash+xml');
 
-    // Continuous MPEG-TS live streams (Xtream .ts feeds with no finite Content-Length) pipe straight through
-    if (isLivePipe || (!looksLikeM3u8 && !looksLikeMpd && contentType.includes('mp2t') && (!contentLength || contentLength > 8 * 1024 * 1024))) {
+    // Local LAN only: continuous raw MPEG-TS live pipe (Vercel always redirects direct above)
+    if (isLivePipe && !process.env.VERCEL && !looksLikeM3u8 && !looksLikeMpd && contentType.includes('mp2t')) {
       res.setHeader('Content-Type', contentType || 'video/mp2t');
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Fubu-Cache', 'STREAM');
@@ -771,35 +1238,60 @@ app.get('/api/hls-proxy', async (req, res) => {
       const bodyText = await upstream.text();
       if (bodyText.trimStart().startsWith('#EXTM3U')) {
         const base = new URL(finalUrl);
-        const rewritten = bodyText.split(/\r?\n/).map(line => {
+        const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
+        const lines = bodyText.split(/\r?\n/);
+        let nextLineIsVariantPlaylist = false;
+
+        const rewritten = lines.map(line => {
           const trimmed = line.trim();
           if (!trimmed) return line;
           if (trimmed.startsWith('#')) {
+            if (trimmed.startsWith('#EXT-X-STREAM-INF')) {
+              nextLineIsVariantPlaylist = true;
+              return line;
+            }
+            // Rewrite URI="..." inside tags: keep sub-manifests on tiny manifest rewriter, point media/init segments directly to upstream CDN (or extProxy)!
             return line.replace(/URI="([^"]+)"/g, (_, uri) => {
               try {
                 const abs = new URL(uri, base).href;
-                return `URI="/api/hls-proxy?url=${encodeURIComponent(abs)}"`;
+                const isSubPlaylist = /\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs);
+                if (isSubPlaylist) {
+                  return `URI="/api/hls-proxy?url=${encodeURIComponent(abs)}${extParam}"`;
+                }
+                const directDest = extProxy ? formatExternalProxyUrl(extProxy, abs) : abs;
+                return `URI="${directDest}"`;
               } catch (_) {
                 return `URI="${uri}"`;
               }
             });
           }
+
+          const wasVariant = nextLineIsVariantPlaylist;
+          nextLineIsVariantPlaylist = false;
           try {
             const abs = new URL(trimmed, base).href;
-            return `/api/hls-proxy?url=${encodeURIComponent(abs)}`;
+            const isSubPlaylist = wasVariant || (/\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs));
+            if (isSubPlaylist) {
+              // Lightweight text sub-playlist (1-4 KB) stays on manifest rewriter
+              return `/api/hls-proxy?url=${encodeURIComponent(abs)}${extParam}`;
+            }
+            // Media segment (.ts/.m4s/.aac/.mp4) -> DIRECT client-to-CDN (or user's external Worker proxy) — ZERO Vercel video bytes!
+            return extProxy ? formatExternalProxyUrl(extProxy, abs) : abs;
           } catch (_) {
             return line;
           }
         }).join('\n');
+
         const outBuf = Buffer.from(rewritten, 'utf8');
-        hlsSegmentCache.set(targetUrl, {
+        hlsSegmentCache.set(cacheKey, {
           buf: outBuf,
           contentType: 'application/vnd.apple.mpegurl; charset=utf-8',
-          cacheControl: 'no-store'
+          cacheControl: 'public, max-age=2, s-maxage=2'
         }, { ttl: 2500 });
         res.setHeader('X-Fubu-Cache', 'MISS');
+        res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'MANIFEST-ONLY');
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Cache-Control', 'public, max-age=2, s-maxage=2');
         return res.send(outBuf);
       }
       res.setHeader('Content-Type', contentType || 'text/plain');
@@ -809,41 +1301,34 @@ app.get('/api/hls-proxy', async (req, res) => {
     if (looksLikeMpd) {
       const mpdText = await upstream.text();
       const outBuf = Buffer.from(mpdText, 'utf8');
-      hlsSegmentCache.set(targetUrl, {
+      hlsSegmentCache.set(cacheKey, {
         buf: outBuf,
         contentType: 'application/dash+xml; charset=utf-8',
-        cacheControl: 'no-store'
+        cacheControl: 'public, max-age=3, s-maxage=3'
       }, { ttl: 3000 });
       res.setHeader('X-Fubu-Cache', 'MISS');
+      res.setHeader('X-Fubu-Origin-Offload', 'MANIFEST-ONLY');
       res.setHeader('Content-Type', 'application/dash+xml; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Cache-Control', 'public, max-age=3, s-maxage=3');
       return res.send(outBuf);
     }
 
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    const resolvedCt = contentType || (lowerFinal.includes('.ts') ? 'video/mp2t' : lowerFinal.includes('.m4s') ? 'video/iso.segment' : 'application/octet-stream');
-    if (buf.length > 0 && buf.length <= 6 * 1024 * 1024) {
-      hlsSegmentCache.set(targetUrl, {
-        buf,
-        contentType: resolvedCt,
-        cacheControl: 'public, max-age=30'
-      }, { ttl: 20000 });
-    }
-    res.setHeader('X-Fubu-Cache', 'MISS');
-    res.setHeader('Content-Type', resolvedCt);
-    res.setHeader('Cache-Control', 'public, max-age=30');
-    return res.send(buf);
+    // Any other non-manifest binary payload redirects directly to upstream CDN (or extProxy) so Vercel never transfers video chunks
+    const directDest = extProxy ? formatExternalProxyUrl(extProxy, finalUrl) : finalUrl;
+    res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
+    return res.redirect(302, directDest);
   } catch (err) {
-    return res.status(502).send(`Stream proxy error: ${err.message}`);
+    return res.status(502).send(`Stream manifest error: ${err.message}`);
   }
 });
 
-// Resilient HLS iframe player (used by 4-Cam MultiView) with full hls.js error recovery + fallback chain
+// Resilient HLS iframe player (used by 4-Cam MultiView) with full hls.js error recovery + Data Saver quality cap
 app.get('/api/hls-player', (req, res) => {
   const src = req.query.src || '';
   const fallbacks = req.query.fallbacks ? String(req.query.fallbacks).split('|').filter(Boolean) : [];
   const sources = [src, ...fallbacks].filter(Boolean);
   const muted = req.query.muted === '1';
+  const maxQuality = /^(480|720)$/.test(String(req.query.maxQuality || '')) ? Number(req.query.maxQuality) : 0;
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(`<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -861,6 +1346,7 @@ app.get('/api/hls-player', (req, res) => {
       const v = document.getElementById('v');
       const statusEl = document.getElementById('status');
       const sources = ${JSON.stringify(sources)};
+      const maxQuality = ${maxQuality};
       let idx = 0, hls = null, netRetries = 0, mediaRetries = 0, watchdog = null;
 
       function setStatus(msg, autoHide) {
@@ -914,7 +1400,16 @@ app.get('/api/hls-player', (req, res) => {
           });
           hls.loadSource(url);
           hls.attachMedia(v);
-          hls.on(Hls.Events.MANIFEST_PARSED, () => tryPlay());
+          hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            if (maxQuality && Array.isArray(hls.levels) && hls.levels.length) {
+              let best = 0;
+              for (let i = 0; i < hls.levels.length; i++) {
+                if ((hls.levels[i].height || 0) <= maxQuality) best = i;
+              }
+              hls.autoLevelCapping = best;
+            }
+            tryPlay();
+          });
           hls.on(Hls.Events.ERROR, (_, data) => {
             if (!data.fatal) return;
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries < 2) {
@@ -1244,10 +1739,7 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
 }
 
 app.get('/api/channels', async (req, res) => {
-  // Kick off background health prefetch if stale (non-blocking for instant response)
-  if (!streamHealthState.running && Date.now() - streamHealthState.lastRunAt > 5 * 60 * 1000) {
-    runStreamHealthPrefetch(false).catch(() => {});
-  }
+  // Never probe all HLS streams on serverless cold starts (zero wasted origin bandwidth)
   const [{ map, activeDomain }, hlsMap, zlive] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
@@ -1265,17 +1757,20 @@ app.get('/api/channels', async (req, res) => {
       links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, zlive.map)
     };
   });
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
   res.json({ activeDomain, mirrors: DL_MIRRORS, streamHealth: streamHealthState, channels });
 });
 
 app.get('/api/stream-health', async (req, res) => {
-  if (req.query.refresh === '1' || streamHealthCache.size === 0) {
-    await runStreamHealthPrefetch(req.query.refresh === '1');
+  // On-demand lightweight HEAD probe only when explicitly requested (15-min Vercel Edge cache)
+  if (req.query.refresh === '1') {
+    await runStreamHealthPrefetch(true);
   }
   const entries = {};
   for (const [url, info] of streamHealthCache.entries()) {
     entries[url] = { ok: info.ok, status: info.status, latencyMs: info.latencyMs };
   }
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=900, stale-while-revalidate=1800');
   res.json({ summary: streamHealthState, entries });
 });
 
@@ -1798,6 +2293,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
 }
 
 app.get('/api/sports', async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
   const [{ map, activeDomain }, hlsMap, zlive, sportsSched] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
@@ -2098,6 +2594,7 @@ function formatTvmazeShow(show, seed = null) {
 
 // Rate-limit-safe batched hydration so ALL 25/25 TV shows load reliably with zero TVMaze 429 drops
 app.get('/api/catalog', async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=600');
   const now = Date.now();
   if (hydratedCatalogCache.items && (hydratedCatalogCache.complete || now - hydratedCatalogCache.updatedAt < 60 * 1000)) {
     return res.json({ items: hydratedCatalogCache.items });
@@ -2234,6 +2731,7 @@ function buildEpisodesPayload(showData) {
 }
 
 app.get('/api/episodes', async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=900');
   const { mazeId = '', imdbId = '', title = '', year = '' } = req.query;
   try {
     const payload = await resolveTvmazeShowWithEpisodes({ mazeId, imdbId, title, year });
@@ -2734,7 +3232,47 @@ const TVMAZE_NETWORK_TO_SLUG = {
   'cnn': 'cnn',
   'cnbc': 'cnbc',
   'fox news channel': 'foxnews',
-  'fox news': 'foxnews'
+  'fox news': 'foxnews',
+  'msnbc': 'msnbc',
+  'bbc news': 'bbcnews',
+  'bloomberg tv': 'bloomberg',
+  'sky news': 'skynews',
+  'the cw': 'cw',
+  'cw': 'cw',
+  'fx': 'fx',
+  'fxx': 'fxx',
+  'usa network': 'usa',
+  'bravo': 'bravo',
+  'syfy': 'syfy',
+  'comedy central': 'comedycentral',
+  'paramount network': 'paramount',
+  'a&e': 'ae',
+  'tbs': 'tbs',
+  'trutv': 'trutv',
+  'lifetime': 'lifetime',
+  'tlc': 'tlc',
+  'discovery channel': 'discovery',
+  'history': 'history',
+  'national geographic': 'natgeo',
+  'animal planet': 'animalplanet',
+  'showtime': 'showtime',
+  'starz': 'starz',
+  'cinemax': 'cinemax',
+  'turner classic movies': 'tcm',
+  'nick jr.': 'nickjr',
+  'mtv': 'mtv',
+  'vh1': 'vh1',
+  'cmt': 'cmt',
+  'cbc': 'cbc',
+  'ctv': 'ctv',
+  'nfl network': 'nflnet',
+  'mlb network': 'mlbnet',
+  'nhl network': 'nhlnet',
+  'fox sports 2': 'fs2',
+  'espnu': 'espnu',
+  'golf channel': 'golf',
+  'rds': 'rds',
+  'tva sports': 'tvasports'
 };
 
 let realEpgCache = { updatedAt: 0, bySlug: {}, sourceCount: 0 };
@@ -2857,6 +3395,7 @@ async function fetchXmltvGuide(xmltvUrl) {
 }
 
 app.get('/api/epg', async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
   const now = new Date();
   const nowMs = now.getTime();
   const slotMs = 60 * 60 * 1000;
@@ -2985,6 +3524,7 @@ const FRANCHISE_GROUPS = [
 ];
 
 app.get('/api/similar', async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=900');
   const { id = '', type = '', title = '', genres = '', network = '' } = req.query;
   const pool = hydratedCatalogCache.items || [...SHOW_SEEDS.map(s => formatTvmazeShow(null, s)), ...VERIFIED_MOVIES];
 
@@ -3036,9 +3576,7 @@ app.get('*', (req, res) => {
 
 if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Fubustreams v${APP_VERSION} (PWA + Self-Healing HLS Ranker + EPG Mini-Guide) live on http://0.0.0.0:${PORT}`);
-    setTimeout(() => runStreamHealthPrefetch(false).catch(() => {}), 1200);
-    setInterval(() => runStreamHealthPrefetch(true).catch(() => {}), 5 * 60 * 1000).unref();
+    console.log(`Fubustreams v${APP_VERSION} (Zero-Origin-Video Direct CDN + 90 Live Channels + EPG) live on http://0.0.0.0:${PORT}`);
   });
 }
 

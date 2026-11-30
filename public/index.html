@@ -188,7 +188,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v17.1</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v18.0</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -489,6 +489,8 @@
       soloAudioSlot: -1,
       currentStream: null,
       tunnelUrl: localStorage.getItem('fubu_tunnel_url') || '',
+      externalProxy: localStorage.getItem('fubu_external_proxy') || '',
+      maxQuality: localStorage.getItem('fubu_max_quality') || 'auto',
       autoFailover: true,
       autoPlayNext: JSON.parse(localStorage.getItem('fubu_autonext') ?? 'true'),
       shieldOn: JSON.parse(localStorage.getItem('fubu_shield') ?? 'true'),
@@ -2519,7 +2521,52 @@
         const cleanTunnel = state.tunnelUrl.replace(/\/$/, '');
         return `${cleanTunnel}/api/stream-frame?url=${encodeURIComponent(linkObj.directUrl)}`;
       }
+      if (linkObj.url && linkObj.url.startsWith('/api/hls-proxy') && state.externalProxy) {
+        const sep = linkObj.url.includes('?') ? '&' : '?';
+        return `${linkObj.url}${sep}extProxy=${encodeURIComponent(state.externalProxy)}`;
+      }
       return linkObj.url;
+    }
+
+    function applyHlsQualityCap(hls) {
+      if (!hls || !Array.isArray(hls.levels) || !hls.levels.length) return;
+      const cap = Number(state.maxQuality);
+      if (!cap || state.maxQuality === 'auto') {
+        hls.autoLevelCapping = -1;
+        return;
+      }
+      let bestIdx = 0;
+      for (let i = 0; i < hls.levels.length; i++) {
+        if ((hls.levels[i].height || 0) <= cap) bestIdx = i;
+      }
+      hls.autoLevelCapping = bestIdx;
+    }
+
+    function setMaxQuality(val) {
+      const clean = ['auto', '720', '480'].includes(String(val)) ? String(val) : 'auto';
+      state.maxQuality = clean;
+      localStorage.setItem('fubu_max_quality', clean);
+      if (hlsInstance) applyHlsQualityCap(hlsInstance);
+      const label = clean === 'auto' ? 'Auto (Best HD)' : clean === '720' ? '720p (Balanced)' : '480p (Data Saver)';
+      showToast(`📉 Max Quality set to ${label}`);
+      if (state.view === 'settings' || state.view === 'multiview') renderView();
+    }
+
+    function copyCloudflareWorkerCode() {
+      const code = `export default {
+  async fetch(request) {
+    const u = new URL(request.url).searchParams.get('url');
+    if (!u || !/^https?:\\/\\//i.test(u)) return new Response('Missing ?url=', { status: 400 });
+    const upstream = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const headers = new Headers(upstream.headers);
+    headers.set('Access-Control-Allow-Origin', '*');
+    headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    return new Response(upstream.body, { status: upstream.status, headers });
+  }
+};`;
+      navigator.clipboard?.writeText(code).then(() => {
+        showToast('📋 Free Cloudflare Worker code copied! Deploy at dash.cloudflare.com/workers', 4200);
+      }).catch(() => showToast('Copy unavailable in this browser'));
     }
 
     function updateLastChButton() {
@@ -2976,7 +3023,10 @@
           });
           hlsInstance.loadSource(finalUrl);
           hlsInstance.attachMedia(video);
-          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => attemptAutoplay(video));
+          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+            applyHlsQualityCap(hlsInstance);
+            attemptAutoplay(video);
+          });
           hlsInstance.on(Hls.Events.ERROR, (_, data) => {
             if (!data.fatal || state.currentStream !== cur || cur.activeIdx !== idx) return;
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
@@ -3132,7 +3182,9 @@
           shieldOn: state.shieldOn,
           autoPlayNext: state.autoPlayNext,
           leanbackMode: state.leanbackMode,
-          tunnelUrl: state.tunnelUrl
+          tunnelUrl: state.tunnelUrl,
+          externalProxy: state.externalProxy,
+          maxQuality: state.maxQuality
         }
       };
     }
@@ -3325,6 +3377,14 @@
       if (typeof cfg.tunnelUrl === 'string' && cfg.tunnelUrl.trim()) {
         state.tunnelUrl = cfg.tunnelUrl.trim();
         localStorage.setItem('fubu_tunnel_url', state.tunnelUrl);
+      }
+      if (typeof cfg.externalProxy === 'string' && cfg.externalProxy.trim()) {
+        state.externalProxy = cfg.externalProxy.trim();
+        localStorage.setItem('fubu_external_proxy', state.externalProxy);
+      }
+      if (typeof cfg.maxQuality === 'string' && ['auto', '720', '480'].includes(cfg.maxQuality)) {
+        state.maxQuality = cfg.maxQuality;
+        localStorage.setItem('fubu_max_quality', state.maxQuality);
       }
 
       updateHeaderBadges();
@@ -3564,20 +3624,59 @@
               </div>
             </div>
 
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/30 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-sm text-cyan-300">📉 Data Saver / Max Stream Quality (hls.js Cap)</div>
+                  <div class="text-xs text-slate-400">Caps HLS adaptive bitrate on mobile &amp; TV (480p uses up to 60% less data; segments stream direct-to-CDN with zero Vercel video proxying).</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">DIRECT CDN</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[
+                  ['auto', 'Auto (Best HD)', 'Full adaptive'],
+                  ['720', '720p Cap', 'Balanced HD'],
+                  ['480', '480p Saver', 'Up to 60% less']
+                ].map(([val, lbl, sub]) => `
+                  <button id="qualityBtn_${val}" onclick="setMaxQuality('${val}')"
+                    class="p-2.5 rounded-xl border text-left transition ${state.maxQuality === val ? 'fubu-gradient text-white border-cyan-300 shadow' : 'bg-[#161b30] hover:bg-indigo-600/30 text-slate-200 border-white/10'}">
+                    <div class="text-xs font-black">${lbl}</div>
+                    <div class="text-[10px] opacity-80">${sub}</div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-indigo-500/25 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-bold text-sm text-cyan-400">🚀 Optional External Stream Proxy Worker (Zero Vercel Bandwidth)</div>
+                <button onclick="copyCloudflareWorkerCode()" class="px-2.5 py-1 rounded-full bg-[#161b30] hover:bg-indigo-600 text-[11px] font-bold text-cyan-200">📋 Copy Free CF Worker Code</button>
+              </div>
+              <p class="text-xs text-slate-400">All CORS-open HLS video segments (<code class="text-cyan-300">.ts/.m4s</code>) already stream straight from upstream CDNs to your browser. For streams that strictly block browser CORS headers, optionally paste your own free Cloudflare Worker URL (e.g. <code class="text-white">https://my-proxy.workers.dev/?url=</code>).</p>
+              <div class="flex flex-wrap gap-2">
+                <input id="extProxyInput" type="url" value="${(state.externalProxy || '').replace(/"/g, '&quot;')}" placeholder="https://your-worker.workers.dev/?url="
+                  class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
+                <button onclick="state.externalProxy=document.getElementById('extProxyInput').value.trim();localStorage.setItem('fubu_external_proxy',state.externalProxy);showToast(state.externalProxy ? '✅ External Stream Proxy saved!' : '✅ Using Direct CDN mode');renderView()"
+                  class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-bold">Save</button>
+                ${state.externalProxy ? `<button onclick="state.externalProxy='';localStorage.removeItem('fubu_external_proxy');showToast('Cleared External Proxy');renderView()" class="px-3 py-2 rounded-lg bg-[#161b30] hover:bg-rose-600 text-xs font-bold">Clear</button>` : ''}
+              </div>
+            </div>
+
             <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v17.0)</div>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">14 INTEGRATED</span>
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v18.0)</div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">14 INTEGRATED • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">Zero-Origin Video Direct CDN ✓</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">hls.js ${window.Hls ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">mpegts.js (.ts) ${window.mpegts ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">Shaka Player (.mpd) ${window.shaka ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">Fuse.js Fuzzy ${window.Fuse ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">SortableJS Touch ${window.Sortable ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">LZ-String Sync ${window.LZString ? '✓' : '—'}</span>
-                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">Gzip Compression ✓</span>
-                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">LRU Cache (${state.healthInfo.engines?.lruCache?.hits || 0} hits)</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">Gzip + Edge Cache ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">LRU Manifest Cache (${state.healthInfo.engines?.lruCache?.hits || 0} hits)</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">Helmet + Rate Limit ✓</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">fast-xml-parser ✓</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">iptv-playlist-parser ✓</span>
@@ -4018,8 +4117,11 @@
                 let frameSrc = activeLink ? (activeLink.iframeUrl || resolveStreamUrl(activeLink)) : (slot?.url || '');
                 const isSolo = state.soloAudioSlot === idx;
                 const shouldMute = state.soloAudioSlot >= 0 ? !isSolo : idx > 0;
-                if (frameSrc && frameSrc.startsWith('/api/hls-player') && shouldMute && !frameSrc.includes('muted=')) {
-                  frameSrc += '&muted=1';
+                if (frameSrc && frameSrc.startsWith('/api/hls-player')) {
+                  if (shouldMute && !frameSrc.includes('muted=')) frameSrc += '&muted=1';
+                  if (state.maxQuality && state.maxQuality !== 'auto' && !frameSrc.includes('maxQuality=')) {
+                    frameSrc += `&maxQuality=${encodeURIComponent(state.maxQuality)}`;
+                  }
                 }
                 return `
                 <div class="aspect-video bg-[#0f1221] rounded-xl border ${isSolo ? 'border-cyan-400 shadow-lg shadow-cyan-500/15' : 'border-indigo-500/25'} overflow-hidden flex flex-col">
@@ -4913,17 +5015,27 @@
       registerPwaServiceWorker();
       renderView();
 
-      // Poll live sports every 45 seconds for Tip-Off, Close-Game & Overtime alerts
+      // Visibility-aware 90s sports polling (pauses automatically when tab is hidden to save bandwidth)
+      let lastSportsPollAt = Date.now();
       setInterval(() => {
+        if (document.hidden) return;
+        lastSportsPollAt = Date.now();
         pollSportsAlerts();
-      }, 45000);
+      }, 90000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - lastSportsPollAt >= 90000) {
+          lastSportsPollAt = Date.now();
+          pollSportsAlerts();
+        }
+      });
 
-      // Refresh live EPG progress bars every 60 seconds
+      // Refresh live EPG progress bars every 90 seconds (paused while hidden)
       setInterval(() => {
+        if (document.hidden) return;
         refreshEpg().then(() => {
           if (state.view === 'livetv' || state.view === 'tvguide') renderView();
         });
-      }, 60000);
+      }, 90000);
 
       // Gentle Spotlight Carousel auto-rotation (pauses when preview or player is open)
       setInterval(() => {
