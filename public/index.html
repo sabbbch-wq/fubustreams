@@ -239,7 +239,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.0</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.1</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -424,7 +424,7 @@
               <button id="theaterBtn" onclick="toggleTheaterMode()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Theater Mode (T)">🎭 Theater</button>
               <button id="pipBtn" onclick="togglePip()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Picture-in-Picture (P)">⧉ PiP</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold" title="Auto-switch if stream stalls">⚡ Failover: ON</button>
-              <button id="sandboxBtn" onclick="toggleStrictSandbox()" class="px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500 hover:text-black font-bold" title="Strict Browser Sandbox blocks 100% of iframe pop-ups & redirects (tap to toggle if a mirror asks to disable sandbox)">🛡️ Sandbox: ON</button>
+              <button id="sandboxBtn" onclick="toggleStrictSandbox()" class="px-2.5 py-1 rounded bg-[#161b30] border border-white/10 text-slate-400 hover:text-white font-bold" title="Optional Strict Iframe Sandbox (OFF by default so VOD & Live embeds never hit anti-sandbox blocks; Popup Shield remains ON)">🔓 Sandbox: OFF</button>
               <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Web Audio Compressor + +6dB Night Dialogue Boost">🔊 +6dB</button>
               <select id="playerQualitySelect" onchange="setPlayerQualityLevel(this.value)" aria-label="Stream Quality" class="hidden px-2 py-1 rounded bg-[#161b30] border border-cyan-500/30 text-cyan-200 font-bold text-xs cursor-pointer" title="Switch HLS Video Resolution">
                 <option value="-1">Auto HD</option>
@@ -600,7 +600,7 @@
       autoFailover: true,
       autoPlayNext: JSON.parse(localStorage.getItem('fubu_autonext') ?? 'true'),
       shieldOn: JSON.parse(localStorage.getItem('fubu_shield') ?? 'true'),
-      strictSandbox: JSON.parse(localStorage.getItem('fubu_strict_sandbox') ?? 'true'),
+      strictSandbox: JSON.parse(localStorage.getItem('fubu_strict_sandbox_v2') ?? 'false'),
       adsBlockedCount: 0,
       spoilerMode: JSON.parse(localStorage.getItem('fubu_spoiler') ?? 'false'),
       boostOn: false,
@@ -2416,9 +2416,9 @@
 
     function toggleStrictSandbox() {
       state.strictSandbox = !state.strictSandbox;
-      localStorage.setItem('fubu_strict_sandbox', JSON.stringify(state.strictSandbox));
+      localStorage.setItem('fubu_strict_sandbox_v2', JSON.stringify(state.strictSandbox));
       updateSandboxButton();
-      showToast(state.strictSandbox ? '🛡️ Strict Iframe Sandbox ON — all embed pop-ups & redirects blocked' : '🔓 Strict Iframe Sandbox OFF for compatibility', 3200);
+      showToast(state.strictSandbox ? '🛡️ Strict Iframe Sandbox ON (turn OFF if an embed says "Sandbox detected")' : '🔓 Strict Iframe Sandbox OFF — Full VOD & Live Embed compatibility', 3400);
       if (state.currentStream) loadServerIndex(state.currentStream.activeIdx);
       if (state.view === 'multiview' || state.view === 'settings') renderView();
     }
@@ -2931,7 +2931,8 @@
       const origEl = document.getElementById('statOrigin');
 
       if (engEl) {
-        engEl.textContent = hlsInstance ? 'hls.js ABR' : mpegtsPlayer ? 'mpegts.js' : shakaPlayer ? 'Shaka DASH' : isVideoActive ? 'Native HLS' : 'Sandboxed Iframe';
+        const sandboxOn = Boolean(state.shieldOn && state.strictSandbox && !activeLink?.isProxy);
+        engEl.textContent = hlsInstance ? 'hls.js ABR' : mpegtsPlayer ? 'mpegts.js' : shakaPlayer ? 'Shaka DASH' : isVideoActive ? 'Native HLS' : (sandboxOn ? 'Sandboxed Iframe' : 'Direct Embed');
       }
       if (isVideoActive) {
         const w = video.videoWidth || 0;
@@ -2958,13 +2959,15 @@
           if (q) { dropped = q.droppedVideoFrames || 0; total = q.totalVideoFrames || 0; }
         } catch (_) {}
         if (dropEl) dropEl.textContent = total ? `${dropped} / ${total}` : String(dropped);
-        if (origEl) origEl.textContent = state.externalProxy ? 'Ext Worker (0 B Vercel)' : 'Direct CDN (0 B Vercel)';
+        const isHttpSrc = String(activeLink?.rawUrl || '').startsWith('http://');
+        if (origEl) origEl.textContent = state.externalProxy ? 'Ext Worker (0 B Vercel)' : (isHttpSrc && window.location.protocol === 'https:' ? 'HTTPS Mixed-Content Bridge' : 'Direct CDN (0 B Vercel)');
       } else {
         if (resEl) resEl.textContent = 'Embed HD';
         if (brEl) brEl.textContent = 'Adaptive';
         if (bufEl) bufEl.textContent = 'Managed';
         if (dropEl) dropEl.textContent = '0';
-        if (origEl) origEl.textContent = activeLink?.isProxy ? 'Scrubbed Frame' : 'Strict Sandbox';
+        const sandboxOn = Boolean(state.shieldOn && state.strictSandbox && !activeLink?.isProxy);
+        if (origEl) origEl.textContent = activeLink?.isProxy ? 'Scrubbed Frame' : (sandboxOn ? 'Strict Sandbox' : (state.shieldOn ? 'Popup Shield ON' : 'Direct Embed'));
       }
     }
 
@@ -3464,7 +3467,13 @@
             manifestLoadingMaxRetry: 2,
             levelLoadingTimeOut: 8000,
             fragLoadingTimeOut: 10000,
-            fragLoadingMaxRetry: 3
+            fragLoadingMaxRetry: 3,
+            xhrSetup: (xhr, reqUrl) => {
+              try {
+                const sameOrigin = reqUrl.startsWith('/') || new URL(reqUrl, window.location.origin).origin === window.location.origin;
+                xhr.withCredentials = sameOrigin;
+              } catch (_) {}
+            }
           });
           hlsInstance.loadSource(finalUrl);
           hlsInstance.attachMedia(video);
@@ -3523,6 +3532,7 @@
         setStreamStatus(`Mirror: ${linkObj.label}`, true);
         acquireWakeLock();
         updateMediaSession(cur);
+        updateStatsHud();
         iframe.onerror = () => {
           if (hlsDomainFallbackIdx + 1 < domainCandidates.length) {
             hlsDomainFallbackIdx++;
@@ -3839,7 +3849,7 @@
       }
       if (typeof cfg.strictSandbox === 'boolean') {
         state.strictSandbox = cfg.strictSandbox;
-        localStorage.setItem('fubu_strict_sandbox', JSON.stringify(state.strictSandbox));
+        localStorage.setItem('fubu_strict_sandbox_v2', JSON.stringify(state.strictSandbox));
       }
       if (typeof cfg.autoPlayNext === 'boolean') {
         state.autoPlayNext = cfg.autoPlayNext;
@@ -4214,7 +4224,7 @@
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v20.0 Apple-Caliber)</div>
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v20.1 Apple-Caliber)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -4269,8 +4279,8 @@
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/25 flex items-center justify-between gap-3">
               <div>
-                <div class="font-bold text-sm text-cyan-300">🛡️ Strict Iframe Sandbox (Kernel Popup &amp; Redirect Blocker)</div>
-                <div class="text-xs text-slate-400">Applies <code class="text-slate-200">allow-scripts allow-same-origin allow-forms allow-presentation</code> without <code class="text-rose-300">allow-popups</code> or <code class="text-rose-300">allow-top-navigation</code> so third-party embeds cannot open pop-up tabs or hijack playback.</div>
+                <div class="font-bold text-sm text-cyan-300">🛡️ Strict Iframe Sandbox (Optional — OFF by Default)</div>
+                <div class="text-xs text-slate-400">Keep OFF for full compatibility with AutoEmbed, 2Embed, MultiEmbed, and DaddyLive (which block sandboxed iframes). Popup Shield + Click-Shield + EasyList Scrubber remain ON automatically.</div>
               </div>
               <button onclick="toggleStrictSandbox()" class="px-4 py-2 rounded-lg text-xs font-bold shrink-0 ${state.strictSandbox ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.strictSandbox ? 'ON' : 'OFF'}</button>
             </div>

@@ -21,7 +21,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '20.0';
+const APP_VERSION = '20.1';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
@@ -1812,15 +1812,57 @@ app.get('/api/hls-proxy', async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
 
-  // HARD GUARD: Never proxy heavy binary video chunks (.ts/.m4s/.aac/.mp4) through Vercel Fast Origin Transfer!
-  if (isBinaryMediaSegmentUrl(targetUrl) || (isLivePipe && process.env.VERCEL)) {
+  const isHttpsOrigin = Boolean(process.env.VERCEL || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const allowHttpMixedContentBridge = req.query.mc === '1' && parsed.protocol === 'http:';
+
+  // HARD GUARD: Never proxy heavy HTTPS video chunks (.ts/.m4s/.aac/.mp4) through Vercel Fast Origin Transfer!
+  // Exception: Plain http:// segments explicitly tagged mc=1 (HTTPS Mixed-Content bridge) when no extProxy is set,
+  // because HTTPS browsers block direct http:// XHR fetches (fixes ESPN, ESPN 2, NBA TV, FS1, Disney, Food Network, etc.).
+  if ((isBinaryMediaSegmentUrl(targetUrl) && !allowHttpMixedContentBridge) || (isLivePipe && process.env.VERCEL)) {
     const dest = extProxy ? formatExternalProxyUrl(extProxy, targetUrl) : targetUrl;
     res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
     res.setHeader('Cache-Control', 'public, max-age=30');
     return res.redirect(302, dest);
   }
 
-  const cacheKey = extProxy ? `${targetUrl}::${extProxy}` : targetUrl;
+  // Plain-HTTP Mixed-Content HTTPS bridge for live .ts/.m4s/.aac segments (strictly http:// & non-private hosts only)
+  if (allowHttpMixedContentBridge && isBinaryMediaSegmentUrl(targetUrl)) {
+    try {
+      const mcCtrl = new AbortController();
+      const mcTimer = setTimeout(() => mcCtrl.abort(), 12000);
+      const mcRes = await fetch(targetUrl, {
+        signal: mcCtrl.signal,
+        redirect: 'follow',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+          'Accept': '*/*'
+        }
+      });
+      clearTimeout(mcTimer);
+      if (!mcRes.ok) {
+        return res.status(mcRes.status).send(`Upstream HTTP ${mcRes.status}`);
+      }
+      const finalHost = (() => { try { return new URL(mcRes.url || targetUrl).hostname; } catch (_) { return parsed.hostname; } })();
+      if (isBlockedPrivateHost(finalHost)) {
+        return res.status(403).send('Forbidden redirect host');
+      }
+      const ct = mcRes.headers.get('content-type') || 'video/MP2T';
+      res.setHeader('Content-Type', ct);
+      res.setHeader('X-Fubu-Origin-Offload', 'MIXED-CONTENT-HTTPS-BRIDGE');
+      setApiCacheControl(res, 'public, max-age=15, s-maxage=15', 15);
+      if (mcRes.body) {
+        const nodeStream = Readable.fromWeb(mcRes.body);
+        req.on('close', () => nodeStream.destroy());
+        return nodeStream.pipe(res);
+      }
+      const buf = Buffer.from(await mcRes.arrayBuffer());
+      return res.send(buf);
+    } catch (err) {
+      return res.status(502).send(`Mixed-content segment error: ${err.message}`);
+    }
+  }
+
+  const cacheKey = `${targetUrl}::${extProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}`;
   // Serve tiny rewritten manifests from shared LRU cache (cuts repeated upstream manifest fetches)
   if (!isLivePipe) {
     const cached = hlsSegmentCache.get(cacheKey);
@@ -1829,7 +1871,7 @@ app.get('/api/hls-proxy', async (req, res) => {
       res.setHeader('X-Fubu-Cache', 'HIT');
       res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'MANIFEST-ONLY');
       res.setHeader('Content-Type', cached.contentType);
-      res.setHeader('Cache-Control', cached.cacheControl);
+      setApiCacheControl(res, cached.cacheControl, 2);
       return res.send(cached.buf);
     }
     hlsCacheStats.misses++;
@@ -1878,6 +1920,14 @@ app.get('/api/hls-proxy', async (req, res) => {
       if (bodyText.trimStart().startsWith('#EXTM3U')) {
         const base = new URL(finalUrl);
         const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
+        const mapMediaSegmentUrl = (absUrl) => {
+          if (extProxy) return formatExternalProxyUrl(extProxy, absUrl);
+          // HTTPS pages block plain http:// XHR segments as Mixed Content -> bridge ONLY http:// segments over HTTPS
+          if (isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
+            return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}`;
+          }
+          return absUrl;
+        };
         const lines = bodyText.split(/\r?\n/);
         let nextLineIsVariantPlaylist = false;
         let skipNextAdSegment = false;
@@ -1921,7 +1971,7 @@ app.get('/api/hls-proxy', async (req, res) => {
                 if (isSubPlaylist) {
                   return `URI="/api/hls-proxy?url=${encodeURIComponent(abs)}${extParam}"`;
                 }
-                const directDest = extProxy ? formatExternalProxyUrl(extProxy, abs) : abs;
+                const directDest = mapMediaSegmentUrl(abs);
                 return `URI="${directDest}"`;
               } catch (_) {
                 return `URI="${uri}"`;
@@ -1948,8 +1998,8 @@ app.get('/api/hls-proxy', async (req, res) => {
               // Lightweight text sub-playlist (1-4 KB) stays on manifest rewriter
               outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${extParam}`);
             } else {
-              // Media segment (.ts/.m4s/.aac/.mp4) -> DIRECT client-to-CDN (or user's external Worker proxy) — ZERO Vercel video bytes!
-              outLines.push(extProxy ? formatExternalProxyUrl(extProxy, abs) : abs);
+              // HTTPS media segments -> DIRECT client-to-CDN (0 Vercel bytes); plain http:// on HTTPS -> Mixed-Content HTTPS bridge
+              outLines.push(mapMediaSegmentUrl(abs));
             }
           } catch (_) {
             outLines.push(line);
@@ -2075,7 +2125,13 @@ app.get('/api/hls-player', (req, res) => {
             manifestLoadingTimeOut: 8000,
             manifestLoadingMaxRetry: 2,
             fragLoadingTimeOut: 10000,
-            fragLoadingMaxRetry: 2
+            fragLoadingMaxRetry: 2,
+            xhrSetup: (xhr, reqUrl) => {
+              try {
+                const sameOrigin = reqUrl.startsWith('/') || new URL(reqUrl, window.location.origin).origin === window.location.origin;
+                xhr.withCredentials = sameOrigin;
+              } catch (_) {}
+            }
           });
           hls.loadSource(url);
           hls.attachMedia(v);

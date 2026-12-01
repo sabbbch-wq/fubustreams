@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '20.0', `/api/health version is v20.0 (got ${h.version})`);
+assert(h.version === '20.1', `/api/health version is v20.1 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -70,14 +70,23 @@ await Promise.all(channels.map(async c => {
 }));
 assert(logosOk === channels.length, `All ${logosOk}/${channels.length} SVG channel logos return HTTP 200`);
 
-// 3. Zero-origin video proxy guard + SSRF checks + direct CDN segment rewrite
-const tsGuard = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('https://cdn.example.com/chunk.ts')}`, { redirect: 'manual' });
-assert(tsGuard.status === 302 && tsGuard.headers.get('location') === 'https://cdn.example.com/chunk.ts', `/api/hls-proxy 302 redirects binary .ts directly to upstream CDN`);
+// 3. Zero-origin video proxy guard + SSRF checks + HTTPS Mixed-Content bridge + direct CDN segment rewrite
+const tsGuard = await apiFetch(`${base}/api/hls-proxy?mc=1&url=${encodeURIComponent('https://cdn.example.com/chunk.ts')}`, { redirect: 'manual' });
+assert(tsGuard.status === 302 && tsGuard.headers.get('location') === 'https://cdn.example.com/chunk.ts', `/api/hls-proxy 302 redirects HTTPS binary .ts directly to upstream CDN (even with mc=1)`);
 
-for (const badHost of ['http://127.0.0.1/test.m3u8', 'http://0.0.0.0/test.m3u8', 'http://[::ffff:127.0.0.1]/test.m3u8', 'http://[fe80::1]/test.m3u8']) {
-  const r = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent(badHost)}`, { redirect: 'manual' });
+for (const badHost of ['http://127.0.0.1/test.m3u8', 'http://0.0.0.0/test.m3u8', 'http://[::ffff:127.0.0.1]/test.m3u8', 'http://[fe80::1]/test.m3u8', 'http://127.0.0.1/chunk.ts']) {
+  const r = await apiFetch(`${base}/api/hls-proxy?mc=1&url=${encodeURIComponent(badHost)}`, { redirect: 'manual' });
   assert(r.status === 403, `SSRF guard blocks ${badHost} (HTTP ${r.status})`);
 }
+
+// Plain-HTTP ESPN HLS under HTTPS must bridge segments via /api/hls-proxy?mc=1 to avoid browser Mixed Content blocks
+const espnMcRes = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('http://85.237.89.160:9590/usa-s/ESPN-HD/tracks-v1a1/mono.m3u8')}`, {
+  headers: { 'X-Forwarded-Proto': 'https' }
+});
+const espnMcTxt = await espnMcRes.text();
+const espnSegLines = espnMcTxt.split('\n').filter(l => l.trim() && !l.trim().startsWith('#'));
+const espnBridged = espnSegLines.filter(l => l.startsWith('/api/hls-proxy?mc=1&url=http%3A%2F%2F')).length;
+assert(espnMcRes.status === 200 && espnSegLines.length > 0 && espnBridged === espnSegLines.length, `HTTPS Mixed-Content bridge rewrites all ${espnBridged}/${espnSegLines.length} plain-HTTP ESPN segments cleanly`);
 
 // extProxy private host must be ignored (must redirect to upstream, never to localhost)
 const extBad = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('https://cdn.example.com/chunk.ts')}&extProxy=${encodeURIComponent('http://127.0.0.1:8080/?url=')}`, { redirect: 'manual' });
@@ -120,7 +129,7 @@ assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links loc
 
 // 7. Service worker cache version & Ad-Shield engine
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v24'), `/sw.js updated to fubustreams-shell-v24`);
+assert(swTxt.includes('fubustreams-shell-v25'), `/sw.js updated to fubustreams-shell-v25`);
 assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
 const sfHead = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/')}`);
 assert(sfHead.headers.get('x-fubu-shield-version') === '2.0', `/api/stream-frame emits X-Fubu-Shield-Version: 2.0`);
