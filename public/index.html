@@ -199,7 +199,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v18.1</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v19.0</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -455,6 +455,31 @@
 
   <main id="mainContent" class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-6 space-y-9"></main>
 
+  <!-- PRIVATE BETA INVITE ACCESS GATE OVERLAY -->
+  <div id="inviteGateOverlay" class="hidden fixed inset-0 z-[120] bg-[#07080f]/98 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#0f1221] border border-cyan-500/30 p-6 sm:p-8 shadow-2xl space-y-5">
+      <div class="flex items-center gap-2.5">
+        <span class="fubu-gradient text-white px-2.5 py-1 rounded-md text-xs font-black tracking-wide shadow-lg shadow-indigo-500/30">FUBU</span>
+        <span class="text-lg font-black tracking-tight bg-gradient-to-r from-white to-cyan-300 bg-clip-text text-transparent">STREAMS</span>
+        <span class="ml-auto px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-[11px] font-bold text-cyan-300">Private Beta</span>
+      </div>
+      <div class="space-y-1.5">
+        <h2 class="text-2xl font-black text-white">Enter your invite code</h2>
+        <p class="text-sm text-slate-400 leading-relaxed">This beta is limited to invited testers. Each personal code unlocks up to 2 devices and cannot be shared further.</p>
+      </div>
+      <form onsubmit="submitInviteCode(event)" class="space-y-3">
+        <input id="inviteCodeInput" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. FUBU-4K9M"
+          class="w-full bg-[#161b30] border border-white/15 focus:border-cyan-400 rounded-xl px-4 py-3 text-base font-mono font-bold tracking-wider uppercase text-white placeholder-slate-500" />
+        <button id="inviteSubmitBtn" type="submit"
+          class="w-full py-3 rounded-xl fubu-gradient text-white text-sm font-black shadow-lg hover:opacity-95 transition">
+          Unlock Access
+        </button>
+      </form>
+      <div id="inviteGateMsg" class="hidden text-xs font-semibold rounded-lg px-3 py-2"></div>
+      <p class="text-[11px] text-slate-500">Need access or a device reset? Ask the host for your personal link.</p>
+    </div>
+  </div>
+
   <script>
     const legacyWatchlist = JSON.parse(localStorage.getItem('fubu_watchlist') || '[]');
     let savedFavs = JSON.parse(localStorage.getItem('fubu_favorites') || '[]');
@@ -476,6 +501,10 @@
       sportsFilter: 'ALL',
       catalog: [],
       healthInfo: { mode: 'Connecting...', lanUrl: '' },
+      auth: { gateEnabled: false, authenticated: true, role: 'local', label: '', code: '', deviceCount: 0, maxDevices: 2, canAdmin: false },
+      adminInvites: [],
+      adminInvitesLoaded: false,
+      adminMsg: '',
       detailItem: null,
       detailEpisodes: [],
       detailEpisodesForId: '',
@@ -3485,6 +3514,85 @@
           <div class="max-w-2xl space-y-5">
             <h1 class="text-2xl font-black">Fubustreams WiFi, App & Sync Settings</h1>
 
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/35 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-sm text-cyan-300">🔐 Private Beta Access &amp; Invite Codes</div>
+                  <div class="text-xs text-slate-400 mt-0.5">
+                    Access: <span class="font-bold text-white">${escapeHtml(state.auth.label || (state.auth.gateEnabled ? 'Invited Tester' : 'Local Dev (Unlocked)'))}</span>
+                    ${state.auth.role === 'tester' ? ` • Code <code class="text-cyan-300 font-mono">${escapeHtml(state.auth.code)}</code> (${state.auth.deviceCount}/${state.auth.maxDevices} devices)` : ''}
+                    ${state.auth.gateEnabled ? ' • <span class="text-emerald-300 font-bold">Gate Active</span>' : ' • <span class="text-slate-400">Gate Off (Local)</span>'}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${state.auth.sessionActive ? `<button onclick="logoutBetaAccess()" class="px-3 py-1.5 rounded-lg bg-[#161b30] hover:bg-rose-600 text-xs font-bold text-slate-200">Sign Out</button>` : ''}
+                </div>
+              </div>
+
+              ${state.auth.canAdmin ? `
+                <div class="pt-2 border-t border-white/10 space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-emerald-300">Owner Invite Manager (${state.adminInvites.length} codes)</span>
+                    <div class="flex flex-wrap gap-1.5">
+                      <button id="gen10InvitesBtn" onclick="generateBatchInvites(10)" class="px-3 py-1.5 rounded-lg fubu-gradient text-white text-xs font-black shadow">⚡ Generate 10 Beta Invites (2 Devices)</button>
+                      <button onclick="loadAdminInvites(true)" class="px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold">↻ Refresh</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <input id="newInviteLabel" type="text" placeholder="Friend's name (e.g. Marc)" class="sm:col-span-5 bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                    <select id="newInviteMaxDev" class="sm:col-span-3 bg-[#161b30] border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white">
+                      <option value="2" selected>Max 2 devices</option>
+                      <option value="1">Max 1 device (strict)</option>
+                      <option value="3">Max 3 devices</option>
+                    </select>
+                    <select id="newInviteExpiry" class="sm:col-span-2 bg-[#161b30] border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white">
+                      <option value="0" selected>No expiry</option>
+                      <option value="7">7 days</option>
+                      <option value="14">14 days</option>
+                      <option value="30">30 days</option>
+                    </select>
+                    <button onclick="createSingleInvite()" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 hover:bg-cyan-400 hover:text-black text-cyan-200 text-xs font-black">+ Add</button>
+                  </div>
+                  ${state.adminMsg ? `<div class="text-xs text-emerald-300 font-semibold">${escapeHtml(state.adminMsg)}</div>` : ''}
+                  ${state.adminInvites.length === 0 ? `
+                    <div class="text-xs text-slate-400 bg-[#0b0e1a] rounded-lg p-3 border border-white/5">No invite codes yet. Click <b>Generate 10 Beta Invites</b> above to create 10 personal device-locked links.</div>
+                  ` : `
+                    <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                      ${state.adminInvites.map(inv => {
+                        const used = (inv.devices || []).length;
+                        const maxD = inv.maxDevices || 2;
+                        const isFull = used >= maxD;
+                        const blocked = Number(inv.blockedAttempts) || 0;
+                        return `
+                        <div class="p-2.5 rounded-lg bg-[#0b0e1a] border ${inv.revoked ? 'border-rose-500/40 opacity-70' : blocked > 0 ? 'border-amber-400/50' : 'border-white/10'} flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div class="min-w-0 space-y-0.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <span class="font-bold text-white">${escapeHtml(inv.label || inv.code)}</span>
+                              <code class="px-1.5 py-0.5 rounded bg-[#161b30] text-cyan-300 font-mono font-bold">${escapeHtml(inv.code)}</code>
+                              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${inv.revoked ? 'bg-rose-500/20 text-rose-300' : isFull ? 'bg-indigo-500/25 text-indigo-200' : 'bg-emerald-500/20 text-emerald-300'}">${inv.revoked ? 'Revoked' : `${used}/${maxD} devices`}</span>
+                              ${blocked > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black">⚠️ ${blocked} share blocked</span>` : ''}
+                            </div>
+                            ${used > 0 ? `<div class="text-[10px] text-slate-400 truncate">${inv.devices.map(d => escapeHtml(d.ua || 'Device')).join(' • ')}</div>` : '<div class="text-[10px] text-slate-500">Not claimed yet</div>'}
+                          </div>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="copyInviteLink('${escapeHtml(inv.code)}')" class="px-2 py-1 rounded bg-[#161b30] hover:bg-cyan-600 text-[11px] font-bold text-cyan-200 hover:text-white" title="Copy personal invite link">📋 Link</button>
+                            ${used > 0 ? `<button onclick="resetInviteDevices('${escapeHtml(inv.code)}')" class="px-2 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-[11px] font-bold text-slate-300" title="Clear claimed devices">🔄 Reset</button>` : ''}
+                            <button onclick="toggleRevokeInvite('${escapeHtml(inv.code)}', ${!inv.revoked})" class="px-2 py-1 rounded ${inv.revoked ? 'bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200' : 'bg-rose-600/25 hover:bg-rose-600 text-rose-200'} text-[11px] font-bold">${inv.revoked ? 'Restore' : 'Revoke'}</button>
+                            <button onclick="deleteInviteCode('${escapeHtml(inv.code)}')" class="px-1.5 py-1 rounded bg-[#161b30] hover:bg-rose-700 text-[11px] text-slate-400 hover:text-white" title="Delete code">✕</button>
+                          </div>
+                        </div>`;
+                      }).join('')}
+                    </div>
+                  `}
+                </div>
+              ` : `
+                <div class="pt-2 border-t border-white/10 flex flex-wrap gap-2">
+                  <input id="ownerAdminKeyInput" type="password" placeholder="Owner Admin Key (to manage tester invites)" class="flex-1 min-w-0 bg-[#161b30] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                  <button onclick="unlockAdminWithKey()" class="px-3.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-xs font-bold text-cyan-300">Unlock Admin</button>
+                </div>
+              `}
+            </div>
+
             <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/35 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="font-bold text-sm text-cyan-400">📲 Installable PWA App Mode (Pixel, Laptop & TCL Google TV)</div>
@@ -3687,7 +3795,7 @@
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v18.1)</div>
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v19.0)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">14 INTEGRATED • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -4936,7 +5044,240 @@
       } catch (_) {}
     }
 
+    // === PRIVATE BETA INVITE GATE & OWNER ADMIN HELPERS ===
+    let appInitialized = false;
+
+    function showInviteGate(msg = '', isError = false) {
+      const ov = document.getElementById('inviteGateOverlay');
+      if (!ov) return;
+      ov.classList.remove('hidden');
+      const msgEl = document.getElementById('inviteGateMsg');
+      if (msgEl) {
+        if (msg) {
+          msgEl.textContent = msg;
+          msgEl.className = `text-xs font-semibold rounded-lg px-3 py-2 ${isError ? 'bg-rose-500/15 border border-rose-500/40 text-rose-300' : 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300'}`;
+        } else {
+          msgEl.className = 'hidden text-xs font-semibold rounded-lg px-3 py-2';
+        }
+      }
+      setTimeout(() => document.getElementById('inviteCodeInput')?.focus(), 60);
+    }
+
+    function hideInviteGate() {
+      document.getElementById('inviteGateOverlay')?.classList.add('hidden');
+    }
+
+    async function redeemInviteCodeRequest(code) {
+      const r = await fetch('/api/auth/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: String(code || '').trim() })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || `Access denied (HTTP ${r.status})`);
+      return data;
+    }
+
+    async function submitInviteCode(e) {
+      if (e) e.preventDefault();
+      const inp = document.getElementById('inviteCodeInput');
+      const btn = document.getElementById('inviteSubmitBtn');
+      const code = (inp?.value || '').trim();
+      if (!code) return showInviteGate('Enter your personal invite code.', true);
+      if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+      try {
+        await redeemInviteCodeRequest(code);
+        const st = await fetch('/api/auth/status').then(r => r.json());
+        state.auth = st;
+        hideInviteGate();
+        showToast(st.role === 'owner' ? '🔓 Owner Admin access unlocked!' : `🔓 Welcome ${st.label}! (${st.deviceCount}/${st.maxDevices} devices)`, 3500);
+        if (!appInitialized) {
+          await loadAppData();
+        } else {
+          if (st.canAdmin) loadAdminInvites(false);
+          renderView();
+        }
+      } catch (err) {
+        showInviteGate(err.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Unlock Access'; }
+      }
+    }
+
+    async function unlockAdminWithKey() {
+      const inp = document.getElementById('ownerAdminKeyInput');
+      const key = (inp?.value || '').trim();
+      if (!key) return showToast('Enter your Owner Admin Key');
+      try {
+        await redeemInviteCodeRequest(key);
+        state.auth = await fetch('/api/auth/status').then(r => r.json());
+        if (state.auth.canAdmin) {
+          await loadAdminInvites(false);
+          showToast('🔓 Owner Admin Invite Manager unlocked!');
+          renderView();
+        }
+      } catch (err) {
+        showToast(`❌ ${err.message}`, 3500);
+      }
+    }
+
+    async function logoutBetaAccess() {
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      state.auth = await fetch('/api/auth/status').then(r => r.json()).catch(() => state.auth);
+      state.adminInvites = [];
+      state.adminInvitesLoaded = false;
+      if (state.auth.gateEnabled && !state.auth.authenticated) {
+        showInviteGate('Signed out. Enter an invite code to sign back in.', false);
+      } else {
+        showToast('Signed out');
+        renderView();
+      }
+    }
+
+    async function loadAdminInvites(showFeedback = false) {
+      if (!state.auth?.canAdmin) return;
+      try {
+        const r = await fetch('/api/admin/invites');
+        if (!r.ok) return;
+        const d = await r.json();
+        state.adminInvites = d.invites || [];
+        state.adminInvitesLoaded = true;
+        if (showFeedback) showToast(`↻ Loaded ${state.adminInvites.length} invite codes`);
+        if (state.view === 'settings') renderView();
+      } catch (_) {}
+    }
+
+    async function createSingleInvite() {
+      const label = (document.getElementById('newInviteLabel')?.value || '').trim() || 'Beta Tester';
+      const maxDevices = Number(document.getElementById('newInviteMaxDev')?.value || 2);
+      const expiresInDays = Number(document.getElementById('newInviteExpiry')?.value || 0);
+      try {
+        const r = await fetch('/api/admin/invites/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ label, maxDevices, expiresInDays })
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Failed to create invite');
+        state.adminMsg = `✅ Created ${d.invite.code} for ${d.invite.label} (max ${d.invite.maxDevices} devices)`;
+        await loadAdminInvites(false);
+        showToast(state.adminMsg, 3500);
+      } catch (err) {
+        showToast(`❌ ${err.message}`, 3500);
+      }
+    }
+
+    async function generateBatchInvites(count = 10) {
+      try {
+        const r = await fetch('/api/admin/invites/batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ count, maxDevices: 2 })
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Batch generation failed');
+        state.adminMsg = `✅ Generated ${(d.created || []).length} personal invite codes (2 devices each)!`;
+        await loadAdminInvites(false);
+        showToast(state.adminMsg, 3800);
+      } catch (err) {
+        showToast(`❌ ${err.message}`, 3500);
+      }
+    }
+
+    async function toggleRevokeInvite(code, revoked) {
+      try {
+        const r = await fetch('/api/admin/invites/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, revoked })
+        });
+        if (!r.ok) throw new Error('Update failed');
+        state.adminMsg = revoked ? `🚫 Revoked ${code} immediately` : `✅ Restored ${code}`;
+        await loadAdminInvites(false);
+        showToast(state.adminMsg);
+      } catch (err) {
+        showToast(`❌ ${err.message}`);
+      }
+    }
+
+    async function resetInviteDevices(code) {
+      try {
+        const r = await fetch('/api/admin/invites/reset-devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        });
+        if (!r.ok) throw new Error('Reset failed');
+        state.adminMsg = `🔄 Cleared claimed devices for ${code}`;
+        await loadAdminInvites(false);
+        showToast(state.adminMsg);
+      } catch (err) {
+        showToast(`❌ ${err.message}`);
+      }
+    }
+
+    async function deleteInviteCode(code) {
+      try {
+        const r = await fetch(`/api/admin/invites/${encodeURIComponent(code)}`, { method: 'DELETE' });
+        if (!r.ok) throw new Error('Delete failed');
+        state.adminMsg = `🗑 Deleted ${code}`;
+        await loadAdminInvites(false);
+        showToast(state.adminMsg);
+      } catch (err) {
+        showToast(`❌ ${err.message}`);
+      }
+    }
+
+    function copyInviteLink(code) {
+      const link = `${window.location.origin}/?invite=${encodeURIComponent(code)}`;
+      navigator.clipboard?.writeText(link).then(() => {
+        showToast(`📋 Copied personal link for ${code}!`, 3200);
+      }).catch(() => showToast(`Share link: ${link}`, 4500));
+    }
+
     async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const urlInvite = (params.get('invite') || '').trim();
+      const previewGate = params.get('gate') === '1';
+      if (urlInvite) {
+        params.delete('invite');
+        const cleanQs = params.toString();
+        history.replaceState(null, '', `${window.location.pathname}${cleanQs ? '?' + cleanQs : ''}${window.location.hash || ''}`);
+      }
+
+      try {
+        state.auth = await fetch('/api/auth/status').then(r => r.json());
+      } catch (_) {
+        state.auth = { gateEnabled: false, authenticated: true, role: 'local', label: '', code: '', deviceCount: 0, maxDevices: 2, canAdmin: false };
+      }
+
+      if (urlInvite && (!state.auth.sessionActive || state.auth.role !== 'owner')) {
+        try {
+          await redeemInviteCodeRequest(urlInvite);
+          state.auth = await fetch('/api/auth/status').then(r => r.json());
+          showToast(`🔓 Welcome ${state.auth.label || 'Tester'}! (${state.auth.deviceCount}/${state.auth.maxDevices} devices)`, 3800);
+        } catch (err) {
+          if (state.auth.gateEnabled) {
+            const inp = document.getElementById('inviteCodeInput');
+            if (inp) inp.value = urlInvite;
+            showInviteGate(err.message, true);
+            return;
+          }
+          showToast(`⚠️ ${err.message}`, 4000);
+        }
+      }
+
+      if ((state.auth.gateEnabled && !state.auth.authenticated) || previewGate) {
+        showInviteGate('', false);
+        if (state.auth.gateEnabled && !state.auth.authenticated) return;
+      }
+
+      await loadAppData();
+    }
+
+    async function loadAppData() {
+      if (appInitialized) return;
+      appInitialized = true;
       const [healthRes, chRes, spRes, catRes, epgRes] = await Promise.all([
         fetch('/api/health').then(r => r.json()).catch(() => ({ mode: 'Cloud' })),
         fetch('/api/channels').then(r => r.json()),
@@ -4944,6 +5285,7 @@
         fetch('/api/catalog').then(r => r.json()),
         fetch(`/api/epg${state.xmltvUrl ? `?xmltv=${encodeURIComponent(state.xmltvUrl)}` : ''}`).then(r => r.json()).catch(() => ({ epg: {} }))
       ]);
+      if (state.auth.canAdmin) loadAdminInvites(false);
 
       state.healthInfo = healthRes;
       document.getElementById('modeBadgeText').textContent = state.tunnelUrl ? 'Residential Tunnel' : (healthRes.mode || 'Cloud');

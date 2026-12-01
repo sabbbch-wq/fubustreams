@@ -1,6 +1,14 @@
 // Fubustreams automated regression smoke test (run via `npm test` against local or production URL)
 // Usage: node scripts/smoke-test.mjs [baseUrl]
 const base = (process.argv[2] || process.env.FUBU_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const adminKey = (process.env.FUBU_ADMIN_KEY || '').trim();
+let sessionCookie = '';
+
+async function apiFetch(url, opts = {}) {
+  const headers = { ...(opts.headers || {}) };
+  if (sessionCookie) headers.Cookie = sessionCookie;
+  return fetch(url, { ...opts, headers });
+}
 
 let passed = 0;
 let failed = 0;
@@ -18,14 +26,30 @@ function assert(cond, msg) {
 console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 
 // 1. Health check
-const hRes = await fetch(`${base}/api/health`);
+const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
 
+// If private beta access gate is active, verify unauthenticated block + owner unlock
+if (h.accessGateEnabled) {
+  const unauthRes = await fetch(`${base}/api/channels`);
+  assert(unauthRes.status === 401, `Access gate blocks unauthenticated /api/channels (HTTP ${unauthRes.status})`);
+  if (adminKey) {
+    const loginRes = await fetch(`${base}/api/auth/redeem`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: adminKey })
+    });
+    const setCookie = loginRes.headers.get('set-cookie') || '';
+    sessionCookie = setCookie.split(';')[0] || '';
+    assert(loginRes.status === 200 && sessionCookie.startsWith('fubu_session='), `Owner key unlocks gated APIs with HttpOnly session cookie`);
+  }
+}
+
 // 2. Channels, deduplication, and all 90 SVG logos
-const chRes = await fetch(`${base}/api/channels`);
+const chRes = await apiFetch(`${base}/api/channels`);
 const chData = await chRes.json();
 const channels = chData.channels || [];
 const slugs = channels.map(c => c.slug);
@@ -39,31 +63,31 @@ assert(/max-age=/.test(chRes.headers.get('cache-control') || ''), `/api/channels
 
 let logosOk = 0;
 await Promise.all(channels.map(async c => {
-  const r = await fetch(`${base}${c.logo}`);
+  const r = await apiFetch(`${base}${c.logo}`);
   if (r.status === 200) logosOk++;
 }));
 assert(logosOk === channels.length, `All ${logosOk}/${channels.length} SVG channel logos return HTTP 200`);
 
 // 3. Zero-origin video proxy guard + SSRF checks + direct CDN segment rewrite
-const tsGuard = await fetch(`${base}/api/hls-proxy?url=${encodeURIComponent('https://cdn.example.com/chunk.ts')}`, { redirect: 'manual' });
+const tsGuard = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('https://cdn.example.com/chunk.ts')}`, { redirect: 'manual' });
 assert(tsGuard.status === 302 && tsGuard.headers.get('location') === 'https://cdn.example.com/chunk.ts', `/api/hls-proxy 302 redirects binary .ts directly to upstream CDN`);
 
 for (const badHost of ['http://127.0.0.1/test.m3u8', 'http://0.0.0.0/test.m3u8', 'http://[::ffff:127.0.0.1]/test.m3u8', 'http://[fe80::1]/test.m3u8']) {
-  const r = await fetch(`${base}/api/hls-proxy?url=${encodeURIComponent(badHost)}`, { redirect: 'manual' });
+  const r = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent(badHost)}`, { redirect: 'manual' });
   assert(r.status === 403, `SSRF guard blocks ${badHost} (HTTP ${r.status})`);
 }
 
 // extProxy private host must be ignored (must redirect to upstream, never to localhost)
-const extBad = await fetch(`${base}/api/hls-proxy?url=${encodeURIComponent('https://cdn.example.com/chunk.ts')}&extProxy=${encodeURIComponent('http://127.0.0.1:8080/?url=')}`, { redirect: 'manual' });
+const extBad = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('https://cdn.example.com/chunk.ts')}&extProxy=${encodeURIComponent('http://127.0.0.1:8080/?url=')}`, { redirect: 'manual' });
 assert(extBad.status === 302 && extBad.headers.get('location') === 'https://cdn.example.com/chunk.ts', `extProxy ignores private/loopback redirect host`);
 
 // Real Bloomberg HLS manifest check
-const mRes = await fetch(`${base}/api/hls-proxy?url=${encodeURIComponent('https://www.bloomberg.com/media-manifest/streams/us.m3u8')}`);
+const mRes = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('https://www.bloomberg.com/media-manifest/streams/us.m3u8')}`);
 const mTxt = await mRes.text();
 const subLine = mTxt.split('\n').find(l => l.startsWith('/api/hls-proxy?url='));
 assert(mRes.status === 200 && Boolean(subLine), `Bloomberg master manifest rewritten cleanly`);
 if (subLine) {
-  const sRes = await fetch(`${base}${subLine}`);
+  const sRes = await apiFetch(`${base}${subLine}`);
   const sTxt = await sRes.text();
   const segLines = sTxt.split('\n').filter(l => l.trim() && !l.trim().startsWith('#'));
   const proxiedSegs = segLines.filter(l => l.includes('/api/hls-proxy')).length;
@@ -71,21 +95,21 @@ if (subLine) {
 }
 
 // 4. Reflected XSS escaping checks
-const xssPlayer = await (await fetch(`${base}/api/hls-player?src=${encodeURIComponent('</script><script>alert(1)</script>')}`)).text();
+const xssPlayer = await (await apiFetch(`${base}/api/hls-player?src=${encodeURIComponent('</script><script>alert(1)</script>')}`)).text();
 assert(!xssPlayer.includes('</script><script>alert(1)'), `/api/hls-player escapes </script> breakout safely`);
 
-const xssFrame = await (await fetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/"onclick="alert(1)')}`)).text();
+const xssFrame = await (await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/"onclick="alert(1)')}`)).text();
 assert(!xssFrame.includes('"onclick="alert(1)'), `/api/stream-frame escapes HTML attribute injection safely`);
 
 // 5. Sports endpoint: zero FAST news pollution
-const spRes = await fetch(`${base}/api/sports`);
+const spRes = await apiFetch(`${base}/api/sports`);
 const spData = await spRes.json();
 const spEvents = spData.events || [];
 const badFast = spEvents.filter(e => (e.links || []).some(l => /amagi\.tv|cbsnews|nbcnews|espntheocho|plu-5e9f2c05172a0f0007db4786|pontiscloud\.com\/live\/gt\/fox/i.test(l.url || ''))).length;
 assert(spRes.status === 200 && spEvents.length > 0 && badFast === 0, `/api/sports returned ${spEvents.length} events with 0 FAST news links`);
 
 // 6. VOD "The Game" regression lock (must resolve tt0772137 / 211, never Law & Order tt0098844 / 4601)
-const vodRes = await fetch(`${base}/api/vod-links?type=tv&title=${encodeURIComponent('The Game')}&year=2006&season=1&episode=1`);
+const vodRes = await apiFetch(`${base}/api/vod-links?type=tv&title=${encodeURIComponent('The Game')}&year=2006&season=1&episode=1`);
 const vodData = await vodRes.json();
 const vodLinks = vodData.links || [];
 const hasTheGameId = vodLinks.some(l => /tt0772137|\/211\b/.test(l.url || ''));
@@ -94,7 +118,7 @@ assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links loc
 
 // 7. Service worker cache version
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v21'), `/sw.js updated to fubustreams-shell-v21`);
+assert(swTxt.includes('fubustreams-shell-v22'), `/sw.js updated to fubustreams-shell-v22`);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);

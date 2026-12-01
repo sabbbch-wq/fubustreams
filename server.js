@@ -20,7 +20,11 @@ try { QRCode = require('qrcode'); } catch (_) {}
 const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '18.1';
+const APP_VERSION = '19.0';
+const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
+const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
+const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
+const SESSION_COOKIE_NAME = 'fubu_session';
 
 // Helmet HTTP security headers (permissive for HLS/VOD cross-origin embeds & MultiView)
 app.use(helmet({
@@ -58,6 +62,418 @@ const castLimiter = rateLimit({
 app.use('/api/cloud-sync', syncLimiter);
 app.use('/api/parse-m3u', syncLimiter);
 app.use('/api/tv-pair', castLimiter);
+
+const authRedeemLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many invite code attempts. Try again in 15 minutes.' }
+});
+app.use('/api/auth/redeem', authRedeemLimiter);
+
+// === PRIVATE BETA ACCESS GATE & DEVICE-BOUND INVITE SYSTEM ===
+const INVITE_STORE_KEY = 'access-invites-v1';
+let inviteStoreCache = { updatedAt: 0, data: null };
+
+function setApiCacheControl(res, publicHeader, privateMaxAge = 30) {
+  if (ACCESS_GATE_ENABLED) {
+    res.setHeader('Cache-Control', `private, max-age=${privateMaxAge}`);
+  } else {
+    res.setHeader('Cache-Control', publicHeader);
+  }
+}
+
+function timingSafeStrEqual(a = '', b = '') {
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length || bufA.length === 0) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function parseCookies(req) {
+  const header = req.headers?.cookie || '';
+  const out = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) {
+      try { out[k] = decodeURIComponent(v); } catch (_) { out[k] = v; }
+    }
+  }
+  return out;
+}
+
+function signSessionPayload(payloadObj) {
+  const body = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', ACCESS_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expected = crypto.createHmac('sha256', ACCESS_SECRET).update(body).digest('base64url');
+  if (!timingSafeStrEqual(sig, expected)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.exp && Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+function setSessionCookie(req, res, payloadObj) {
+  const token = signSessionPayload(payloadObj);
+  const isSecure = Boolean(process.env.VERCEL || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=2592000'
+  ];
+  if (isSecure) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function clearSessionCookie(req, res) {
+  const isSecure = Boolean(process.env.VERCEL || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const attrs = [`${SESSION_COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (isSecure) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function summarizeDeviceUa(ua = '') {
+  const s = String(ua || '');
+  let osLabel = 'Device';
+  if (/GoogleTV|Android TV|BRAVIA|AFT|TCL/i.test(s)) osLabel = 'Google TV';
+  else if (/iPhone/i.test(s)) osLabel = 'iPhone';
+  else if (/iPad/i.test(s)) osLabel = 'iPad';
+  else if (/Android/i.test(s)) osLabel = 'Android';
+  else if (/Windows/i.test(s)) osLabel = 'Windows';
+  else if (/Macintosh|Mac OS X/i.test(s)) osLabel = 'Mac';
+  else if (/Linux/i.test(s)) osLabel = 'Linux';
+
+  let brLabel = 'Browser';
+  if (/Edg\//i.test(s)) brLabel = 'Edge';
+  else if (/Chrome\//i.test(s) && !/Edg\//i.test(s)) brLabel = 'Chrome';
+  else if (/Firefox\//i.test(s)) brLabel = 'Firefox';
+  else if (/Safari\//i.test(s) && !/Chrome\//i.test(s)) brLabel = 'Safari';
+  return `${osLabel} • ${brLabel}`;
+}
+
+function generateReadableInviteCode(prefix = 'FUBU') {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const cleanPrefix = String(prefix || 'FUBU').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'FUBU';
+  let suffix = '';
+  for (let i = 0; i < 4; i++) {
+    suffix += alphabet[crypto.randomInt(0, alphabet.length)];
+  }
+  return `${cleanPrefix}-${suffix}`;
+}
+
+async function loadInviteStore(force = false) {
+  const now = Date.now();
+  if (!force && inviteStoreCache.data && now - inviteStoreCache.updatedAt < 12 * 1000) {
+    return inviteStoreCache.data;
+  }
+  const raw = await kvGet(INVITE_STORE_KEY);
+  const store = (raw && typeof raw === 'object' && raw.codes && typeof raw.codes === 'object')
+    ? raw
+    : { codes: {} };
+  inviteStoreCache = { updatedAt: now, data: store };
+  return store;
+}
+
+async function saveInviteStore(store) {
+  const clean = { codes: store?.codes || {}, updatedAt: Date.now() };
+  inviteStoreCache = { updatedAt: Date.now(), data: clean };
+  return kvSet(INVITE_STORE_KEY, clean);
+}
+
+async function resolveRequestSession(req, forceFresh = false) {
+  const cookies = parseCookies(req);
+  const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
+  if (!session) return { valid: false, reason: 'missing' };
+
+  if (session.role === 'owner') {
+    return { valid: true, role: 'owner', label: 'Owner (Admin)', code: 'OWNER', deviceId: session.deviceId || 'owner', deviceCount: 1, maxDevices: 99 };
+  }
+
+  if (session.role === 'tester' && session.code && session.deviceId) {
+    const store = await loadInviteStore(forceFresh);
+    const rec = store.codes[session.code];
+    if (!rec || rec.revoked) return { valid: false, reason: 'revoked' };
+    if (rec.expiresAt && Date.now() > rec.expiresAt) return { valid: false, reason: 'expired' };
+    const dev = (rec.devices || []).find(d => d.id === session.deviceId);
+    if (!dev) return { valid: false, reason: 'device_reset' };
+    return {
+      valid: true,
+      role: 'tester',
+      label: rec.label || rec.code,
+      code: rec.code,
+      deviceId: session.deviceId,
+      deviceCount: (rec.devices || []).length,
+      maxDevices: rec.maxDevices || 2,
+      expiresAt: rec.expiresAt || null
+    };
+  }
+  return { valid: false, reason: 'invalid' };
+}
+
+function isAdminAuthorized(req) {
+  const cookies = parseCookies(req);
+  const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
+  if (session?.role === 'owner') return true;
+  const headerKey = String(req.headers['x-admin-key'] || '').trim();
+  if (ADMIN_KEY && headerKey && timingSafeStrEqual(headerKey, ADMIN_KEY)) return true;
+  // On unlocked localhost dev with no ADMIN_KEY configured, allow local admin testing
+  if (!ACCESS_GATE_ENABLED && !ADMIN_KEY && !process.env.VERCEL) return true;
+  return false;
+}
+
+async function requireBetaAccess(req, res, next) {
+  const p = req.path || '';
+  if (
+    p === '/health' ||
+    p.startsWith('/auth/') ||
+    p.startsWith('/admin/') ||
+    p.startsWith('/logo/')
+  ) {
+    return next();
+  }
+  if (!ACCESS_GATE_ENABLED) return next();
+
+  const auth = await resolveRequestSession(req);
+  if (!auth.valid) {
+    if (auth.reason === 'revoked' || auth.reason === 'expired' || auth.reason === 'device_reset') {
+      clearSessionCookie(req, res);
+    }
+    return res.status(401).json({
+      error: auth.reason === 'revoked'
+        ? 'Your invite access was revoked by the host.'
+        : auth.reason === 'expired'
+        ? 'Your beta invite has expired.'
+        : 'Private beta invite code required.',
+      code: 'ACCESS_REQUIRED'
+    });
+  }
+  req.fubuAuth = auth;
+  return next();
+}
+
+app.use('/api', requireBetaAccess);
+
+app.get('/api/auth/status', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const auth = await resolveRequestSession(req, true);
+  res.json({
+    gateEnabled: ACCESS_GATE_ENABLED,
+    authenticated: ACCESS_GATE_ENABLED ? auth.valid : true,
+    sessionActive: auth.valid,
+    role: auth.valid ? auth.role : (ACCESS_GATE_ENABLED ? 'guest' : 'local'),
+    label: auth.valid ? auth.label : (ACCESS_GATE_ENABLED ? '' : 'Local Dev'),
+    code: auth.valid ? auth.code : '',
+    deviceCount: auth.valid ? auth.deviceCount : 0,
+    maxDevices: auth.valid ? auth.maxDevices : 2,
+    expiresAt: auth.valid ? (auth.expiresAt || null) : null,
+    adminConfigured: Boolean(ADMIN_KEY),
+    canAdmin: isAdminAuthorized(req)
+  });
+});
+
+app.post('/api/auth/redeem', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const rawInput = String(req.body?.code || '').trim();
+  if (!rawInput) return res.status(400).json({ error: 'Enter your personal invite code.' });
+
+  // Owner master key unlock (unlimited devices + Admin panel access)
+  if (ADMIN_KEY && timingSafeStrEqual(rawInput, ADMIN_KEY)) {
+    const payload = { role: 'owner', deviceId: 'owner', iat: Date.now(), exp: Date.now() + 30 * 24 * 60 * 60 * 1000 };
+    setSessionCookie(req, res, payload);
+    return res.json({ ok: true, role: 'owner', label: 'Owner (Admin)', code: 'OWNER', deviceCount: 1, maxDevices: 99, canAdmin: true });
+  }
+
+  const normalized = rawInput.toUpperCase().replace(/\s+/g, '');
+  const store = await loadInviteStore(true);
+  const rec = store.codes[normalized];
+  if (!rec) {
+    return res.status(403).json({ error: 'Invalid invite code. Double-check spelling or ask the host.' });
+  }
+  if (rec.revoked) {
+    return res.status(403).json({ error: 'This invite code has been revoked by the host.' });
+  }
+  if (rec.expiresAt && Date.now() > rec.expiresAt) {
+    return res.status(403).json({ error: 'This beta invite code has expired.' });
+  }
+
+  rec.devices = Array.isArray(rec.devices) ? rec.devices : [];
+  const maxDevices = Math.max(1, Math.min(10, Number(rec.maxDevices) || 2));
+
+  // If this exact browser already holds a valid device slot for this code, reuse it without burning another slot
+  const existingCookie = verifySessionToken(parseCookies(req)[SESSION_COOKIE_NAME]);
+  if (existingCookie?.role === 'tester' && existingCookie.code === normalized) {
+    const existingDev = rec.devices.find(d => d.id === existingCookie.deviceId);
+    if (existingDev) {
+      existingDev.lastSeenAt = Date.now();
+      await saveInviteStore(store);
+      setSessionCookie(req, res, {
+        role: 'tester',
+        code: normalized,
+        deviceId: existingDev.id,
+        iat: Date.now(),
+        exp: rec.expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000)
+      });
+      return res.json({ ok: true, role: 'tester', label: rec.label || normalized, code: normalized, deviceCount: rec.devices.length, maxDevices });
+    }
+  }
+
+  // Enforce strict per-code device limit (blocks casual link/code sharing!)
+  if (rec.devices.length >= maxDevices) {
+    rec.blockedAttempts = (Number(rec.blockedAttempts) || 0) + 1;
+    rec.lastBlockedAt = Date.now();
+    await saveInviteStore(store);
+    return res.status(403).json({
+      error: `This invite code already reached its ${maxDevices}-device limit and cannot be shared on more devices.`
+    });
+  }
+
+  const deviceId = `dev_${crypto.randomBytes(10).toString('hex')}`;
+  rec.devices.push({
+    id: deviceId,
+    ua: summarizeDeviceUa(req.headers['user-agent'] || ''),
+    claimedAt: Date.now(),
+    lastSeenAt: Date.now()
+  });
+  await saveInviteStore(store);
+
+  setSessionCookie(req, res, {
+    role: 'tester',
+    code: normalized,
+    deviceId,
+    iat: Date.now(),
+    exp: rec.expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000)
+  });
+
+  res.json({
+    ok: true,
+    role: 'tester',
+    label: rec.label || normalized,
+    code: normalized,
+    deviceCount: rec.devices.length,
+    maxDevices
+  });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  clearSessionCookie(req, res);
+  res.json({ ok: true });
+});
+
+function requireAdmin(req, res, next) {
+  if (!isAdminAuthorized(req)) {
+    return res.status(403).json({ error: 'Owner Admin Key required.' });
+  }
+  return next();
+}
+
+app.get('/api/admin/invites', requireAdmin, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const store = await loadInviteStore(true);
+  const invites = Object.values(store.codes || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  res.json({ ok: true, gateEnabled: ACCESS_GATE_ENABLED, count: invites.length, invites });
+});
+
+app.post('/api/admin/invites/create', requireAdmin, async (req, res) => {
+  const { label = 'Beta Tester', maxDevices = 2, expiresInDays = 0, customCode = '' } = req.body || {};
+  const store = await loadInviteStore(true);
+  let code = String(customCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
+  if (!code || store.codes[code]) {
+    const prefix = String(label || 'FUBU').split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'FUBU';
+    do { code = generateReadableInviteCode(prefix); } while (store.codes[code]);
+  }
+  const days = Number(expiresInDays) || 0;
+  const record = {
+    code,
+    label: String(label || code).trim().slice(0, 40),
+    maxDevices: Math.max(1, Math.min(10, Number(maxDevices) || 2)),
+    devices: [],
+    blockedAttempts: 0,
+    lastBlockedAt: null,
+    revoked: false,
+    expiresAt: days > 0 ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
+    createdAt: Date.now()
+  };
+  store.codes[code] = record;
+  await saveInviteStore(store);
+  res.json({ ok: true, invite: record });
+});
+
+app.post('/api/admin/invites/batch', requireAdmin, async (req, res) => {
+  const count = Math.max(1, Math.min(25, Number(req.body?.count) || 10));
+  const maxDevices = Math.max(1, Math.min(10, Number(req.body?.maxDevices) || 2));
+  const days = Number(req.body?.expiresInDays) || 0;
+  const labelPrefix = String(req.body?.labelPrefix || 'Tester').trim().slice(0, 24) || 'Tester';
+  const store = await loadInviteStore(true);
+  const existingCount = Object.keys(store.codes).length;
+  const created = [];
+
+  for (let i = 1; i <= count; i++) {
+    let code;
+    do { code = generateReadableInviteCode('FUBU'); } while (store.codes[code]);
+    const record = {
+      code,
+      label: `${labelPrefix} #${existingCount + i}`,
+      maxDevices,
+      devices: [],
+      blockedAttempts: 0,
+      lastBlockedAt: null,
+      revoked: false,
+      expiresAt: days > 0 ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
+      createdAt: Date.now() + i
+    };
+    store.codes[code] = record;
+    created.push(record);
+  }
+  await saveInviteStore(store);
+  res.json({ ok: true, created });
+});
+
+app.post('/api/admin/invites/revoke', requireAdmin, async (req, res) => {
+  const code = String(req.body?.code || '').trim().toUpperCase();
+  const revoked = req.body?.revoked !== false;
+  const store = await loadInviteStore(true);
+  if (!store.codes[code]) return res.status(404).json({ error: 'Invite code not found' });
+  store.codes[code].revoked = Boolean(revoked);
+  await saveInviteStore(store);
+  res.json({ ok: true, invite: store.codes[code] });
+});
+
+app.post('/api/admin/invites/reset-devices', requireAdmin, async (req, res) => {
+  const code = String(req.body?.code || '').trim().toUpperCase();
+  const store = await loadInviteStore(true);
+  if (!store.codes[code]) return res.status(404).json({ error: 'Invite code not found' });
+  store.codes[code].devices = [];
+  store.codes[code].blockedAttempts = 0;
+  await saveInviteStore(store);
+  res.json({ ok: true, invite: store.codes[code] });
+});
+
+app.delete('/api/admin/invites/:code', requireAdmin, async (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const store = await loadInviteStore(true);
+  if (!store.codes[code]) return res.status(404).json({ error: 'Invite code not found' });
+  delete store.codes[code];
+  await saveInviteStore(store);
+  res.json({ ok: true, deleted: code });
+});
 
 // Multi-Viewer Shared LRU Cache for lightweight .m3u8/.mpd text manifests only (zero binary video caching)
 const hlsSegmentCache = new LRUCache({
@@ -1168,6 +1584,7 @@ app.get('/api/health', (req, res) => {
     lanUrl: `http://${lanIp}:${PORT}`,
     isVercel,
     storageBackend: hasCloudBlob ? 'Vercel Blob (Cloud)' : 'Local Store',
+    accessGateEnabled: ACCESS_GATE_ENABLED,
     originOffload: 'manifest-only (direct client-to-CDN segments)',
     channelsCount: VERIFIED_CHANNELS.length,
     engines: {
@@ -1349,7 +1766,7 @@ app.get('/api/hls-proxy', async (req, res) => {
         res.setHeader('X-Fubu-Cache', 'MISS');
         res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'MANIFEST-ONLY');
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
-        res.setHeader('Cache-Control', 'public, max-age=2, s-maxage=2');
+        setApiCacheControl(res, 'public, max-age=2, s-maxage=2', 2);
         return res.send(outBuf);
       }
       res.setHeader('Content-Type', contentType || 'text/plain');
@@ -1817,7 +2234,7 @@ app.get('/api/channels', async (req, res) => {
       links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, zlive.map)
     };
   });
-  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+  setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
   res.json({ activeDomain, mirrors: DL_MIRRORS, streamHealth: streamHealthState, channels });
 });
 
@@ -1830,7 +2247,7 @@ app.get('/api/stream-health', async (req, res) => {
   for (const [url, info] of streamHealthCache.entries()) {
     entries[url] = { ok: info.ok, status: info.status, latencyMs: info.latencyMs };
   }
-  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=900, stale-while-revalidate=1800');
+  setApiCacheControl(res, 'public, max-age=300, s-maxage=900, stale-while-revalidate=1800', 300);
   res.json({ summary: streamHealthState, entries });
 });
 
@@ -2357,7 +2774,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
 }
 
 app.get('/api/sports', async (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+  setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
   const [{ map, activeDomain }, hlsMap, zlive, sportsSched] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
@@ -2658,7 +3075,7 @@ function formatTvmazeShow(show, seed = null) {
 
 // Rate-limit-safe batched hydration so ALL 25/25 TV shows load reliably with zero TVMaze 429 drops
 app.get('/api/catalog', async (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=600');
+  setApiCacheControl(res, 'public, max-age=60, s-maxage=120, stale-while-revalidate=600', 60);
   const now = Date.now();
   if (hydratedCatalogCache.items && (hydratedCatalogCache.complete || now - hydratedCatalogCache.updatedAt < 60 * 1000)) {
     return res.json({ items: hydratedCatalogCache.items });
@@ -2795,7 +3212,7 @@ function buildEpisodesPayload(showData) {
 }
 
 app.get('/api/episodes', async (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=900');
+  setApiCacheControl(res, 'public, max-age=120, s-maxage=300, stale-while-revalidate=900', 120);
   const { mazeId = '', imdbId = '', title = '', year = '' } = req.query;
   try {
     const payload = await resolveTvmazeShowWithEpisodes({ mazeId, imdbId, title, year });
@@ -3459,7 +3876,7 @@ async function fetchXmltvGuide(xmltvUrl) {
 }
 
 app.get('/api/epg', async (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=300');
+  setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
   const now = new Date();
   const nowMs = now.getTime();
   const slotMs = 60 * 60 * 1000;
@@ -3588,7 +4005,7 @@ const FRANCHISE_GROUPS = [
 ];
 
 app.get('/api/similar', async (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=900');
+  setApiCacheControl(res, 'public, max-age=120, s-maxage=300, stale-while-revalidate=900', 120);
   const { id = '', type = '', title = '', genres = '', network = '' } = req.query;
   const pool = hydratedCatalogCache.items || [...SHOW_SEEDS.map(s => formatTvmazeShow(null, s)), ...VERIFIED_MOVIES];
 
