@@ -133,16 +133,16 @@
           <span class="fubu-gradient text-white px-2 sm:px-2.5 py-0.5 rounded-md text-xs sm:text-sm shadow-lg shadow-indigo-500/30">FUBU</span>
           <span class="hidden xs:inline sm:inline bg-gradient-to-r from-white to-cyan-300 bg-clip-text text-transparent">STREAMS</span>
         </a>
-        <button onclick="switchView('settings')" id="modeBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#161b30] border border-cyan-500/30 text-cyan-300" title="WiFi & Residential Tunnel Info">
+        <button onclick="switchView('settings')" id="modeBadge" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#161b30] border border-cyan-500/30 text-cyan-300 whitespace-nowrap" title="WiFi & Residential Tunnel Info">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span id="modeBadgeText">Connecting...</span>
         </button>
       </div>
 
-      <form onsubmit="submitFullSearch(event)" class="flex-1 min-w-0 max-w-xl relative">
+      <form onsubmit="submitFullSearch(event)" class="flex-1 min-w-[140px] max-w-xl relative z-10">
         <input id="globalSearch" type="text" autocomplete="off" placeholder="Search Live TV, sports, shows, movies..."
           class="w-full min-w-0 bg-[#0f1221] border border-indigo-500/25 rounded-full pl-9 sm:pl-10 pr-14 sm:pr-24 py-2 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400" />
-        <svg class="w-4 h-4 text-cyan-400 absolute left-3 sm:left-3.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <svg class="w-4 h-4 text-cyan-400 absolute left-3 sm:left-3.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <div class="absolute right-2 top-1.5 flex items-center gap-1 z-10">
           <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="hidden px-1 py-0.5 text-slate-400 hover:text-white text-xs font-bold" title="Clear search">✕</button>
           <button type="button" id="voiceSearchBtn" onclick="startVoiceSearch('header')" class="p-1 rounded-full bg-[#161b30] hover:bg-indigo-600/50 text-cyan-300 text-xs leading-none" title="Voice Search">🎤</button>
@@ -152,34 +152,34 @@
       </form>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
-        <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="hidden px-2.5 py-1.5 rounded-full text-xs font-bold fubu-gradient text-white shadow items-center gap-1" title="Install Fubustreams App">
+        <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="hidden px-2.5 py-1.5 rounded-full text-xs font-bold fubu-gradient text-white shadow items-center gap-1 whitespace-nowrap" title="Install Fubustreams App">
           <span>📲</span><span class="hidden sm:inline">Install</span>
         </button>
 
-        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-indigo-600/20 border-indigo-500/40 text-cyan-300" title="Multi-Layer Popup, Ad & Redirect Blocker">
-          <span class="hidden sm:inline">Shield</span>
-          <span class="sm:hidden">🛡️</span>
+        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-indigo-600/20 border-indigo-500/40 text-cyan-300 whitespace-nowrap" title="Multi-Layer Popup, Ad & Redirect Blocker">
+          <span class="hidden lg:inline">Shield</span>
+          <span class="lg:hidden">🛡️</span>
           <span id="shieldBlockedCount" class="hidden px-1.5 py-0.2 rounded-full bg-emerald-500/25 text-emerald-300 text-[10px] font-mono font-black">0</span>
           <span id="adsPillDot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
         </button>
 
-        <button id="headerSpoilerBtn" onclick="toggleSpoilerMode()" class="hidden sm:flex px-2.5 py-1.5 rounded-full text-xs font-bold border transition items-center gap-1.5 bg-[#161b30] border-white/10 text-slate-300" title="Spoiler Mode">
+        <button id="headerSpoilerBtn" onclick="toggleSpoilerMode()" class="hidden lg:flex px-2.5 py-1.5 rounded-full text-xs font-bold border transition items-center gap-1.5 bg-[#161b30] border-white/10 text-slate-300 whitespace-nowrap" title="Spoiler Mode">
           <span>👁️ Spoilers</span>
         </button>
 
-        <button onclick="toggleShortcutsModal()" id="shortcutsHeaderBtn" class="hidden md:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="Keyboard & TV Remote Shortcuts (?)">
+        <button onclick="toggleShortcutsModal()" id="shortcutsHeaderBtn" class="hidden lg:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200 whitespace-nowrap" title="Keyboard & TV Remote Shortcuts (?)">
           ⌨️
         </button>
 
-        <button onclick="toggleTvCastModal(true)" id="castHeaderBtn" class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-cyan-500/30 text-xs font-bold text-cyan-300 items-center gap-1" title="Phone-to-TV Companion Remote & Cast">
-          <span>📲</span><span class="hidden md:inline">TV Cast</span>
+        <button onclick="toggleTvCastModal(true)" id="castHeaderBtn" class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-cyan-500/30 text-xs font-bold text-cyan-300 items-center gap-1 whitespace-nowrap" title="Phone-to-TV Companion Remote & Cast">
+          <span>📲</span><span class="hidden xl:inline">TV Cast</span>
         </button>
 
-        <button onclick="toggleLeanbackMode()" id="leanbackHeaderBtn" class="hidden lg:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="TCL Google TV 10-Foot Leanback Mode">
+        <button onclick="toggleLeanbackMode()" id="leanbackHeaderBtn" class="hidden xl:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200 whitespace-nowrap" title="TCL Google TV 10-Foot Leanback Mode">
           📺 TV Mode
         </button>
 
-        <button onclick="toggleWideMode()" id="wideModeBtn" class="hidden md:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200" title="Full-Width Mode">
+        <button onclick="toggleWideMode()" id="wideModeBtn" class="hidden xl:flex px-2.5 py-1.5 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-xs font-bold text-slate-200 whitespace-nowrap" title="Full-Width Mode">
           ⛶ Wide
         </button>
 
@@ -239,7 +239,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.1</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.2</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -1418,7 +1418,25 @@
       const sec = document.getElementById('playerSection');
       if (sec) {
         sec.classList.remove('hidden');
-        sec.scrollIntoView({ behavior: 'smooth' });
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+    }
+
+    function onLiveChannelSearchInput(val) {
+      state.channelSearch = val;
+      const filtered = state.channels.filter(c =>
+        (state.liveCategory === 'All' || c.category === state.liveCategory) &&
+        c.name.toLowerCase().includes(state.channelSearch.toLowerCase())
+      );
+      const countEl = document.getElementById('liveChannelHeadingCount');
+      if (countEl) countEl.textContent = String(filtered.length);
+      const grid = document.getElementById('channelGrid');
+      if (grid) {
+        grid.innerHTML = renderChannelCards(filtered, true);
+        initChannelSortable();
       }
     }
 
@@ -2564,8 +2582,8 @@
       document.getElementById('adsPillDot').className = `w-2 h-2 rounded-full ${state.shieldOn ? 'bg-cyan-400' : 'bg-slate-600'}`;
       const spBtn = document.getElementById('headerSpoilerBtn');
       spBtn.className = state.spoilerMode
-        ? 'hidden sm:flex px-2.5 py-1.5 rounded-full text-xs font-bold border items-center gap-1.5 fubu-gradient border-transparent text-white'
-        : 'hidden sm:flex px-2.5 py-1.5 rounded-full text-xs font-bold border items-center gap-1.5 bg-[#161b30] border-white/10 text-slate-300';
+        ? 'hidden lg:flex px-2.5 py-1.5 rounded-full text-xs font-bold border items-center gap-1.5 fubu-gradient border-transparent text-white whitespace-nowrap'
+        : 'hidden lg:flex px-2.5 py-1.5 rounded-full text-xs font-bold border items-center gap-1.5 bg-[#161b30] border-white/10 text-slate-300 whitespace-nowrap';
 
       const spPill = document.getElementById('spoilerTogglePill');
       spPill.textContent = state.spoilerMode ? 'ON' : 'OFF';
@@ -4224,7 +4242,7 @@
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v20.1 Apple-Caliber)</div>
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v20.2 Apple-Caliber)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -4737,7 +4755,7 @@
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex flex-wrap items-center gap-2.5">
-                <h1 class="text-2xl font-black">24/7 Live TV Channels (${filtered.length})</h1>
+                <h1 class="text-2xl font-black">24/7 Live TV Channels (<span id="liveChannelHeadingCount">${filtered.length}</span>)</h1>
                 <button id="toggleReorderBtn" onclick="state.reorderMode=!state.reorderMode;renderView()"
                   class="px-3 py-1.5 rounded-full text-xs font-bold transition ${state.reorderMode ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600/40 text-cyan-300 border border-cyan-500/30'}">
                   ${state.reorderMode ? '✓ Done Reordering' : '⇅ Reorder / Pin'}
@@ -4749,7 +4767,7 @@
                 ${state.channelOrder.length ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 py-1.5 rounded-full bg-[#161b30] hover:bg-rose-600 text-xs font-bold text-slate-200">↺ Reset Order</button>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <input type="text" value="${state.channelSearch}" oninput="state.channelSearch=this.value;renderView()" placeholder="Filter channels..."
+                <input id="liveChannelSearchInput" type="text" value="${escapeHtml(state.channelSearch)}" oninput="onLiveChannelSearchInput(this.value)" placeholder="Filter channels..."
                   class="bg-[#0f1221] border border-indigo-500/30 rounded-full px-3 py-1 text-xs text-white" />
                 ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${state.liveCategory === cat ? 'fubu-gradient text-white shadow' : 'bg-[#161b30] hover:bg-indigo-600 text-slate-200'}">${cat}</button>`).join('')}
               </div>
@@ -4786,7 +4804,7 @@
       }
 
       if (state.view === 'sports') {
-        const sportTypes = ['ALL', ...new Set(state.sports.map(s => s.sport))];
+        const sportTypes = [...new Set(['ALL', 'NBA BASKETBALL', 'NHL HOCKEY', 'NFL FOOTBALL', ...state.sports.map(s => s.sport)])];
         let filteredSports = state.sportsFilter === 'ALL' ? [...state.sports] : state.sports.filter(s => s.sport === state.sportsFilter);
         if (state.sportsFavOnly && state.favoriteTeams.length) {
           filteredSports = filteredSports.filter(ev => matchesFavoriteTeam(ev));
@@ -4834,8 +4852,8 @@
 
             ${filteredSports.length === 0 ? `
               <div class="p-8 rounded-2xl bg-[#0f1221] border border-white/10 text-center text-sm text-slate-400 space-y-3">
-                <div>No live or upcoming games match your Favorite Teams right now.</div>
-                <button onclick="state.sportsFavOnly=false;renderView()" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-bold">Show All Games</button>
+                <div>${state.sportsFavOnly ? 'No live or upcoming games match your Favorite Teams right now.' : `No live or scheduled ${state.sportsFilter} games on today's slate.`}</div>
+                <button onclick="state.sportsFavOnly=false;state.sportsFilter='ALL';renderView()" class="px-4 py-2 rounded-lg fubu-gradient text-white text-xs font-bold">Show All Games</button>
               </div>
             ` : `
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

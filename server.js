@@ -21,7 +21,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '20.1';
+const APP_VERSION = '20.2';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
@@ -994,7 +994,7 @@ const VERIFIED_CHANNELS = [
     id: '758', slug: 'fs2', name: 'FS2 (Fox Sports 2)', category: 'Sports',
     badge: 'FS2', color: '#1d4ed8', accent: '#0284c7',
     aliases: ['fox sports 2 usa', 'fs2 usa', 'fs2', 'fox sports 2'],
-    m3uKeys: ['fox sports 2', 'fs2'],
+    m3uKeys: [],
     zliveSlugs: ['auto-fox-sports-2'],
     verifiedHls: []
   },
@@ -1259,7 +1259,7 @@ const VERIFIED_CHANNELS = [
     id: '302', slug: 'ae', name: 'A&E', category: 'Entertainment',
     badge: 'A&E', color: '#1e293b', accent: '#06b6d4',
     aliases: ['a&e usa', 'a&e'],
-    m3uKeys: ['a&e'],
+    m3uKeys: [],
     zliveSlugs: [],
     verifiedHls: []
   },
@@ -1283,7 +1283,7 @@ const VERIFIED_CHANNELS = [
     id: '326', slug: 'lifetime', name: 'Lifetime', category: 'Entertainment',
     badge: 'LIFETIME', color: '#be185d', accent: '#f472b6',
     aliases: ['lifetime network', 'lifetime usa', 'lifetime'],
-    m3uKeys: ['lifetime'],
+    m3uKeys: [],
     zliveSlugs: [],
     verifiedHls: []
   },
@@ -3789,7 +3789,7 @@ async function readStreamToString(stream) {
 async function kvGet(key) {
   if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN) {
     try {
-      const res = await vercelBlob.get(`fubustreams/${key}.json`, { access: 'private' });
+      const res = await vercelBlob.get(`fubustreams/${key}.json`, { access: 'private', useCache: false });
       if (res && res.statusCode === 200 && res.stream) {
         const txt = await readStreamToString(res.stream);
         const parsed = JSON.parse(txt);
@@ -3812,6 +3812,7 @@ async function kvSet(key, value) {
         access: 'private',
         allowOverwrite: true,
         addRandomSuffix: false,
+        cacheControlMaxAge: 0,
         contentType: 'application/json'
       });
       return 'Vercel Blob (Cloud)';
