@@ -68,9 +68,20 @@
     body.leanback-mode #topNavPills button { font-size: 0.95rem !important; padding: 0.5rem 1.1rem !important; }
     body.leanback-mode h1 { font-size: 2.4rem !important; }
     body.leanback-mode h2 { font-size: 1.65rem !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .spotlight-zoom, [tabindex="0"]:focus-visible { transform: none !important; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <a href="#mainContent" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-cyan-500 focus:text-black focus:font-black">Skip to content</a>
 
   <!-- TOP HEADER -->
   <header class="sticky top-0 z-40 bg-[#07080f]/95 backdrop-blur-md border-b border-indigo-500/20">
@@ -188,7 +199,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v18.0</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v18.1</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -1040,11 +1051,23 @@
       } catch (_) {}
     }
 
+    // XSS Sanitizer for untrusted remote M3U/XMLTV/EPG/metadata strings
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     // Custom Live TV Channel Reordering & Pinned Lineup + Custom M3U / Direct Channels
     function buildCustomChannelObj(raw) {
       const url = String(raw.streamUrl || '').trim();
-      const name = String(raw.name || 'Custom Channel').trim();
-      const slug = String(raw.slug || `custom-${Date.now()}`);
+      const name = escapeHtml(String(raw.name || 'Custom Channel').trim().slice(0, 64));
+      const slug = String(raw.slug || `custom-${Date.now()}`).replace(/[^a-z0-9_-]/gi, '').slice(0, 48) || `custom-${Date.now()}`;
+      const safeCategory = escapeHtml(String(raw.category || 'Custom').trim().slice(0, 32));
+      const safeLogo = typeof raw.logo === 'string' && /^https?:\/\//i.test(raw.logo.trim()) ? raw.logo.trim() : '';
       const isDash = /\.mpd(\?|$)/i.test(url);
       const isMpegTs = /\.ts(\?|$)/i.test(url) && !/\.m3u8/i.test(url);
       const isHls = !isDash && !isMpegTs && (/\.m3u8?(\?|$)/i.test(url) || /\/live\/|hls|manifest/i.test(url) || !/embed|player/i.test(url));
@@ -1064,8 +1087,8 @@
         id: 'EXT',
         slug,
         name,
-        category: raw.category || 'Custom',
-        logo: raw.logo || fallbackSvg,
+        category: safeCategory,
+        logo: safeLogo || fallbackSvg,
         isCustom: true,
         streamUrl: url,
         links
@@ -1224,7 +1247,7 @@
         state.savedChannels = state.savedChannels.filter(x => x !== s);
         showToast(`Removed ${ch?.name || 'channel'} from Saved Channels`);
       } else {
-        state.savedChannels = [s, ...state.savedChannels].slice(0, 60);
+        state.savedChannels = [s, ...state.savedChannels].slice(0, 200);
         showToast(`❤️ Saved ${ch?.name || 'channel'} to My Stuff`);
       }
       localStorage.setItem('fubu_saved_channels', JSON.stringify(state.savedChannels));
@@ -3172,8 +3195,8 @@
         multiViewSlots: state.multiViewSlots.map(s => s ? { title: s.title, linkIdx: s.linkIdx || 0 } : null),
         gameAlerts: state.gameAlerts.slice(0, 30),
         favoriteTeams: state.favoriteTeams.slice(0, 20),
-        channelOrder: state.channelOrder.slice(0, 60),
-        savedChannels: state.savedChannels.slice(0, 60),
+        channelOrder: state.channelOrder.slice(0, 200),
+        savedChannels: state.savedChannels.slice(0, 200),
         customChannels: state.customChannels.slice(0, 40).map(c => ({
           slug: c.slug, name: c.name, category: c.category || 'Custom', logo: c.logo || '', streamUrl: c.streamUrl, isCustom: true
         })),
@@ -3347,7 +3370,7 @@
         localStorage.setItem('fubu_custom_channels', JSON.stringify(state.customChannels));
       }
       if (Array.isArray(payload.savedChannels)) {
-        state.savedChannels = [...new Set([...state.savedChannels, ...payload.savedChannels.map(String)])].slice(0, 60);
+        state.savedChannels = [...new Set([...state.savedChannels, ...payload.savedChannels.map(String)])].slice(0, 200);
         localStorage.setItem('fubu_saved_channels', JSON.stringify(state.savedChannels));
       }
       if (Array.isArray(payload.channelOrder) && payload.channelOrder.length) {
@@ -3664,7 +3687,7 @@
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v18.0)</div>
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v18.1)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">14 INTEGRATED • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -4989,12 +5012,24 @@
       localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
       localStorage.setItem('fubu_history', JSON.stringify(state.history));
 
-      // Refresh persisted 4-Cam MultiView slots with fresh health-ranked HLS links
+      // Refresh persisted 4-Cam MultiView slots with fresh links & auto-heal legacy dembed.st 403 URLs
       if (state.channels.length) {
+        const healSlotUrl = (u) => typeof u === 'string'
+          ? u.replace(/^https?:\/\/dembed\.st\/premiumtv\/daddy\.php\?id=(\d+)/i, 'https://thedaddy.li/stream/stream-$1.php')
+          : u;
         state.multiViewSlots = state.multiViewSlots.map(slot => {
           if (!slot || !slot.title) return null;
           const ch = state.channels.find(c => c.name.toLowerCase() === String(slot.title).toLowerCase());
-          return ch ? { title: ch.name, links: ch.links, linkIdx: Math.min(slot.linkIdx || 0, ch.links.length - 1) } : slot;
+          if (ch) return { title: ch.name, links: ch.links, linkIdx: Math.min(slot.linkIdx || 0, ch.links.length - 1) };
+          const sp = state.sports.find(ev => ev.title.toLowerCase() === String(slot.title).toLowerCase());
+          if (sp) return { title: sp.title, links: sp.links, linkIdx: Math.min(slot.linkIdx || 0, sp.links.length - 1) };
+          if (Array.isArray(slot.links)) {
+            return {
+              ...slot,
+              links: slot.links.map(l => ({ ...l, url: healSlotUrl(l.url), iframeUrl: healSlotUrl(l.iframeUrl), directUrl: healSlotUrl(l.directUrl) }))
+            };
+          }
+          return slot;
         });
         saveMultiView();
       }

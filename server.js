@@ -20,7 +20,7 @@ try { QRCode = require('qrcode'); } catch (_) {}
 const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '18.0';
+const APP_VERSION = '18.1';
 
 // Helmet HTTP security headers (permissive for HLS/VOD cross-origin embeds & MultiView)
 app.use(helmet({
@@ -59,11 +59,11 @@ app.use('/api/cloud-sync', syncLimiter);
 app.use('/api/parse-m3u', syncLimiter);
 app.use('/api/tv-pair', castLimiter);
 
-// Multi-Viewer Shared LRU Cache for HLS segments (.ts/.m4s) & manifests (.m3u8/.mpd)
+// Multi-Viewer Shared LRU Cache for lightweight .m3u8/.mpd text manifests only (zero binary video caching)
 const hlsSegmentCache = new LRUCache({
-  maxSize: 48 * 1024 * 1024,
+  maxSize: 4 * 1024 * 1024,
   sizeCalculation: (val) => (val?.buf ? val.buf.length : 512) + 128,
-  ttl: 20 * 1000
+  ttl: 5 * 1000
 });
 const hlsCacheStats = { hits: 0, misses: 0 };
 
@@ -728,7 +728,7 @@ const VERIFIED_CHANNELS = [
     verifiedHls: []
   },
   {
-    id: '309', slug: 'bloomberg', name: 'Bloomberg TV', category: 'News',
+    id: '', slug: 'bloomberg', name: 'Bloomberg TV', category: 'News',
     badge: 'BLOOMBERG', color: '#0f172a', accent: '#3b82f6',
     aliases: ['bloomberg tv', 'bloomberg', 'bnn bloomberg'],
     m3uKeys: ['bloomberg'],
@@ -1094,11 +1094,43 @@ function getLanIp() {
   return '127.0.0.1';
 }
 
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeJsonForScript(val) {
+  return JSON.stringify(val)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 function isBlockedPrivateHost(hostname) {
-  const h = (hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  if (!h || h === 'localhost' || h === '::1' || h.endsWith('.local')) return true;
-  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
+  let h = (hostname || '').toLowerCase().replace(/^\[|\]$/g, '').trim();
+  if (!h || h === 'localhost' || h === '::1' || h === '0.0.0.0' || h === '::' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  // Unwrap IPv4-mapped IPv6 addresses (both dotted ::ffff:127.0.0.1 and WHATWG URL hex-normalized ::ffff:7f00:1)
+  if (h.startsWith('::ffff:')) {
+    const rest = h.slice(7);
+    const hexPair = rest.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+    if (hexPair) {
+      const hi = parseInt(hexPair[1], 16);
+      const lo = parseInt(hexPair[2], 16);
+      h = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+    } else {
+      h = rest;
+    }
+  }
+  if (/^0\./.test(h) || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
   if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(h)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(h)) return true; // CGNAT 100.64.0.0/10
+  if (/^(fc|fd)[0-9a-f]{2}:/i.test(h) || /^fe[89ab][0-9a-f]:/i.test(h)) return true; // IPv6 ULA & link-local
   return false;
 }
 
@@ -1174,9 +1206,15 @@ function isBinaryMediaSegmentUrl(urlStr = '') {
 app.get('/api/hls-proxy', async (req, res) => {
   const targetUrl = req.query.url;
   const isLivePipe = req.query.live === '1';
-  const extProxy = typeof req.query.extProxy === 'string' && /^https?:\/\//i.test(req.query.extProxy.trim())
-    ? req.query.extProxy.trim()
-    : '';
+  let extProxy = '';
+  if (typeof req.query.extProxy === 'string' && /^https?:\/\//i.test(req.query.extProxy.trim())) {
+    try {
+      const extParsed = new URL(req.query.extProxy.trim());
+      if (!isBlockedPrivateHost(extParsed.hostname)) {
+        extProxy = extParsed.href;
+      }
+    } catch (_) {}
+  }
   if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
     return res.status(400).send('Invalid stream URL');
   }
@@ -1365,7 +1403,7 @@ app.get('/api/hls-player', (req, res) => {
     <script>
       const v = document.getElementById('v');
       const statusEl = document.getElementById('status');
-      const sources = ${JSON.stringify(sources)};
+      const sources = ${safeJsonForScript(sources)};
       const maxQuality = ${maxQuality};
       let idx = 0, hls = null, netRetries = 0, mediaRetries = 0, watchdog = null;
 
@@ -1685,7 +1723,7 @@ app.get('/api/stream-frame', async (req, res) => {
     res.status(502).send(`<html><body style="background:#07080f;color:#cbd5e1;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center">
       <h3 style="color:#06b6d4;margin-bottom:8px">Stream Mirror Temporarily Unavailable</h3>
       <p style="font-size:13px;max-width:420px;color:#94a3b8;margin-bottom:16px">Switch to <b>Direct HLS</b> or <b>ZLive HD</b> in the Sources panel, or open the stream directly in a new tab.</p>
-      <a href="${targetUrl}" target="_blank" rel="noopener" style="background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:13px">↗ Open Direct Stream</a>
+      <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" style="background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:13px">↗ Open Direct Stream</a>
     </body></html>`);
   }
 });
@@ -1725,35 +1763,37 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
     });
   });
 
-  // 3. Active DaddyLive embeds via /stream/stream-{id}.php (passes required thedaddy.li Referer so dembed.st returns HTTP 200 instead of 403)
-  const primaryMirror = activeDomain || DL_MIRRORS[0];
-  const dlStreamPlayer = `${primaryMirror}/stream/stream-${exactId}.php`;
-  const dlWatchPrimary = `${primaryMirror}/watch.php?id=${exactId}`;
+  // 3. Active DaddyLive embeds via /stream/stream-{id}.php (only when channel has a dedicated DaddyLive ID)
+  if (exactId) {
+    const primaryMirror = activeDomain || DL_MIRRORS[0];
+    const dlStreamPlayer = `${primaryMirror}/stream/stream-${exactId}.php`;
+    const dlWatchPrimary = `${primaryMirror}/watch.php?id=${exactId}`;
 
-  links.push(
-    {
-      label: `${channelObj.name || 'Live'} HD Player`,
-      url: dlStreamPlayer,
-      iframeUrl: dlStreamPlayer,
-      directUrl: dlStreamPlayer,
-      domainGroup: 'daddylive',
-      fallbackDomains: [dlStreamPlayer, dlWatchPrimary]
-    },
-    {
-      label: `${new URL(primaryMirror).hostname} All Servers`,
-      url: dlWatchPrimary,
-      iframeUrl: dlWatchPrimary,
-      directUrl: dlWatchPrimary,
-      domainGroup: 'daddylive'
-    },
-    {
-      label: 'Residential Tunnel',
-      url: `/api/stream-frame?url=${encodeURIComponent(dlWatchPrimary)}`,
-      iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlWatchPrimary)}`,
-      directUrl: dlWatchPrimary,
-      isProxy: true
-    }
-  );
+    links.push(
+      {
+        label: `${channelObj.name || 'Live'} HD Player`,
+        url: dlStreamPlayer,
+        iframeUrl: dlStreamPlayer,
+        directUrl: dlStreamPlayer,
+        domainGroup: 'daddylive',
+        fallbackDomains: [dlStreamPlayer, dlWatchPrimary]
+      },
+      {
+        label: `${new URL(primaryMirror).hostname} All Servers`,
+        url: dlWatchPrimary,
+        iframeUrl: dlWatchPrimary,
+        directUrl: dlWatchPrimary,
+        domainGroup: 'daddylive'
+      },
+      {
+        label: 'Residential Tunnel',
+        url: `/api/stream-frame?url=${encodeURIComponent(dlWatchPrimary)}`,
+        iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlWatchPrimary)}`,
+        directUrl: dlWatchPrimary,
+        isProxy: true
+      }
+    );
+  }
 
   return links;
 }
@@ -1944,12 +1984,38 @@ app.post('/api/parse-m3u', async (req, res) => {
 
 function resolveBroadcastChannel(broadcast, defaultCh) {
   const bLower = (broadcast || '').toLowerCase();
+  if (bLower.includes('nfl redzone') || bLower.includes('redzone')) return getChannelBySlug('nflredzone');
+  if (bLower.includes('nfl net')) return getChannelBySlug('nflnet');
+  if (bLower.includes('nhl net')) return getChannelBySlug('nhlnet');
+  if (bLower.includes('mlb net')) return getChannelBySlug('mlbnet');
+  if (bLower.includes('cbs sports') || bLower.includes('cbssn')) return getChannelBySlug('cbssn');
   if (bLower.includes('espn2') || bLower.includes('espn 2')) return getChannelBySlug('espn2');
+  if (bLower.includes('espnu') || bLower.includes('espn u')) return getChannelBySlug('espnu');
+  if (bLower.includes('espnews')) return getChannelBySlug('espnews');
   if (bLower.includes('espn')) return getChannelBySlug('espn');
-  if (bLower.includes('tnt') || bLower.includes('trutv') || bLower.includes('tbs')) return getChannelBySlug('tnt');
+  if (bLower.includes('trutv')) return getChannelBySlug('trutv');
+  if (bLower.includes('tbs')) return getChannelBySlug('tbs');
+  if (bLower.includes('tnt')) return getChannelBySlug('tnt');
   if (bLower.includes('nba tv') || bLower.includes('nbatv') || bLower.includes('league pass')) return getChannelBySlug('nbatv');
+  if (bLower.includes('fs2') || bLower.includes('fox sports 2')) return getChannelBySlug('fs2');
   if (bLower.includes('fs1') || bLower.includes('fox sports')) return getChannelBySlug('fs1');
+  if (bLower.includes('spectrum sports')) return getChannelBySlug('spectrum-la');
+  if (bLower.includes('nbcs bay') || bLower.includes('nbc sports bay')) return getChannelBySlug('nbcs-bayarea');
+  if (bLower.includes('nbcs boston') || bLower.includes('nbc sports boston')) return getChannelBySlug('nbcs-boston');
+  if (bLower.includes('nesn')) return getChannelBySlug('nesn');
+  if (bLower.includes('rds 2') || bLower.includes('rds2')) return getChannelBySlug('rds2');
+  if (bLower.includes('rds')) return getChannelBySlug('rds');
+  if (bLower.includes('tva sports 2')) return getChannelBySlug('tvasports2');
+  if (bLower.includes('tva sports')) return getChannelBySlug('tvasports');
+  if (bLower.includes('sportsnet east')) return getChannelBySlug('sn-east');
+  if (bLower.includes('sportsnet west')) return getChannelBySlug('sn-west');
+  if (bLower.includes('sportsnet one')) return getChannelBySlug('sportsnet1');
+  if (bLower.includes('sportsnet 360')) return getChannelBySlug('sportsnet360');
   if (bLower.includes('sportsnet') || bLower.includes('sn ')) return getChannelBySlug('sportsnet');
+  if (bLower.includes('tsn5') || bLower.includes('tsn 5')) return getChannelBySlug('tsn5');
+  if (bLower.includes('tsn4') || bLower.includes('tsn 4')) return getChannelBySlug('tsn4');
+  if (bLower.includes('tsn3') || bLower.includes('tsn 3')) return getChannelBySlug('tsn3');
+  if (bLower.includes('tsn2') || bLower.includes('tsn 2')) return getChannelBySlug('tsn2');
   if (bLower.includes('tsn')) return getChannelBySlug('tsn1');
   if (bLower.includes('yes')) return getChannelBySlug('yes');
   if (bLower.includes('msg')) return getChannelBySlug('msg');
@@ -1960,13 +2026,11 @@ function resolveBroadcastChannel(broadcast, defaultCh) {
   return defaultCh;
 }
 
-// Live Per-Game Sports Schedule Scraper + Clean Embed Base Auto-Discovery (4-min cache)
+// Live Per-Game Sports Schedule Scraper (4-min cache)
 async function syncSportsGameSchedule() {
   const now = Date.now();
   const needSchedule = (now - sportsScheduleCache.updatedAt > 4 * 60 * 1000) || sportsScheduleCache.events.length === 0;
-  const needEmbedBase = (now - sportsScheduleCache.embedUpdatedAt > 20 * 60 * 1000);
-
-  if (!needSchedule && !needEmbedBase) return sportsScheduleCache;
+  if (!needSchedule) return sportsScheduleCache;
 
   const jobs = [];
   if (needSchedule) {
@@ -2040,26 +2104,6 @@ async function syncSportsGameSchedule() {
         soEvents.push({ sport, lowerTitle: lower, url });
       }
       if (soEvents.length > 0) sportsScheduleCache.sportsonline = soEvents;
-    })().catch(() => {}));
-  }
-
-  if (needEmbedBase) {
-    jobs.push((async () => {
-      const primary = liveDirectoryCache.activeDomain || DL_MIRRORS[0];
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 3500);
-      const r = await fetch(`${primary}/stream/stream-44.php`, {
-        signal: ctrl.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36', Referer: `${primary}/` }
-      });
-      clearTimeout(t);
-      if (!r.ok) return;
-      const txt = await r.text();
-      const ifr = txt.match(/<iframe[^>]+src=["'](https?:\/\/[^"'?]+\/[^"'?]+\.php)\?id=\d+["']/i);
-      if (ifr && ifr[1]) {
-        sportsScheduleCache.embedBase = ifr[1];
-        sportsScheduleCache.embedUpdatedAt = now;
-      }
     })().catch(() => {}));
   }
 

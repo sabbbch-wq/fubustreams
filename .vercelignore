@@ -1,5 +1,9 @@
 .env
 .env.*
+.fubustreams-store.json
+.agents
+GEMINI.md
+scripts
 node_modules
 .git
 local_custom.m3u

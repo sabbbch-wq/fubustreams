@@ -37,3 +37,12 @@ Every edit must preserve the behavior, UI controls, API contracts, and `localSto
 - **Verification Before Completion**:
   - Test both **desktop** and **mobile** viewports in a real browser.
   - Verify live playback, sports scoreboard, 4-stream grid, favorites, and VOD flows run with **zero console errors and zero broken streams**.
+
+## 4. Installed Skills (`.agents/skills/`)
+Read and follow the matching local `SKILL.md` under `.agents/skills/` automatically based on the task:
+
+- **Editing `server.js` or `public/index.html`**: Always use **`planning-with-files`** (`.agents/skills/planning-with-files/SKILL.md`) for structured multi-step tracking and **`systematic-debugging`** (`.agents/skills/systematic-debugging/SKILL.md`) to isolate root causes before changing code.
+- **UI & Visual Upgrades**: Always use **`frontend-design`** (`.agents/skills/frontend-design/SKILL.md`) when designing or polishing layouts, controls, cards, or responsive views in `public/index.html`.
+- **Browser & Viewport Testing**: Always use **`webapp-testing`** (`.agents/skills/webapp-testing/SKILL.md`) alongside **`verification-before-completion`** (`.agents/skills/verification-before-completion/SKILL.md`) for Desktop (`1440x900`) and Mobile (`390x844`) verification before claiming completion.
+- **Pre-Push & Production Deployments**: Always consult **`deploy-to-vercel`** (`.agents/skills/deploy-to-vercel/SKILL.md`) before pushing changes to GitHub `main` so Vercel builds, routing, and serverless constraints stay clean.
+- **Planning & Design Alignment**: Use **`grill-me`** (`.agents/skills/grill-me/SKILL.md`) to resolve open design decisions and **`writing-plans`** (`.agents/skills/writing-plans/SKILL.md`) to map complex feature plans before implementation.
