@@ -1,6 +1,7 @@
 .env
 .env.*
 .fubustreams-store.json
+QUICK-ACCESS.md
 .agents
 GEMINI.md
 scripts

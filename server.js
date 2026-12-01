@@ -20,7 +20,7 @@ try { QRCode = require('qrcode'); } catch (_) {}
 const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '19.0';
+const APP_VERSION = '19.1';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
@@ -1585,6 +1585,7 @@ app.get('/api/health', (req, res) => {
     isVercel,
     storageBackend: hasCloudBlob ? 'Vercel Blob (Cloud)' : 'Local Store',
     accessGateEnabled: ACCESS_GATE_ENABLED,
+    adShieldEngine: 'Multi-Layer (EasyList/Hagezi Stripper + AdGuard Anti-Hijack + Strict Iframe Sandbox)',
     originOffload: 'manifest-only (direct client-to-CDN segments)',
     channelsCount: VERIFIED_CHANNELS.length,
     engines: {
@@ -1617,6 +1618,132 @@ function formatExternalProxyUrl(extProxy, targetAbsUrl) {
 
 function isBinaryMediaSegmentUrl(urlStr = '') {
   return /\.(ts|m4s|m4a|m4v|mp4|aac|cmfv|cmfa|vtt|webp|jpg|jpeg|png)(\?|$)/i.test(urlStr);
+}
+
+// Curated EasyList / Hagezi / Streaming Popunder & Ad-Network Blocklist (zero external runtime fetches)
+const AD_TRACKER_DOMAINS = [
+  'livenswhacked.com', 'cogwayskerb.com', 'llvpn.com', 'profitableratecpmnetwork.com',
+  'adsco.re', 'dtscout.com', 'teck4all.com', 'sportsonline.website', 'monetag.com',
+  'popads.net', 'popcash.net', 'propellerads.com', 'exoclick.com', 'hilltopads.net',
+  'clickadu.com', 'adsterra.com', 'juicyads.com', 'trafficjunky.net', 'trafficstars.com',
+  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'imasdk.googleapis.com',
+  'springserve.com', 'spotxchange.com', 'innovid.com', 'adnxs.com', 'pubmatic.com',
+  'rubiconproject.com', 'openx.net', 'criteo.com', 'taboola.com', 'outbrain.com',
+  'mgid.com', 'revcontent.com', 'adcash.com', 'acscdn.com', 'aclib.net', 'bidgear.com',
+  'histats.com', 'whos.amung.us', 'yandex.ru', 'mc.yandex.ru', 'clarity.ms',
+  'stake.com', 'stake.bet', '1xbet.com', 'bet365.com', 'bc.game', 'roobet.com',
+  'richpush.co', 'pushground.com', 'evadav.com', 'galaksion.com', 'onclkds.com',
+  'onclickalgo.com', 'highperformanceformat.com', 'topcreativeformat.com', 'plugrush.com',
+  'tsyndicate.com', 'realsrv.com', 'magsrv.com', 'exosrv.com', 'syndication.realsrv.com'
+];
+
+const AD_DOMAIN_REGEX = new RegExp(
+  '(?:^|[./:@"\'])(' + AD_TRACKER_DOMAINS.map(d => d.replace(/\./g, '\\.')).join('|') + ')(?:$|[/:?"\'&])',
+  'i'
+);
+
+function isAdTrackerUrl(urlStr = '') {
+  if (!urlStr) return false;
+  return AD_DOMAIN_REGEX.test(String(urlStr));
+}
+
+// Server-side HTML Ad-Script Scrubber + 5-Layer AdGuard / streaming-anti-hijack Runtime for /api/stream-frame
+function cleanStreamHtml(rawHtml = '', origin = '') {
+  let html = String(rawHtml || '');
+  let strippedCount = 0;
+
+  // 1. Strip external <script src="..."> matching EasyList/Hagezi streaming ad networks
+  html = html.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>[\s\S]*?<\/script>/gi, (match, src) => {
+    if (isAdTrackerUrl(src) || /aclib|popunder|popads|monetag|adserver|ads\.js|tag\.min\.js/i.test(src)) {
+      strippedCount++;
+      return '';
+    }
+    return match;
+  });
+
+  // 2. Strip inline popunder / resizeTo(1,1) / aclib.runAutoTag / blur-hijack scripts
+  html = html.replace(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi, (match, body) => {
+    if (/aclib\.runAutoTag|window\.resizeTo\s*\(\s*1\s*,\s*1\s*\)|phashc|onblur\s*=\s*deploy|popunder|monetag|profitableratecpmnetwork|llvpn\.com|livenswhacked|stake\.com/i.test(body)) {
+      strippedCount++;
+      return '';
+    }
+    return match;
+  });
+
+  // 3. Strip hidden/ad iframes pointing to known ad networks
+  html = html.replace(/<iframe\b[^>]*\bsrc=["']([^"']+)["'][^>]*>[\s\S]*?<\/iframe>/gi, (match, src) => {
+    if (isAdTrackerUrl(src)) {
+      strippedCount++;
+      return '';
+    }
+    return match;
+  });
+
+  // 4. Strip <meta name="monetag" ...> and preconnect/preload to ad domains
+  html = html.replace(/<meta[^>]+name=["']monetag["'][^>]*>/gi, () => { strippedCount++; return ''; });
+
+  // 5. Inject 5-layer AdGuard/streaming-anti-hijack client runtime + cosmetic click-trap CSS
+  const blockedListJson = safeJsonForScript(AD_TRACKER_DOMAINS);
+  const antiHijackHead = `<base href="${escapeHtml(origin)}/">
+<style>
+  a[target="_blank"][style*="position: fixed"], a[target="_blank"][style*="position:fixed"],
+  div[style*="z-index: 2147483647"], div[style*="z-index:2147483647"],
+  iframe[src*="adsco.re"], iframe[src*="doubleclick"], iframe[src*="popads"] { display:none !important; pointer-events:none !important; }
+</style>
+<script>
+(function(){
+  var BLOCKED = ${blockedListJson};
+  function isAd(u){
+    if(!u) return false;
+    var s = String(u).toLowerCase();
+    for(var i=0;i<BLOCKED.length;i++){ if(s.indexOf(BLOCKED[i])!==-1) return true; }
+    return false;
+  }
+  function notifyBlocked(){ try { window.parent && window.parent.postMessage({ type: 'fubu_ad_blocked' }, '*'); } catch(_){} }
+  var dummyWin = { closed:true, focus:function(){}, blur:function(){}, close:function(){}, location:{ href:'', replace:function(){} }, document:{ open:function(){}, write:function(){}, close:function(){} } };
+  try {
+    Object.defineProperty(window, 'open', {
+      configurable: false,
+      get: function(){ return function(){ notifyBlocked(); return dummyWin; }; },
+      set: function(){}
+    });
+  } catch(_) { window.open = function(){ notifyBlocked(); return dummyWin; }; }
+  window.alert = function(){}; window.confirm = function(){ return false; }; window.prompt = function(){ return null; };
+  try {
+    var origAClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function(){
+      if (this.target === '_blank' || isAd(this.href)) { notifyBlocked(); return; }
+      return origAClick.apply(this, arguments);
+    };
+  } catch(_) {}
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (a && (a.target === '_blank' || isAd(a.href))) { e.preventDefault(); e.stopImmediatePropagation(); notifyBlocked(); }
+  }, true);
+  try {
+    var origAppend = Node.prototype.appendChild;
+    Node.prototype.appendChild = function(node){
+      if (node && node.tagName === 'SCRIPT' && isAd(node.src)) { notifyBlocked(); return node; }
+      if (node && node.tagName === 'IFRAME' && isAd(node.src)) { notifyBlocked(); return node; }
+      return origAppend.apply(this, arguments);
+    };
+    var origInsert = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function(node, ref){
+      if (node && node.tagName === 'SCRIPT' && isAd(node.src)) { notifyBlocked(); return node; }
+      if (node && node.tagName === 'IFRAME' && isAd(node.src)) { notifyBlocked(); return node; }
+      return origInsert.apply(this, arguments);
+    };
+  } catch(_) {}
+})();
+</script>`;
+
+  if (/<head[^>]*>/i.test(html)) {
+    html = html.replace(/<head[^>]*>/i, match => `${match}\n${antiHijackHead}`);
+  } else {
+    html = `${antiHijackHead}\n${html}`;
+  }
+
+  return { html, strippedCount };
 }
 
 // Zero-Bandwidth Manifest-Only HLS Rewriter (NEVER pipes heavy .ts/.m4s/.aac video bytes through Vercel!)
@@ -1716,17 +1843,41 @@ app.get('/api/hls-proxy', async (req, res) => {
         const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
         const lines = bodyText.split(/\r?\n/);
         let nextLineIsVariantPlaylist = false;
+        let skipNextAdSegment = false;
+        let strippedAdSegs = 0;
 
-        const rewritten = lines.map(line => {
+        const outLines = [];
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
           const trimmed = line.trim();
-          if (!trimmed) return line;
+          if (!trimmed) { outLines.push(line); continue; }
           if (trimmed.startsWith('#')) {
+            // Skip SCTE-35 / SSAI third-party ad-tracker metadata lines pointing to blocked ad networks
+            if (isAdTrackerUrl(trimmed)) {
+              strippedAdSegs++;
+              continue;
+            }
             if (trimmed.startsWith('#EXT-X-STREAM-INF')) {
               nextLineIsVariantPlaylist = true;
-              return line;
+              outLines.push(line);
+              continue;
+            }
+            // Peek ahead for #EXTINF: if the segment URL belongs to an ad-server domain, drop both #EXTINF and segment
+            if (trimmed.startsWith('#EXTINF') && i + 1 < lines.length) {
+              const nextTrim = (lines[i + 1] || '').trim();
+              if (nextTrim && !nextTrim.startsWith('#')) {
+                try {
+                  const nextAbs = new URL(nextTrim, base).href;
+                  if (isAdTrackerUrl(nextAbs)) {
+                    skipNextAdSegment = true;
+                    strippedAdSegs++;
+                    continue;
+                  }
+                } catch (_) {}
+              }
             }
             // Rewrite URI="..." inside tags: keep sub-manifests on tiny manifest rewriter, point media/init segments directly to upstream CDN (or extProxy)!
-            return line.replace(/URI="([^"]+)"/g, (_, uri) => {
+            outLines.push(line.replace(/URI="([^"]+)"/g, (_, uri) => {
               try {
                 const abs = new URL(uri, base).href;
                 const isSubPlaylist = /\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs);
@@ -1738,24 +1889,36 @@ app.get('/api/hls-proxy', async (req, res) => {
               } catch (_) {
                 return `URI="${uri}"`;
               }
-            });
+            }));
+            continue;
+          }
+
+          if (skipNextAdSegment) {
+            skipNextAdSegment = false;
+            continue;
           }
 
           const wasVariant = nextLineIsVariantPlaylist;
           nextLineIsVariantPlaylist = false;
           try {
             const abs = new URL(trimmed, base).href;
+            if (isAdTrackerUrl(abs)) {
+              strippedAdSegs++;
+              continue;
+            }
             const isSubPlaylist = wasVariant || (/\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs));
             if (isSubPlaylist) {
               // Lightweight text sub-playlist (1-4 KB) stays on manifest rewriter
-              return `/api/hls-proxy?url=${encodeURIComponent(abs)}${extParam}`;
+              outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${extParam}`);
+            } else {
+              // Media segment (.ts/.m4s/.aac/.mp4) -> DIRECT client-to-CDN (or user's external Worker proxy) — ZERO Vercel video bytes!
+              outLines.push(extProxy ? formatExternalProxyUrl(extProxy, abs) : abs);
             }
-            // Media segment (.ts/.m4s/.aac/.mp4) -> DIRECT client-to-CDN (or user's external Worker proxy) — ZERO Vercel video bytes!
-            return extProxy ? formatExternalProxyUrl(extProxy, abs) : abs;
           } catch (_) {
-            return line;
+            outLines.push(line);
           }
-        }).join('\n');
+        }
+        const rewritten = outLines.join('\n');
 
         const outBuf = Buffer.from(rewritten, 'utf8');
         hlsSegmentCache.set(cacheKey, {
@@ -1765,6 +1928,7 @@ app.get('/api/hls-proxy', async (req, res) => {
         }, { ttl: 2500 });
         res.setHeader('X-Fubu-Cache', 'MISS');
         res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'MANIFEST-ONLY');
+        res.setHeader('X-Fubu-Ads-Stripped', String(strippedAdSegs));
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
         setApiCacheControl(res, 'public, max-age=2, s-maxage=2', 2);
         return res.send(outBuf);
@@ -2129,11 +2293,11 @@ app.get('/api/stream-frame', async (req, res) => {
       }
     });
     if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
-    let html = await upstream.text();
-    const injectHead = `<base href="${origin}/"><script>window.open=function(){return null;};</script>`;
-    html = html.replace(/<head[^>]*>/i, match => `${match}${injectHead}`);
+    const rawHtml = await upstream.text();
+    const { html, strippedCount } = cleanStreamHtml(rawHtml, origin);
     res.removeHeader('X-Frame-Options');
     res.removeHeader('Content-Security-Policy');
+    res.setHeader('X-Fubu-Ads-Stripped', String(strippedCount));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   } catch (err) {

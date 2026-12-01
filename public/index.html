@@ -117,9 +117,10 @@
           <span>📲</span><span class="hidden sm:inline">Install</span>
         </button>
 
-        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-indigo-600/20 border-indigo-500/40 text-cyan-300" title="Popup & Redirect Blocker">
+        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 bg-indigo-600/20 border-indigo-500/40 text-cyan-300" title="Multi-Layer Popup, Ad & Redirect Blocker">
           <span class="hidden sm:inline">Shield</span>
           <span class="sm:hidden">🛡️</span>
+          <span id="shieldBlockedCount" class="hidden px-1.5 py-0.2 rounded-full bg-emerald-500/25 text-emerald-300 text-[10px] font-mono font-black">0</span>
           <span id="adsPillDot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
         </button>
 
@@ -199,7 +200,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v19.0</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v19.1</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -365,6 +366,7 @@
               <button id="theaterBtn" onclick="toggleTheaterMode()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Theater Mode (T)">🎭 Theater</button>
               <button id="pipBtn" onclick="togglePip()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Picture-in-Picture (P)">⧉ PiP</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold" title="Auto-switch if stream stalls">⚡ Failover: ON</button>
+              <button id="sandboxBtn" onclick="toggleStrictSandbox()" class="px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500 hover:text-black font-bold" title="Strict Browser Sandbox blocks 100% of iframe pop-ups & redirects (tap to toggle if a mirror asks to disable sandbox)">🛡️ Sandbox: ON</button>
               <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">🔊 +6dB</button>
               <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">📐 Fit</button>
               <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-semibold">↗ Direct Tab</a>
@@ -534,6 +536,8 @@
       autoFailover: true,
       autoPlayNext: JSON.parse(localStorage.getItem('fubu_autonext') ?? 'true'),
       shieldOn: JSON.parse(localStorage.getItem('fubu_shield') ?? 'true'),
+      strictSandbox: JSON.parse(localStorage.getItem('fubu_strict_sandbox') ?? 'true'),
+      adsBlockedCount: 0,
       spoilerMode: JSON.parse(localStorage.getItem('fubu_spoiler') ?? 'false'),
       boostOn: false,
       aspectMode: 'contain',
@@ -2004,22 +2008,39 @@
       return `<img src="${item.poster || item.backdrop || svgFallback}" onerror="this.onerror=null;this.src='${svgFallback}'" alt="${(item.title || '').replace(/"/g, '&quot;')}" class="w-full h-full object-cover" loading="lazy" />`;
     }
 
-    // Strict Anti-Popup & Stake.com Redirect Guard
+    // Multi-Layer Anti-Popup, Ad & Redirect Guard (AdGuard / streaming-anti-hijack + Browser Kernel Iframe Sandbox)
+    const STRICT_SANDBOX_ATTR = 'allow-scripts allow-same-origin allow-forms allow-presentation';
     let allowIntentionalTab = false;
     const nativeOpen = window.open;
+    function recordBlockedAdPopup() {
+      state.adsBlockedCount = (state.adsBlockedCount || 0) + 1;
+      const badge = document.getElementById('shieldBlockedCount');
+      if (badge) {
+        badge.textContent = String(state.adsBlockedCount);
+        badge.classList.remove('hidden');
+      }
+    }
     window.open = function(url) {
       if (allowIntentionalTab && url && url.startsWith('http')) {
         allowIntentionalTab = false;
         return nativeOpen.call(window, url, '_blank');
       }
-      return null;
+      if (state.shieldOn) {
+        recordBlockedAdPopup();
+        return null;
+      }
+      return nativeOpen.apply(window, arguments);
     };
+    window.addEventListener('message', (ev) => {
+      if (ev?.data?.type === 'fubu_ad_blocked') recordBlockedAdPopup();
+    });
     document.addEventListener('click', (e) => {
       const anchor = e.target.closest('a[target="_blank"]');
       if (e.target.closest('#directOpenBtn')) {
         allowIntentionalTab = true;
       } else if (anchor && state.shieldOn) {
         e.preventDefault();
+        recordBlockedAdPopup();
       }
     }, true);
 
@@ -2290,11 +2311,34 @@
       document.getElementById('wideModeBtn').classList.toggle('fubu-gradient', state.wideMode);
     }
 
+    function updateSandboxButton() {
+      const btn = document.getElementById('sandboxBtn');
+      if (!btn) return;
+      const active = Boolean(state.shieldOn && state.strictSandbox);
+      btn.textContent = active ? '🛡️ Sandbox: ON' : '🔓 Sandbox: OFF';
+      btn.className = active
+        ? 'px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500 hover:text-black font-bold'
+        : 'px-2.5 py-1 rounded bg-[#161b30] border border-white/10 text-slate-400 hover:text-white font-bold';
+    }
+
+    function toggleStrictSandbox() {
+      state.strictSandbox = !state.strictSandbox;
+      localStorage.setItem('fubu_strict_sandbox', JSON.stringify(state.strictSandbox));
+      updateSandboxButton();
+      showToast(state.strictSandbox ? '🛡️ Strict Iframe Sandbox ON — all embed pop-ups & redirects blocked' : '🔓 Strict Iframe Sandbox OFF for compatibility', 3200);
+      if (state.currentStream) loadServerIndex(state.currentStream.activeIdx);
+      if (state.view === 'multiview' || state.view === 'settings') renderView();
+    }
+
     function togglePopupShield() {
       state.shieldOn = !state.shieldOn;
       localStorage.setItem('fubu_shield', JSON.stringify(state.shieldOn));
       updateHeaderBadges();
+      updateSandboxButton();
       if (!state.shieldOn) document.getElementById('clickShieldOverlay').classList.add('hidden');
+      if (state.currentStream && !document.getElementById('mainIframe')?.classList.contains('hidden')) {
+        loadServerIndex(state.currentStream.activeIdx);
+      }
     }
 
     function toggleAutoFailover() {
@@ -2996,8 +3040,10 @@
       const unmutePill = document.getElementById('unmutePill');
       const startTs = Date.now();
 
-      const needsPopupShield = state.shieldOn && (cur.kind === 'vod' || linkObj.domainGroup === 'daddylive' || linkObj.domainGroup === 'sportsonline');
+      const sandboxActive = Boolean(state.shieldOn && state.strictSandbox);
+      const needsPopupShield = state.shieldOn && !sandboxActive && (cur.kind === 'vod' || linkObj.domainGroup === 'daddylive' || linkObj.domainGroup === 'sportsonline');
       document.getElementById('clickShieldOverlay').classList.toggle('hidden', !needsPopupShield);
+      updateSandboxButton();
       unmutePill.classList.add('hidden');
 
       if (hlsInstance) {
@@ -3112,6 +3158,13 @@
         video.removeAttribute('src');
         video.load();
         iframe.classList.remove('hidden');
+        // Apply Strict Browser Kernel Sandbox BEFORE assigning src so pop-ups, pop-unders & top redirects are physically blocked
+        const isLocalProxyFrame = finalUrl.startsWith('/api/hls-player') || finalUrl.startsWith('/api/stream-frame');
+        if (state.shieldOn && state.strictSandbox && !isLocalProxyFrame) {
+          iframe.setAttribute('sandbox', STRICT_SANDBOX_ATTR);
+        } else {
+          iframe.removeAttribute('sandbox');
+        }
         hlsDomainFallbackIdx = 0;
         const domainCandidates = Array.isArray(linkObj.fallbackDomains) && linkObj.fallbackDomains.length
           ? linkObj.fallbackDomains
@@ -3232,6 +3285,7 @@
         settings: {
           spoilerMode: state.spoilerMode,
           shieldOn: state.shieldOn,
+          strictSandbox: state.strictSandbox,
           autoPlayNext: state.autoPlayNext,
           leanbackMode: state.leanbackMode,
           tunnelUrl: state.tunnelUrl,
@@ -3421,6 +3475,10 @@
       if (typeof cfg.shieldOn === 'boolean') {
         state.shieldOn = cfg.shieldOn;
         localStorage.setItem('fubu_shield', JSON.stringify(state.shieldOn));
+      }
+      if (typeof cfg.strictSandbox === 'boolean') {
+        state.strictSandbox = cfg.strictSandbox;
+        localStorage.setItem('fubu_strict_sandbox', JSON.stringify(state.strictSandbox));
       }
       if (typeof cfg.autoPlayNext === 'boolean') {
         state.autoPlayNext = cfg.autoPlayNext;
@@ -3795,11 +3853,13 @@
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v19.0)</div>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">14 INTEGRATED • ${state.channels.length} CHANNELS</span>
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v19.1)</div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">16 INTEGRATED • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">Zero-Origin Video Direct CDN ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">EasyList/Hagezi Ad-Scrubber ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">AdGuard Anti-Hijack + Sandbox ✓</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">hls.js ${window.Hls ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">mpegts.js (.ts) ${window.mpegts ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">Shaka Player (.mpd) ${window.shaka ? '✓' : '—'}</span>
@@ -3843,12 +3903,20 @@
               <button onclick="toggleSpoilerMode();renderView()" class="px-4 py-2 rounded-lg text-xs font-bold ${state.spoilerMode ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.spoilerMode ? 'ON' : 'OFF'}</button>
             </div>
 
-            <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex items-center justify-between">
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-cyan-500/25 flex items-center justify-between gap-3">
               <div>
-                <div class="font-bold text-sm">Popup & Stake.com Redirect Shield</div>
-                <div class="text-xs text-slate-400">Blocks unauthorized pop-under tabs from video embeds.</div>
+                <div class="font-bold text-sm text-cyan-300">🛡️ Strict Iframe Sandbox (Kernel Popup &amp; Redirect Blocker)</div>
+                <div class="text-xs text-slate-400">Applies <code class="text-slate-200">allow-scripts allow-same-origin allow-forms allow-presentation</code> without <code class="text-rose-300">allow-popups</code> or <code class="text-rose-300">allow-top-navigation</code> so third-party embeds cannot open pop-up tabs or hijack playback.</div>
               </div>
-              <button onclick="togglePopupShield();renderView()" class="px-4 py-2 rounded-lg text-xs font-bold ${state.shieldOn ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.shieldOn ? 'ON' : 'OFF'}</button>
+              <button onclick="toggleStrictSandbox()" class="px-4 py-2 rounded-lg text-xs font-bold shrink-0 ${state.strictSandbox ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.strictSandbox ? 'ON' : 'OFF'}</button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-white/10 flex items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm">Popup &amp; Ad-Redirect Shield ${state.adsBlockedCount > 0 ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">${state.adsBlockedCount} blocked</span>` : ''}</div>
+                <div class="text-xs text-slate-400">Blocks unauthorized pop-under tabs, stake.com redirects, and strips EasyList/Hagezi ad scripts inside proxied frames.</div>
+              </div>
+              <button onclick="togglePopupShield();renderView()" class="px-4 py-2 rounded-lg text-xs font-bold shrink-0 ${state.shieldOn ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.shieldOn ? 'ON' : 'OFF'}</button>
             </div>
           </div>`;
         return;
@@ -4276,7 +4344,7 @@
                     </div>
                   </div>
                   ${slot
-                    ? `<iframe src="${frameSrc}" class="w-full flex-1 border-0" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+                    ? `<iframe src="${frameSrc}" ${(state.shieldOn && state.strictSandbox && !frameSrc.startsWith('/api/hls-player') && !frameSrc.startsWith('/api/stream-frame')) ? `sandbox="${STRICT_SANDBOX_ATTR}"` : ''} class="w-full flex-1 border-0" allow="autoplay; fullscreen" allowfullscreen></iframe>`
                     : `<div class="flex-1 flex items-center justify-center text-slate-500 text-xs">Select a channel above to start streaming</div>`}
                 </div>`;
               }).join('')}

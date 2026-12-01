@@ -9,7 +9,8 @@
   - `package.json` — Dependencies and `start` script (`node server.js`).
   - `vercel.json` — Vercel routing (`/api/*`, `/stream/*` → `server.js`; `/` → `public/index.html`).
   - `.gitignore` — Must continue ignoring `node_modules/`, `.env`, `.env.*`, `.vercel/`.
-- **Secrets Hygiene**: Never commit `.env`, `.env.local`, API keys, or credentials to Git or GitHub.
+- **Secrets Hygiene**: Never commit `.env`, `.env.local`, `QUICK-ACCESS.md`, API keys, or credentials to Git or GitHub.
+- **Local Access Reference (`QUICK-ACCESS.md`)**: Keep the local-only `QUICK-ACCESS.md` file (gitignored and vercelignored) updated whenever new beta invite codes are generated, revoked, or rotated — and **never** expose invite codes, Owner keys, or links from `QUICK-ACCESS.md` inside the Fubustreams app UI.
 
 ## 2. Protected Working Features (DO NOT BREAK)
 Every edit must preserve the behavior, UI controls, API contracts, and `localStorage` persistence of these working features:

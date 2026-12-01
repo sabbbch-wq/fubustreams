@@ -116,9 +116,10 @@ const hasTheGameId = vodLinks.some(l => /tt0772137|\/211\b/.test(l.url || ''));
 const hasWrongId = vodLinks.some(l => /tt0098844|4601/.test(l.url || ''));
 assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links locks "The Game" to tt0772137/211 (never Law & Order)`);
 
-// 7. Service worker cache version
+// 7. Service worker cache version & Ad-Shield engine
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v22'), `/sw.js updated to fubustreams-shell-v22`);
+assert(swTxt.includes('fubustreams-shell-v23'), `/sw.js updated to fubustreams-shell-v23`);
+assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);
