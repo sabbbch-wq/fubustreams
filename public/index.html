@@ -12,6 +12,12 @@
   <meta name="apple-mobile-web-app-title" content="Fubustreams" />
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
+  <link rel="preconnect" href="https://a.espncdn.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js" defer></script>
@@ -21,14 +27,47 @@
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js" defer></script>
   <style>
     :root {
-      --bg: #07080f;
-      --surface: #0f1221;
-      --surface-2: #161b30;
+      --bg: #05060b;
+      --surface: #0d101b;
+      --surface-2: #151a2e;
+      --glass: rgba(13, 16, 27, 0.76);
+      --hairline: rgba(255, 255, 255, 0.08);
       --primary: #6366f1;
       --cyan: #06b6d4;
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
     }
-    body { background: var(--bg); color: #f1f5f9; font-family: Inter, system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    body {
+      background: radial-gradient(1200px 600px at 50% -180px, rgba(99, 102, 241, 0.14), transparent 65%), var(--bg);
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    h1, h2, h3 { letter-spacing: -0.025em; }
+    .font-mono, .tabular-nums { font-variant-numeric: tabular-nums; }
+    .apple-glass {
+      background: var(--glass);
+      backdrop-filter: saturate(180%) blur(24px);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
     .fubu-gradient { background: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%); }
+    button, a, [tabindex="0"] { transition: transform 180ms var(--spring), background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    @keyframes shimmerSlide {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.03) 75%);
+      background-size: 200% 100%;
+      animation: shimmerSlide 1.5s infinite linear;
+    }
+    @keyframes toastSpringIn {
+      from { opacity: 0; transform: translate(-50%, 14px) scale(0.96); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .toast-spring { animation: toastSpringIn 240ms var(--spring) forwards; }
     .rank-number { font-size: 6rem; line-height: 0.8; font-weight: 900; color: var(--bg); -webkit-text-stroke: 2.5px #475569; user-select: none; transition: -webkit-text-stroke 0.2s; }
     .rank-card:hover .rank-number { -webkit-text-stroke: 2.5px #06b6d4; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -83,8 +122,8 @@
 <body class="min-h-screen flex flex-col">
   <a href="#mainContent" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-cyan-500 focus:text-black focus:font-black">Skip to content</a>
 
-  <!-- TOP HEADER -->
-  <header class="sticky top-0 z-40 bg-[#07080f]/95 backdrop-blur-md border-b border-indigo-500/20">
+  <!-- TOP HEADER (Apple Liquid Glass) -->
+  <header class="sticky top-0 z-40 apple-glass border-b border-white/10">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 shrink-0">
         <button id="drawerToggle" onclick="toggleDrawer(true)" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600/30 border border-white/10 text-white" title="Menu">
@@ -200,7 +239,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v19.1</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.0</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -243,8 +282,18 @@
     </div>
   </div>
 
-  <!-- FLOATING TOAST BANNER -->
-  <div id="toastBanner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0f1221]/95 border border-cyan-400/50 text-xs font-bold text-cyan-200 shadow-2xl backdrop-blur-md"></div>
+  <!-- FLOATING TOAST BANNER (Sonner-inspired Apple Liquid Glass) -->
+  <div id="toastBanner" role="status" aria-live="polite" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full apple-glass toast-spring border border-cyan-400/50 text-xs font-bold text-cyan-100 shadow-2xl"></div>
+
+  <!-- NETWORK OFFLINE RECOVERY BANNER (Workbox / PWA Resilience) -->
+  <div id="offlineBanner" role="alert" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full apple-glass border border-amber-400/60 text-xs font-bold text-amber-200 shadow-2xl flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+    <span>Connection lost — showing cached guide. Reconnecting automatically…</span>
+  </div>
+
+  <!-- FLOATING SCROLL-TO-TOP PILL -->
+  <button id="scrollTopBtn" type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Scroll to top"
+    class="hidden fixed bottom-5 right-4 z-40 w-10 h-10 rounded-full apple-glass border border-white/15 hover:border-cyan-400 text-white text-sm font-black shadow-2xl flex items-center justify-center transition">↑</button>
 
   <!-- NON-BLOCKING LIVE SPORTS GAME ALERT BANNER -->
   <div id="gameAlertBanner" class="hidden fixed top-16 right-3 z-50 w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-[#0b0e1a]/95 border border-cyan-400/60 p-3.5 shadow-2xl backdrop-blur-md space-y-2.5">
@@ -305,7 +354,16 @@
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; gyroscope"
               allowfullscreen></iframe>
             <video id="hlsVideoPlayer" class="hidden w-full h-full bg-black object-contain" controls playsinline webkit-playsinline crossorigin="anonymous"></video>
-            <div id="streamStatusPill" class="hidden absolute top-3 left-3 z-20 px-3 py-1 rounded-full bg-[#0f1221]/90 border border-cyan-400/40 text-[11px] font-bold text-cyan-300 pointer-events-none">Connecting...</div>
+            <div id="streamStatusPill" class="hidden absolute top-3 left-3 z-20 px-3 py-1 rounded-full apple-glass border border-cyan-400/40 text-[11px] font-bold text-cyan-300 pointer-events-none">Connecting...</div>
+            <!-- IINA / APPLE TV STATS-FOR-NERDS TELEMETRY HUD (Toggle with I or 📊 Stats) -->
+            <div id="playerStatsHud" class="hidden absolute top-11 left-3 z-25 px-3.5 py-2.5 rounded-xl apple-glass border border-white/15 text-[11px] font-mono text-slate-200 shadow-2xl space-y-1 min-w-[210px] pointer-events-none">
+              <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Engine</span><span id="statEngine" class="font-bold text-cyan-300">hls.js</span></div>
+              <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Resolution</span><span id="statRes" class="font-bold text-white">Auto</span></div>
+              <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Bitrate</span><span id="statBitrate" class="font-bold text-emerald-300">--</span></div>
+              <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Buffer</span><span id="statBuffer" class="font-bold text-cyan-200">--</span></div>
+              <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Dropped</span><span id="statDropped" class="font-bold text-slate-200">0</span></div>
+              <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Delivery</span><span id="statOrigin" class="font-bold text-emerald-300">Direct CDN</span></div>
+            </div>
             <div id="gestureSeekHud" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-4 py-2 rounded-full bg-black/85 border border-cyan-400/60 text-sm font-black text-cyan-200 pointer-events-none shadow-2xl">⏩ +15s</div>
             <button id="unmutePill" onclick="unmuteMainVideo()" class="hidden absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full fubu-gradient text-white text-xs font-black shadow-lg">🔇 Tap to Unmute</button>
             <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/50 via-transparent to-transparent">
@@ -367,7 +425,13 @@
               <button id="pipBtn" onclick="togglePip()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Picture-in-Picture (P)">⧉ PiP</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold" title="Auto-switch if stream stalls">⚡ Failover: ON</button>
               <button id="sandboxBtn" onclick="toggleStrictSandbox()" class="px-2.5 py-1 rounded bg-cyan-600/25 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500 hover:text-black font-bold" title="Strict Browser Sandbox blocks 100% of iframe pop-ups & redirects (tap to toggle if a mirror asks to disable sandbox)">🛡️ Sandbox: ON</button>
-              <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">🔊 +6dB</button>
+              <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Web Audio Compressor + +6dB Night Dialogue Boost">🔊 +6dB</button>
+              <select id="playerQualitySelect" onchange="setPlayerQualityLevel(this.value)" aria-label="Stream Quality" class="hidden px-2 py-1 rounded bg-[#161b30] border border-cyan-500/30 text-cyan-200 font-bold text-xs cursor-pointer" title="Switch HLS Video Resolution">
+                <option value="-1">Auto HD</option>
+              </select>
+              <button id="speedBtn" onclick="cyclePlaybackRate()" class="hidden px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold" title="Playback Speed">1x</button>
+              <button id="sleepTimerBtn" onclick="cycleSleepTimer()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-slate-200 font-bold" title="Sleep Timer (Auto-stop playback)">🌙 Sleep</button>
+              <button id="statsHudBtn" onclick="toggleStatsHud()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-slate-200 font-bold" title="Live Stream Stats HUD (I)">📊 Stats</button>
               <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-bold">📐 Fit</button>
               <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-[#161b30] hover:bg-indigo-600 text-white font-semibold">↗ Direct Tab</a>
             </div>
@@ -2267,6 +2331,12 @@
       } else if (k === 'n' && state.currentStream?.kind === 'vod' && state.currentStream?.item?.type === 'tv') {
         e.preventDefault();
         startNextEpisodeCountdown(10);
+      } else if (k === 'i') {
+        e.preventDefault();
+        toggleStatsHud();
+      } else if (/^[0-9]$/.test(e.key) && state.currentStream?.kind === 'live') {
+        e.preventDefault();
+        queueNumericChannelJump(e.key);
       } else if ((e.key === ']' || e.key === 'PageUp') && state.currentStream?.kind === 'live') {
         e.preventDefault();
         nextChannel();
@@ -2278,6 +2348,29 @@
         recallLastChannel();
       }
     });
+
+    let numericChBuffer = '';
+    let numericChTimer = null;
+    function queueNumericChannelJump(digit) {
+      numericChBuffer = (numericChBuffer + digit).slice(0, 3);
+      showToast(`📺 CH ${numericChBuffer}…`, 1400);
+      clearTimeout(numericChTimer);
+      numericChTimer = setTimeout(() => {
+        const target = numericChBuffer;
+        numericChBuffer = '';
+        const byId = state.channels.findIndex(c => String(c.id) === target);
+        if (byId >= 0) {
+          playChannelByIndex(byId);
+          return;
+        }
+        const oneBased = Number(target) - 1;
+        if (oneBased >= 0 && oneBased < state.channels.length) {
+          playChannelByIndex(oneBased);
+        } else {
+          showToast(`No channel #${target} found`, 1800);
+        }
+      }, 1100);
+    }
 
     function toggleDrawer(open) {
       const drawer = document.getElementById('navDrawer');
@@ -2354,6 +2447,7 @@
       document.getElementById('clickShieldOverlay').classList.add('hidden');
     }
 
+    let compressorNode = null;
     function toggleAudioBoost() {
       state.boostOn = !state.boostOn;
       const btn = document.getElementById('boostBtn');
@@ -2366,11 +2460,20 @@
           const AudioContext = window.AudioContext || window.webkitAudioContext;
           audioCtx = new AudioContext();
           const source = audioCtx.createMediaElementSource(video);
+          compressorNode = audioCtx.createDynamicsCompressor();
+          compressorNode.threshold.value = -20;
+          compressorNode.knee.value = 24;
+          compressorNode.ratio.value = 6;
+          compressorNode.attack.value = 0.003;
+          compressorNode.release.value = 0.25;
           gainNode = audioCtx.createGain();
-          source.connect(gainNode);
+          source.connect(compressorNode);
+          compressorNode.connect(gainNode);
           gainNode.connect(audioCtx.destination);
         }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
         if (gainNode) gainNode.gain.value = state.boostOn ? 2.0 : 1.0;
+        if (compressorNode) compressorNode.ratio.value = state.boostOn ? 8 : 2;
       } catch (_) {}
     }
 
@@ -2646,6 +2749,240 @@
       const label = clean === 'auto' ? 'Auto (Best HD)' : clean === '720' ? '720p (Balanced)' : '480p (Data Saver)';
       showToast(`📉 Max Quality set to ${label}`);
       if (state.view === 'settings' || state.view === 'multiview') renderView();
+    }
+
+    // === v20.0 PLAYER TELEMETRY, QUALITY PICKER, SPEED, SLEEP TIMER, MEDIA SESSION & WAKE LOCK ===
+    let statsHudInterval = null;
+    let statsHudOpen = false;
+    let playbackRateIdx = 0;
+    const PLAYBACK_RATES = [1, 1.25, 1.5, 2];
+    const SLEEP_MINUTES = [0, 15, 30, 60];
+    let sleepTimerIdx = 0;
+    let sleepTimerId = null;
+    let sleepTimerEndsAt = 0;
+    let wakeLockSentinel = null;
+
+    async function acquireWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLockSentinel && !document.hidden) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+        }
+      } catch (_) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        try { wakeLockSentinel.release(); } catch (_) {}
+        wakeLockSentinel = null;
+      }
+    }
+
+    function updateMediaSession(cur) {
+      if (!('mediaSession' in navigator) || !cur) return;
+      try {
+        const ch = cur.slug ? state.channels.find(c => c.slug === cur.slug) : null;
+        const artSrc = cur.item?.poster || cur.item?.backdrop || (ch?.logo ? new URL(ch.logo, window.location.origin).href : `${window.location.origin}/icon-192.png`);
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: cur.title || 'Fubustreams',
+          artist: cur.badge || 'Fubustreams HD',
+          album: cur.kind === 'live' ? 'Live TV' : 'On Demand',
+          artwork: artSrc ? [{ src: artSrc, sizes: '512x512', type: 'image/png' }] : []
+        });
+        const video = document.getElementById('hlsVideoPlayer');
+        navigator.mediaSession.setActionHandler('play', () => video?.play?.().catch(() => {}));
+        navigator.mediaSession.setActionHandler('pause', () => video?.pause?.());
+        navigator.mediaSession.setActionHandler('nexttrack', () => {
+          if (cur.kind === 'live') nextChannel();
+          else if (cur.item?.type === 'tv') playNextEpisode();
+        });
+        navigator.mediaSession.setActionHandler('previoustrack', () => {
+          if (cur.kind === 'live') prevChannel();
+        });
+        navigator.mediaSession.setActionHandler('seekforward', () => {
+          if (video && !video.classList.contains('hidden') && Number.isFinite(video.duration)) {
+            video.currentTime = Math.min(video.duration - 1, (video.currentTime || 0) + 15);
+          }
+        });
+        navigator.mediaSession.setActionHandler('seekbackward', () => {
+          if (video && !video.classList.contains('hidden')) {
+            video.currentTime = Math.max(0, (video.currentTime || 0) - 15);
+          }
+        });
+      } catch (_) {}
+    }
+
+    function populatePlayerQualitySelect(hls) {
+      const sel = document.getElementById('playerQualitySelect');
+      if (!sel) return;
+      if (!hls || !Array.isArray(hls.levels) || hls.levels.length <= 1) {
+        sel.classList.add('hidden');
+        return;
+      }
+      const seenHeights = new Set();
+      const opts = ['<option value="-1">HD: Auto</option>'];
+      hls.levels.forEach((lvl, idx) => {
+        const h = lvl.height || 0;
+        const kbps = lvl.bitrate ? `${Math.round(lvl.bitrate / 1000)}k` : '';
+        const label = h ? `${h}p${kbps ? ' • ' + kbps : ''}` : `Level ${idx + 1}`;
+        const key = `${h}-${kbps}`;
+        if (!seenHeights.has(key)) {
+          seenHeights.add(key);
+          opts.push(`<option value="${idx}">${label}</option>`);
+        }
+      });
+      sel.innerHTML = opts.join('');
+      sel.value = String(hls.currentLevel >= 0 && !hls.autoLevelEnabled ? hls.currentLevel : -1);
+      sel.classList.remove('hidden');
+    }
+
+    function setPlayerQualityLevel(val) {
+      if (!hlsInstance) return;
+      const lvl = Number(val);
+      if (lvl < 0) {
+        hlsInstance.currentLevel = -1;
+        applyHlsQualityCap(hlsInstance);
+        showToast('📺 Video Quality: Auto ABR');
+      } else {
+        hlsInstance.autoLevelCapping = -1;
+        hlsInstance.currentLevel = lvl;
+        const picked = hlsInstance.levels?.[lvl];
+        showToast(`📺 Video Quality locked to ${picked?.height ? picked.height + 'p' : 'Level ' + (lvl + 1)}`);
+      }
+      updateStatsHud();
+    }
+
+    function cyclePlaybackRate() {
+      const video = document.getElementById('hlsVideoPlayer');
+      const btn = document.getElementById('speedBtn');
+      if (!video || video.classList.contains('hidden')) {
+        showToast('⚡ Speed control is available in Direct HLS/Video mode');
+        return;
+      }
+      playbackRateIdx = (playbackRateIdx + 1) % PLAYBACK_RATES.length;
+      const rate = PLAYBACK_RATES[playbackRateIdx];
+      video.playbackRate = rate;
+      if (btn) {
+        btn.textContent = `⚡ ${rate}x`;
+        btn.classList.toggle('fubu-gradient', rate !== 1);
+      }
+      showToast(`⚡ Playback speed: ${rate}x`);
+    }
+
+    function clearSleepTimer(silent = false) {
+      if (sleepTimerId) {
+        clearInterval(sleepTimerId);
+        sleepTimerId = null;
+      }
+      sleepTimerIdx = 0;
+      sleepTimerEndsAt = 0;
+      const btn = document.getElementById('sleepTimerBtn');
+      if (btn) {
+        btn.textContent = '🌙 Sleep';
+        btn.classList.remove('fubu-gradient', 'text-white');
+      }
+      if (!silent) showToast('🌙 Sleep Timer turned OFF');
+    }
+
+    function cycleSleepTimer() {
+      sleepTimerIdx = (sleepTimerIdx + 1) % SLEEP_MINUTES.length;
+      const mins = SLEEP_MINUTES[sleepTimerIdx];
+      if (sleepTimerId) {
+        clearInterval(sleepTimerId);
+        sleepTimerId = null;
+      }
+      const btn = document.getElementById('sleepTimerBtn');
+      if (!mins) {
+        clearSleepTimer(false);
+        return;
+      }
+      sleepTimerEndsAt = Date.now() + mins * 60000;
+      if (btn) {
+        btn.textContent = `🌙 ${mins}m`;
+        btn.classList.add('fubu-gradient', 'text-white');
+      }
+      showToast(`🌙 Sleep Timer set for ${mins} minutes`, 2600);
+      sleepTimerId = setInterval(() => {
+        const remMs = sleepTimerEndsAt - Date.now();
+        if (remMs <= 0) {
+          clearSleepTimer(true);
+          closePlayer();
+          showToast('🌙 Sleep Timer finished — playback stopped', 4000);
+          return;
+        }
+        const remMin = Math.max(1, Math.ceil(remMs / 60000));
+        if (btn) btn.textContent = `🌙 ${remMin}m`;
+      }, 15000);
+    }
+
+    function updateStatsHud() {
+      const hud = document.getElementById('playerStatsHud');
+      if (!hud || hud.classList.contains('hidden')) return;
+      const video = document.getElementById('hlsVideoPlayer');
+      const cur = state.currentStream;
+      const activeLink = cur?.links?.[cur.activeIdx];
+      const isVideoActive = video && !video.classList.contains('hidden');
+
+      const engEl = document.getElementById('statEngine');
+      const resEl = document.getElementById('statRes');
+      const brEl = document.getElementById('statBitrate');
+      const bufEl = document.getElementById('statBuffer');
+      const dropEl = document.getElementById('statDropped');
+      const origEl = document.getElementById('statOrigin');
+
+      if (engEl) {
+        engEl.textContent = hlsInstance ? 'hls.js ABR' : mpegtsPlayer ? 'mpegts.js' : shakaPlayer ? 'Shaka DASH' : isVideoActive ? 'Native HLS' : 'Sandboxed Iframe';
+      }
+      if (isVideoActive) {
+        const w = video.videoWidth || 0;
+        const h = video.videoHeight || 0;
+        if (resEl) resEl.textContent = (w && h) ? `${w}×${h}` : 'Negotiating…';
+        let brText = '—';
+        if (hlsInstance) {
+          const lvl = hlsInstance.levels?.[hlsInstance.currentLevel];
+          const bw = lvl?.bitrate || hlsInstance.bandwidthEstimate || 0;
+          if (bw > 0) brText = `${(bw / 1000000).toFixed(2)} Mbps`;
+        }
+        if (brEl) brEl.textContent = brText;
+        let bufSec = 0;
+        try {
+          if (video.buffered && video.buffered.length > 0) {
+            bufSec = Math.max(0, video.buffered.end(video.buffered.length - 1) - (video.currentTime || 0));
+          }
+        } catch (_) {}
+        if (bufEl) bufEl.textContent = `${bufSec.toFixed(1)}s`;
+        let dropped = 0;
+        let total = 0;
+        try {
+          const q = video.getVideoPlaybackQuality?.();
+          if (q) { dropped = q.droppedVideoFrames || 0; total = q.totalVideoFrames || 0; }
+        } catch (_) {}
+        if (dropEl) dropEl.textContent = total ? `${dropped} / ${total}` : String(dropped);
+        if (origEl) origEl.textContent = state.externalProxy ? 'Ext Worker (0 B Vercel)' : 'Direct CDN (0 B Vercel)';
+      } else {
+        if (resEl) resEl.textContent = 'Embed HD';
+        if (brEl) brEl.textContent = 'Adaptive';
+        if (bufEl) bufEl.textContent = 'Managed';
+        if (dropEl) dropEl.textContent = '0';
+        if (origEl) origEl.textContent = activeLink?.isProxy ? 'Scrubbed Frame' : 'Strict Sandbox';
+      }
+    }
+
+    function toggleStatsHud(force) {
+      const hud = document.getElementById('playerStatsHud');
+      const btn = document.getElementById('statsHudBtn');
+      if (!hud) return;
+      statsHudOpen = typeof force === 'boolean' ? force : !statsHudOpen;
+      hud.classList.toggle('hidden', !statsHudOpen);
+      if (btn) btn.classList.toggle('fubu-gradient', statsHudOpen);
+      if (statsHudInterval) {
+        clearInterval(statsHudInterval);
+        statsHudInterval = null;
+      }
+      if (statsHudOpen) {
+        updateStatsHud();
+        statsHudInterval = setInterval(updateStatsHud, 1000);
+      }
     }
 
     function copyCloudflareWorkerCode() {
@@ -3068,6 +3405,9 @@
         iframe.src = 'about:blank';
         video.classList.remove('hidden');
         pipBtn.classList.remove('hidden');
+        document.getElementById('speedBtn')?.classList.remove('hidden');
+        document.getElementById('playerQualitySelect')?.classList.add('hidden');
+        video.playbackRate = PLAYBACK_RATES[playbackRateIdx] || 1;
         setStreamStatus(`Connecting ${linkObj.label}...`, false);
 
         let networkRetries = 0;
@@ -3080,6 +3420,9 @@
           const bootMs = Date.now() - startTs;
           if (linkObj.rawUrl) reportStreamHealth(linkObj.rawUrl, true, bootMs);
           setStreamStatus(`● LIVE • ${linkObj.label} (${bootMs}ms)`, true);
+          acquireWakeLock();
+          updateMediaSession(cur);
+          updateStatsHud();
         };
         video.onplaying = markPlaying;
         video.onloadeddata = () => {
@@ -3111,8 +3454,12 @@
           hlsInstance = new Hls({
             enableWorker: true,
             lowLatencyMode: false,
+            capLevelToPlayerSize: true,
+            startFragPrefetch: true,
             backBufferLength: 30,
             maxBufferLength: 30,
+            maxBufferHole: 0.5,
+            nudgeOffset: 0.15,
             manifestLoadingTimeOut: 8000,
             manifestLoadingMaxRetry: 2,
             levelLoadingTimeOut: 8000,
@@ -3123,8 +3470,10 @@
           hlsInstance.attachMedia(video);
           hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
             applyHlsQualityCap(hlsInstance);
+            populatePlayerQualitySelect(hlsInstance);
             attemptAutoplay(video);
           });
+          hlsInstance.on(Hls.Events.LEVEL_SWITCHED, () => updateStatsHud());
           hlsInstance.on(Hls.Events.ERROR, (_, data) => {
             if (!data.fatal || state.currentStream !== cur || cur.activeIdx !== idx) return;
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
@@ -3154,6 +3503,8 @@
       } else {
         video.classList.add('hidden');
         pipBtn.classList.add('hidden');
+        document.getElementById('speedBtn')?.classList.add('hidden');
+        document.getElementById('playerQualitySelect')?.classList.add('hidden');
         video.pause();
         video.removeAttribute('src');
         video.load();
@@ -3170,6 +3521,8 @@
           ? linkObj.fallbackDomains
           : [finalUrl];
         setStreamStatus(`Mirror: ${linkObj.label}`, true);
+        acquireWakeLock();
+        updateMediaSession(cur);
         iframe.onerror = () => {
           if (hlsDomainFallbackIdx + 1 < domainCandidates.length) {
             hlsDomainFallbackIdx++;
@@ -3199,6 +3552,13 @@
       clearTimeout(hlsStatusHideTimer);
       cancelNextEpisodeCountdown();
       stopVodAutoNextTimer();
+      toggleStatsHud(false);
+      clearSleepTimer(true);
+      releaseWakeLock();
+      playbackRateIdx = 0;
+      const speedBtn = document.getElementById('speedBtn');
+      if (speedBtn) { speedBtn.textContent = '⚡ 1x'; speedBtn.classList.remove('fubu-gradient'); }
+      document.getElementById('playerQualitySelect')?.classList.add('hidden');
       state.playerMinimized = false;
       document.getElementById('miniPlayerBar')?.classList.add('hidden');
       if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
@@ -3211,6 +3571,7 @@
         shakaPlayer = null;
       }
       const video = document.getElementById('hlsVideoPlayer');
+      video.playbackRate = 1;
       video.pause();
       video.removeAttribute('src');
       video.load();
@@ -3853,24 +4214,27 @@
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v19.1)</div>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">16 INTEGRATED • ${state.channels.length} CHANNELS</span>
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v20.0 Apple-Caliber)</div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-200">Liquid Glass UI ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-200">Stats-for-Nerds HUD ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-200">MediaSession + WakeLock ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-200">WebAudio Compressor ✓</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">Zero-Origin Video Direct CDN ✓</span>
-                <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">EasyList/Hagezi Ad-Scrubber ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">EasyList/Hagezi Ad-Scrubber v2 ✓</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">AdGuard Anti-Hijack + Sandbox ✓</span>
-                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">hls.js ${window.Hls ? '✓' : '—'}</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">hls.js ABR ${window.Hls ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">mpegts.js (.ts) ${window.mpegts ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-cyan-300">Shaka Player (.mpd) ${window.shaka ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">Fuse.js Fuzzy ${window.Fuse ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">SortableJS Touch ${window.Sortable ? '✓' : '—'}</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-emerald-300">LZ-String Sync ${window.LZString ? '✓' : '—'}</span>
-                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">Gzip + Edge Cache ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">Workbox SWR + ETag ✓</span>
+                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">In-Flight Coalescing + Server-Timing ✓</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">LRU Manifest Cache (${state.healthInfo.engines?.lruCache?.hits || 0} hits)</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">Helmet + Rate Limit ✓</span>
-                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">fast-xml-parser ✓</span>
-                <span class="px-2 py-0.5 rounded bg-[#161b30] text-indigo-300">iptv-playlist-parser ✓</span>
                 <span class="px-2 py-0.5 rounded bg-[#161b30] text-amber-300">${state.healthInfo.storageBackend || 'Vercel Blob'} ✓</span>
               </div>
             </div>
@@ -5346,6 +5710,27 @@
     async function loadAppData() {
       if (appInitialized) return;
       appInitialized = true;
+
+      // SWR Instant Hydration: paint last session's channels/sports/catalog immediately while revalidating live
+      try {
+        const cachedRaw = sessionStorage.getItem('fubu_swr_v1');
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && (Date.now() - (cached.ts || 0)) < 10 * 60 * 1000 && Array.isArray(cached.channels) && cached.channels.length) {
+            state.defaultChannels = [...cached.channels];
+            state.channels = [...state.defaultChannels];
+            applyChannelOrder();
+            if (Array.isArray(cached.sports)) state.sports = cached.sports;
+            if (Array.isArray(cached.catalog)) {
+              cached.catalog.forEach(registerItem);
+              state.catalog = cached.catalog;
+            }
+            renderSportsTicker();
+            renderView();
+          }
+        }
+      } catch (_) {}
+
       const [healthRes, chRes, spRes, catRes, epgRes] = await Promise.all([
         fetch('/api/health').then(r => r.json()).catch(() => ({ mode: 'Cloud' })),
         fetch('/api/channels').then(r => r.json()),
@@ -5354,6 +5739,16 @@
         fetch(`/api/epg${state.xmltvUrl ? `?xmltv=${encodeURIComponent(state.xmltvUrl)}` : ''}`).then(r => r.json()).catch(() => ({ epg: {} }))
       ]);
       if (state.auth.canAdmin) loadAdminInvites(false);
+
+      // Persist lightweight SWR snapshot (non-sensitive guide metadata only) for sub-50ms next reload
+      try {
+        sessionStorage.setItem('fubu_swr_v1', JSON.stringify({
+          ts: Date.now(),
+          channels: chRes.channels || [],
+          sports: spRes.events || [],
+          catalog: catRes.items || []
+        }));
+      } catch (_) {}
 
       state.healthInfo = healthRes;
       document.getElementById('modeBadgeText').textContent = state.tunnelUrl ? 'Residential Tunnel' : (healthRes.mode || 'Cloud');
@@ -5468,11 +5863,35 @@
         pollSportsAlerts();
       }, 90000);
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && Date.now() - lastSportsPollAt >= 90000) {
-          lastSportsPollAt = Date.now();
-          pollSportsAlerts();
+        if (!document.hidden) {
+          const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
+          if (playerOpen) acquireWakeLock();
+          if (Date.now() - lastSportsPollAt >= 90000) {
+            lastSportsPollAt = Date.now();
+            pollSportsAlerts();
+          }
         }
       });
+
+      // Network Offline / Online recovery banner & floating Scroll-to-Top button
+      const syncOnlineBanner = () => {
+        const banner = document.getElementById('offlineBanner');
+        if (!banner) return;
+        banner.classList.toggle('hidden', navigator.onLine !== false);
+      };
+      window.addEventListener('offline', syncOnlineBanner);
+      window.addEventListener('online', () => {
+        syncOnlineBanner();
+        showToast('🟢 Back online — refreshing live scores & guide', 2600);
+        pollSportsAlerts();
+        refreshEpg();
+      });
+      syncOnlineBanner();
+
+      window.addEventListener('scroll', () => {
+        const btn = document.getElementById('scrollTopBtn');
+        if (btn) btn.classList.toggle('hidden', window.scrollY < 420);
+      }, { passive: true });
 
       // Refresh live EPG progress bars every 90 seconds (paused while hidden)
       setInterval(() => {

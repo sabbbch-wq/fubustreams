@@ -29,6 +29,8 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
+assert(h.version === '20.0', `/api/health version is v20.0 (got ${h.version})`);
+assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
 
@@ -118,8 +120,10 @@ assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links loc
 
 // 7. Service worker cache version & Ad-Shield engine
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v23'), `/sw.js updated to fubustreams-shell-v23`);
+assert(swTxt.includes('fubustreams-shell-v24'), `/sw.js updated to fubustreams-shell-v24`);
 assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
+const sfHead = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/')}`);
+assert(sfHead.headers.get('x-fubu-shield-version') === '2.0', `/api/stream-frame emits X-Fubu-Shield-Version: 2.0`);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);

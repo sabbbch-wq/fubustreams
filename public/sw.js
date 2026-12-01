@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fubustreams-shell-v23';
+const CACHE_NAME = 'fubustreams-shell-v24';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
@@ -29,11 +29,27 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Never intercept cross-origin requests, live HLS streams, or API endpoints
   if (url.origin !== self.location.origin) return;
+
+  // Workbox-style Stale-While-Revalidate for crisp vector channel logos (/api/logo/*.svg)
+  if (url.pathname.startsWith('/api/logo/')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        const netPromise = fetch(req).then((res) => {
+          if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+          return res;
+        }).catch(() => cached);
+        return cached || netPromise;
+      })
+    );
+    return;
+  }
+
+  // Strictly bypass auth, admin, live streams, and dynamic JSON API endpoints
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/stream/')) return;
 
-  // Network-first with instant cache fallback for the app shell
+  // Network-first with instant offline cache fallback for the app shell
   event.respondWith(
     fetch(req)
       .then((res) => {

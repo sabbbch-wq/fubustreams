@@ -19,20 +19,47 @@ try { QRCode = require('qrcode'); } catch (_) {}
 
 const app = express();
 app.set('trust proxy', 1);
+app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '19.1';
+const APP_VERSION = '20.0';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
 const SESSION_COOKIE_NAME = 'fubu_session';
 
-// Helmet HTTP security headers (permissive for HLS/VOD cross-origin embeds & MultiView)
+// Helmet HTTP security headers + Permissions-Policy + Server-Timing telemetry (Fastify/Helmet pattern)
 app.use(helmet({
   contentSecurityPolicy: false,
   crossOriginEmbedderPolicy: false,
   crossOriginResourcePolicy: false,
-  frameguard: false
+  frameguard: false,
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
+
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'interest-cohort=(), browsing-topics=()');
+  if (req.path.startsWith('/api/')) {
+    const startNs = process.hrtime.bigint();
+    const origWriteHead = res.writeHead;
+    res.writeHead = function (...args) {
+      if (!res.headersSent) {
+        const durMs = Number(process.hrtime.bigint() - startNs) / 1e6;
+        res.setHeader('Server-Timing', `app;dur=${durMs.toFixed(1)}`);
+      }
+      return origWriteHead.apply(this, args);
+    };
+  }
+  next();
+});
+
+// In-Flight Request Coalescing (TanStack Query pattern: prevents thundering-herd upstream fetches)
+const inFlightRequests = new Map();
+function coalesceInFlight(key, fn) {
+  if (inFlightRequests.has(key)) return inFlightRequests.get(key);
+  const promise = Promise.resolve().then(fn).finally(() => inFlightRequests.delete(key));
+  inFlightRequests.set(key, promise);
+  return promise;
+}
 
 // Gzip compression for JSON APIs & HTML shell (skip binary video proxy segments)
 app.use(compression({
@@ -1634,7 +1661,11 @@ const AD_TRACKER_DOMAINS = [
   'stake.com', 'stake.bet', '1xbet.com', 'bet365.com', 'bc.game', 'roobet.com',
   'richpush.co', 'pushground.com', 'evadav.com', 'galaksion.com', 'onclkds.com',
   'onclickalgo.com', 'highperformanceformat.com', 'topcreativeformat.com', 'plugrush.com',
-  'tsyndicate.com', 'realsrv.com', 'magsrv.com', 'exosrv.com', 'syndication.realsrv.com'
+  'tsyndicate.com', 'realsrv.com', 'magsrv.com', 'exosrv.com', 'syndication.realsrv.com',
+  'admaven.com', 'ad-maven.com', 'popunder.net', 'popmyads.com', 'clicksor.com',
+  'bidvertiser.com', 'infolinks.com', 'adroll.com', 'scorecardresearch.com', 'quantserve.com',
+  'moatads.com', 'adsafeprotected.com', 'amazon-adsystem.com', 'pagead2.googlesyndication.com',
+  'partner.googleadservices.com', 'tpc.googlesyndication.com', 'googletagmanager.com'
 ];
 
 const AD_DOMAIN_REGEX = new RegExp(
@@ -1709,6 +1740,12 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
     });
   } catch(_) { window.open = function(){ notifyBlocked(); return dummyWin; }; }
   window.alert = function(){}; window.confirm = function(){ return false; }; window.prompt = function(){ return null; };
+  try {
+    if (navigator.sendBeacon) {
+      var origBeacon = navigator.sendBeacon.bind(navigator);
+      navigator.sendBeacon = function(u, d){ if (isAd(u)) { notifyBlocked(); return true; } return origBeacon(u, d); };
+    }
+  } catch(_) {}
   try {
     var origAClick = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function(){
@@ -2032,6 +2069,9 @@ app.get('/api/hls-player', (req, res) => {
           hls = new Hls({
             enableWorker: true,
             lowLatencyMode: false,
+            capLevelToPlayerSize: true,
+            startFragPrefetch: true,
+            maxBufferHole: 0.5,
             manifestLoadingTimeOut: 8000,
             manifestLoadingMaxRetry: 2,
             fragLoadingTimeOut: 10000,
@@ -2098,6 +2138,7 @@ async function syncFamelackHls() {
   if (now - famelackHlsCache.updatedAt < 1000 * 60 * 60 && Object.keys(famelackHlsCache.streams).length > 0) {
     return famelackHlsCache.streams;
   }
+  return coalesceInFlight('syncFamelackHls', async () => {
   const sources = [
     'https://iptv-org.github.io/iptv/countries/us.m3u',
     'https://iptv-org.github.io/iptv/countries/ca.m3u',
@@ -2147,6 +2188,7 @@ async function syncFamelackHls() {
     famelackHlsCache = { updatedAt: now, streams: map };
   }
   return famelackHlsCache.streams;
+  });
 }
 
 async function syncZliveDirectory() {
@@ -2154,6 +2196,7 @@ async function syncZliveDirectory() {
   if (now - zliveCache.updatedAt < 1000 * 60 * 30 && zliveCache.count > 0) {
     return zliveCache;
   }
+  return coalesceInFlight('syncZliveDirectory', async () => {
   for (const domain of ZLIVE_MIRRORS) {
     try {
       const controller = new AbortController();
@@ -2178,6 +2221,7 @@ async function syncZliveDirectory() {
     } catch (_) {}
   }
   return zliveCache;
+  });
 }
 
 async function fetchFromActiveMirror(endpoint) {
@@ -2210,6 +2254,7 @@ async function syncLiveDirectory() {
   if (now - liveDirectoryCache.updatedAt < 1000 * 60 * 20 && Object.keys(liveDirectoryCache.map).length > 0) {
     return liveDirectoryCache;
   }
+  return coalesceInFlight('syncLiveDirectory', async () => {
   const page = await fetchFromActiveMirror('/24-7-channels.php');
   if (page && page.text) {
     const freshMap = {};
@@ -2237,6 +2282,7 @@ async function syncLiveDirectory() {
     }
   }
   return liveDirectoryCache;
+  });
 }
 
 function resolveExactChannelId(channelObj, liveMap) {
@@ -2275,6 +2321,7 @@ function findMatchingHlsList(channelObj, hlsMap) {
 }
 
 app.get('/api/stream-frame', async (req, res) => {
+  res.setHeader('X-Fubu-Shield-Version', '2.0');
   const targetUrl = req.query.url;
   if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
     return res.status(400).send('Invalid stream URL');
