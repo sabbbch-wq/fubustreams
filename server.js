@@ -151,7 +151,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 1', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn1', 'tsn 1'],
     m3uKeys: ['tsn 1', 'tsn1', 'tsn the ocho'],
-    zliveSlugs: ['TSN4'],
+    zliveSlugs: ['auto-tsn1', 'TSN4'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
@@ -162,7 +162,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 2', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn2', 'tsn 2'],
     m3uKeys: ['tsn 2', 'tsn2'],
-    zliveSlugs: ['TSN4'],
+    zliveSlugs: ['auto-tsn2', 'TSN4'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'beIN Sports XTRA (Backup HLS)', url: 'https://bein-xtra-bein.amagi.tv/playlist.m3u8' }
@@ -173,7 +173,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 3', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn3', 'tsn 3'],
     m3uKeys: ['tsn 3', 'tsn3'],
-    zliveSlugs: ['TSN4'],
+    zliveSlugs: ['auto-tsn3', 'TSN4'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
@@ -184,7 +184,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 4', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn4', 'tsn 4'],
     m3uKeys: ['tsn 4', 'tsn4'],
-    zliveSlugs: ['TSN4'],
+    zliveSlugs: ['auto-tsn4', 'TSN4'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
@@ -195,7 +195,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 5', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn5', 'tsn 5'],
     m3uKeys: ['tsn 5', 'tsn5'],
-    zliveSlugs: ['TSN4'],
+    zliveSlugs: ['auto-tsn5', 'TSN4'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'CBS Sports HQ (Backup HLS)', url: 'https://jmp2.uk/plu-5e9f2c05172a0f0007db4786.m3u8' }
@@ -239,7 +239,7 @@ const VERIFIED_CHANNELS = [
     badge: 'SKY ME', color: '#0284c7', accent: '#dc2626',
     aliases: ['sky sports main event', 'sky sports'],
     m3uKeys: ['sky sports main event', 'sky sports'],
-    zliveSlugs: ['skysportsmainevent1', 'auto-sky-sports-action'],
+    zliveSlugs: ['auto-sky-sports-main-event', 'skysportsmainevent1'],
     verifiedHls: [
       { label: 'beIN Sports XTRA (Direct HLS)', url: 'https://bein-xtra-bein.amagi.tv/playlist.m3u8' },
       { label: 'NFL Channel (Backup HLS)', url: 'https://jmp2.uk/plu-5ced7d5df64be98e07ed47b6.m3u8' }
@@ -250,7 +250,7 @@ const VERIFIED_CHANNELS = [
     badge: 'FS1', color: '#0369a1', accent: '#1e293b',
     aliases: ['fox sports 1 usa', 'fox sports 1', 'fs1'],
     m3uKeys: ['fox sports 1', 'fs1'],
-    zliveSlugs: ['fs-502', 'foxnews'],
+    zliveSlugs: ['auto-fox-sports-1', 'fs-502'],
     verifiedHls: [
       { label: 'FS1 US HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/FOX-SPORTS-1/index.m3u8' },
       { label: 'NFL Channel (Backup HLS)', url: 'https://jmp2.uk/plu-5ced7d5df64be98e07ed47b6.m3u8' }
@@ -656,7 +656,7 @@ const VERIFIED_CHANNELS = [
     badge: 'SPECTRUM', color: '#581c87', accent: '#facc15',
     aliases: ['spectrum sportsnet usa', 'spectrum sportsnet la', 'spectrum sportsnet'],
     m3uKeys: ['spectrum sportsnet'],
-    zliveSlugs: [],
+    zliveSlugs: ['snet-la'],
     verifiedHls: []
   },
 
@@ -753,7 +753,7 @@ const VERIFIED_CHANNELS = [
     badge: 'THE CW', color: '#15803d', accent: '#22c55e',
     aliases: ['cw usa', 'the cw'],
     m3uKeys: ['the cw', 'cw usa'],
-    zliveSlugs: [],
+    zliveSlugs: ['auto-cw'],
     verifiedHls: []
   },
   {
@@ -976,20 +976,40 @@ let famelackHlsCache = { updatedAt: 0, streams: {} };
 const streamHealthCache = new Map();
 let streamHealthState = { running: false, lastRunAt: 0, healthyCount: 0, totalCount: 0, avgLatencyMs: 0 };
 
-// Lightweight on-demand HEAD probe (zero playlist/video bytes transferred; 15-min TTL)
+// Lightweight on-demand HEAD probe with Range-GET fallback for CloudFront/MediaTailor CDNs that reject HEAD (404/403/405)
 async function probeHlsHealth(url) {
   const started = Date.now();
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
+    const timer = setTimeout(() => controller.abort(), 3500);
     const r = await fetch(url, {
       method: 'HEAD',
       signal: controller.signal,
       redirect: 'follow',
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
+      headers: { 'User-Agent': ua }
     });
     clearTimeout(timer);
-    const ok = r.ok || r.status === 405; // Some CDNs reject HEAD with 405 even when GET works
+    let ok = r.ok || r.status === 405;
+    if (!ok && (r.status === 404 || r.status === 403 || r.status === 400 || r.status === 501)) {
+      const c2 = new AbortController();
+      const t2 = setTimeout(() => c2.abort(), 3500);
+      try {
+        const r2 = await fetch(url, {
+          method: 'GET',
+          signal: c2.signal,
+          redirect: 'follow',
+          headers: { 'User-Agent': ua, 'Range': 'bytes=0-127' }
+        });
+        clearTimeout(t2);
+        if (r2.ok) {
+          const text = await r2.text();
+          ok = text.trimStart().startsWith('#EXTM3U');
+        }
+      } catch (_) {
+        clearTimeout(t2);
+      }
+    }
     const latencyMs = Date.now() - started;
     return {
       ok,
@@ -1011,7 +1031,7 @@ async function runStreamHealthPrefetch(force = false) {
   streamHealthState.running = true;
   try {
     const uniqueUrls = [...new Set(VERIFIED_CHANNELS.flatMap(c => (c.verifiedHls || []).map(h => h.url)))];
-    const BATCH = 10;
+    const BATCH = 18;
     let healthy = 0;
     let latencySum = 0;
     for (let i = 0; i < uniqueUrls.length; i += BATCH) {
@@ -2481,9 +2501,9 @@ app.get('/api/sports', async (req, res) => {
 // Verified TV Show Seeds with 100% live-verified TVMaze, TMDB, IMDb, and Trailer IDs (zero 429 drops, zero wrong-show matches)
 const SHOW_SEEDS = [
   { query: 'The Game', year: 2006, mazeId: 333, tmdbId: '211', imdbId: 'tt0772137', network: 'BET', country: 'USA' },
-  { query: 'Abbott Elementary', year: 2021, mazeId: 55350, tmdbId: '125935', imdbId: 'tt14218830', network: 'ABC', country: 'USA', trailerId: 'u6hvPQ8g1fU' },
-  { query: 'Power Book II: Ghost', year: 2020, mazeId: 43170, tmdbId: '97890', imdbId: 'tt10732104', network: 'STARZ', country: 'USA', trailerId: 'm0kK6G6m7nM' },
-  { query: 'Snowfall', year: 2017, mazeId: 2415, tmdbId: '71694', imdbId: 'tt6439752', network: 'FX', country: 'USA', trailerId: 'PmLpbrAFEFI' },
+  { query: 'Abbott Elementary', year: 2021, mazeId: 55350, tmdbId: '125935', imdbId: 'tt14218830', network: 'ABC', country: 'USA', trailerId: 'l4lP8roLz3I' },
+  { query: 'Power Book II: Ghost', year: 2020, mazeId: 43170, tmdbId: '97890', imdbId: 'tt10732104', network: 'STARZ', country: 'USA', trailerId: '66vDSStg8GA' },
+  { query: 'Snowfall', year: 2017, mazeId: 2415, tmdbId: '71694', imdbId: 'tt6439752', network: 'FX', country: 'USA', trailerId: '0yCoLNmhJWM' },
   { query: 'The Rookie', year: 2018, mazeId: 32938, tmdbId: '79744', imdbId: 'tt7587890', network: 'ABC', country: 'USA' },
   { query: 'Ted Lasso', year: 2020, mazeId: 44458, tmdbId: '97546', imdbId: 'tt10986410', network: 'Apple TV+', country: 'UK', trailerId: '3u7EIiohs6U' },
   { query: 'Dexter', year: 2006, mazeId: 161, tmdbId: '1405', imdbId: 'tt0773262', network: 'HBO', country: 'USA' },
@@ -2494,7 +2514,7 @@ const SHOW_SEEDS = [
   { query: 'Insecure', year: 2016, mazeId: 5967, tmdbId: '67883', imdbId: 'tt5024912', network: 'HBO', country: 'USA' },
   { query: 'Atlanta', year: 2016, mazeId: 6508, tmdbId: '65495', imdbId: 'tt4288182', network: 'FX', country: 'USA' },
   { query: 'The Fresh Prince of Bel-Air', year: 1990, mazeId: 582, tmdbId: '1892', imdbId: 'tt0098800', network: 'NBC', country: 'USA' },
-  { query: 'Power', year: 2014, mazeId: 299, tmdbId: '54650', imdbId: 'tt3281796', network: 'STARZ', country: 'USA', trailerId: '4x58z7A5cXQ' },
+  { query: 'Power', year: 2014, mazeId: 299, tmdbId: '54650', imdbId: 'tt3281796', network: 'STARZ', country: 'USA', trailerId: 'w7fuOkF74Zw' },
   { query: 'Power Book III: Raising Kanan', year: 2021, mazeId: 46211, tmdbId: '124394', imdbId: 'tt11761176', network: 'STARZ', country: 'USA' },
   { query: 'Power Book IV: Force', year: 2022, mazeId: 46213, tmdbId: '119845', imdbId: 'tt11761194', network: 'STARZ', country: 'USA' },
   { query: 'The Chi', year: 2018, mazeId: 24371, tmdbId: '72071', imdbId: 'tt6294706', network: 'Showtime', country: 'USA' },
@@ -2515,7 +2535,7 @@ const VERIFIED_MOVIES = [
   { id: '519182', tmdbId: '519182', imdbId: 'tt7510222', type: 'movie', title: 'Despicable Me 4', year: 2024, rating: '81%', ageRating: 'PG', genres: ['Comedy', 'Action'], country: 'USA', network: 'Peacock', cast: ['Steve Carell', 'Kristen Wiig', 'Will Ferrell'], creator: 'Chris Renaud', poster: 'https://image.tmdb.org/t/p/w500/wWba3TaojhK7NdycRhoQpsG0FaH.jpg', backdrop: 'https://image.tmdb.org/t/p/original/lgkPzcOSnTvjeMnuFzozRO5HHw1.jpg', desc: 'Gru and Lucy and their girls welcome a new member to the Gru family, Gru Jr., who is intent on tormenting his dad.' },
   { id: '1022789', tmdbId: '1022789', imdbId: 'tt22022452', type: 'movie', title: 'Inside Out 2', year: 2024, rating: '89%', ageRating: 'PG', genres: ['Comedy', 'Drama'], country: 'USA', network: 'Disney+', cast: ['Amy Poehler', 'Maya Hawke', 'Kensington Tallman'], creator: 'Kelsey Mann', trailerId: 'LEjhY15eCx0', poster: 'https://image.tmdb.org/t/p/w500/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg', desc: 'Teenager Riley’s mind headquarters is undergoing a sudden demolition to make room for something entirely unexpected: new Emotions!' },
   { id: '573435', tmdbId: '573435', imdbId: 'tt4919268', type: 'movie', title: 'Bad Boys: Ride or Die', year: 2024, rating: '83%', ageRating: 'R', genres: ['Action', 'Comedy', 'Crime'], country: 'USA', network: 'Netflix', cast: ['Will Smith', 'Martin Lawrence', 'Vanessa Hudgens'], creator: 'Adil El Arbi', poster: 'https://image.tmdb.org/t/p/w500/oGythE98MYleE6mZlGs5oBGkux1.jpg', backdrop: 'https://images.metahub.space/background/medium/tt4919268/img', desc: 'After their late former Captain is framed, Lowrey and Burnett try to clear his name, only to end up on the run themselves.' },
-  { id: '748783', tmdbId: '748783', imdbId: 'tt5779228', type: 'movie', title: 'The Garfield Movie', year: 2024, rating: '77%', ageRating: 'PG', genres: ['Comedy'], country: 'USA', network: 'Netflix', cast: ['Chris Pratt', 'Samuel L. Jackson', 'Hannah Waddingham'], creator: 'Mark Dindal', poster: 'https://image.tmdb.org/t/p/w500/p6AbOJvMQhBmffd0PIv0u8ghWeY.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg', desc: 'Garfield, the world-famous, Monday-hating, lasagna-loving indoor cat, is about to have a wild outdoor adventure!' },
+  { id: '748783', tmdbId: '748783', imdbId: 'tt5779228', type: 'movie', title: 'The Garfield Movie', year: 2024, rating: '77%', ageRating: 'PG', genres: ['Comedy'], country: 'USA', network: 'Netflix', cast: ['Chris Pratt', 'Samuel L. Jackson', 'Hannah Waddingham'], creator: 'Mark Dindal', poster: 'https://image.tmdb.org/t/p/w500/p6AbOJvMQhBmffd0PIv0u8ghWeY.jpg', backdrop: 'https://images.metahub.space/background/medium/tt5779228/img', desc: 'Garfield, the world-famous, Monday-hating, lasagna-loving indoor cat, is about to have a wild outdoor adventure!' },
   { id: '693134', tmdbId: '693134', imdbId: 'tt15239678', type: 'movie', title: 'Dune: Part Two', year: 2024, rating: '92%', ageRating: 'PG-13', genres: ['Sci-Fi', 'Drama', 'Action'], country: 'USA', network: 'HBO', cast: ['Timothée Chalamet', 'Zendaya', 'Rebecca Ferguson'], creator: 'Denis Villeneuve', trailerId: 'Way9Dexny3w', poster: 'https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg', backdrop: 'https://image.tmdb.org/t/p/original/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg', desc: 'Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a warpath of revenge.' },
   { id: '872585', tmdbId: '872585', imdbId: 'tt15398776', type: 'movie', title: 'Oppenheimer', year: 2023, rating: '91%', ageRating: 'R', genres: ['Drama'], country: 'USA', network: 'Peacock', cast: ['Cillian Murphy', 'Emily Blunt', 'Robert Downey Jr.'], creator: 'Christopher Nolan', trailerId: 'uYPbbksJxIg', poster: 'https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', backdrop: 'https://image.tmdb.org/t/p/original/fm6KqXpk3M2HVveHwCrBSSBaO0V.jpg', desc: 'The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb.' },
   { id: '299534', tmdbId: '299534', imdbId: 'tt4154796', type: 'movie', title: 'Avengers: Endgame', year: 2019, rating: '94%', ageRating: 'PG-13', genres: ['Action', 'Sci-Fi'], country: 'USA', network: 'Disney+', cast: ['Robert Downey Jr.', 'Chris Evans', 'Scarlett Johansson'], creator: 'Anthony Russo', poster: 'https://image.tmdb.org/t/p/w500/or06FN3Dka5tukK1e9sl16pB3iy.jpg', backdrop: 'https://image.tmdb.org/t/p/original/7RyHsO4yDXtBv1zUU3mTpHeQ0d5.jpg', desc: 'Adrift in space with no food or water, Tony Stark sends a message to Pepper Potts as his oxygen supply starts to dwindle.' },
