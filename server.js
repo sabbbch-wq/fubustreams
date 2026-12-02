@@ -2934,7 +2934,7 @@ function isFastNewsOrHighlightsHls(url = '', label = '') {
 }
 
 // Match a verified game broadcast label (e.g. "ESPN", "NBA TV", "FS1", "MSG") to a genuine non-FAST Direct HLS feed
-function findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems = [], hlsMap = {}) {
+function findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems = [], hlsMap = {}, broadcastStr = '') {
   const collected = [];
   const seen = new Set();
   const addItems = (items, chName) => {
@@ -2963,8 +2963,17 @@ function findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems = [], 
       }
     }
   }
-  // 2. Also check the ESPN-reported primary broadcast channel (e.g. NBA TV, ESPN, FS1)
-  if (targetCh && ['espn', 'espn2', 'espnu', 'nbatv', 'fs1', 'yes', 'msg'].includes(targetCh.slug)) {
+  // 2. Also check the ESPN-reported broadcast ONLY when the game's actual broadcast string explicitly names that network (never defaultCh fallbacks like Prime Video)
+  const bLower = String(broadcastStr || '').toLowerCase();
+  const explicitMatch =
+    (targetCh?.slug === 'espn' && /\bespn\b/.test(bLower) && !/\bespn\+|espn2|espnu/.test(bLower)) ||
+    (targetCh?.slug === 'espn2' && /\bespn\s*2\b|\bespn2\b/.test(bLower)) ||
+    (targetCh?.slug === 'espnu' && /\bespn\s*u\b|\bespnu\b/.test(bLower)) ||
+    (targetCh?.slug === 'nbatv' && /\bnba\s*tv\b/.test(bLower)) ||
+    (targetCh?.slug === 'fs1' && /\bfs1\b|\bfox sports 1\b/.test(bLower)) ||
+    (targetCh?.slug === 'yes' && /\byes\b/.test(bLower)) ||
+    (targetCh?.slug === 'msg' && /\bmsg\b/.test(bLower));
+  if (explicitMatch) {
     addItems(hlsItems, targetCh.name);
   }
   return collected.slice(0, 2);
@@ -3014,7 +3023,7 @@ function scoreSportsChannel(ch) {
 }
 
 // Build exact per-game links: AD-FREE Direct HLS FIRST (when national broadcast HLS exists) -> verified game embeds -> SportsOnline -> ZLive -> Ad-Scrubbed Frame
-function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], zliveMap = {}, sportsonlineMatch = null, hlsMap = {}) {
+function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], zliveMap = {}, sportsonlineMatch = null, hlsMap = {}, broadcastStr = '') {
   const primaryMirror = activeDomain || DL_MIRRORS[0];
   const cleanBase = embedBase || DEFAULT_DL_EMBED_BASE;
   const links = [];
@@ -3027,7 +3036,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
   };
 
   // 0. Prioritize genuine, non-FAST Ad-Free Direct HLS (.m3u8) feeds FIRST ahead of third-party ad-heavy iframes!
-  const directBroadcastHls = findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems, hlsMap);
+  const directBroadcastHls = findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems, hlsMap, broadcastStr);
   directBroadcastHls.forEach((hlsItem, idx) => {
     const proxiedUrl = `/api/hls-proxy?url=${encodeURIComponent(hlsItem.url)}`;
     pushLink({
@@ -3234,7 +3243,8 @@ app.get('/api/sports', async (req, res) => {
           hlsItems,
           zlive.map,
           soMatch,
-          hlsMap
+          hlsMap,
+          broadcastNames.join(' ')
         );
 
         const periodNum = Number(ev.status?.period || 0);
