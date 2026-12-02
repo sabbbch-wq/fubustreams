@@ -21,10 +21,11 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '20.2';
+const APP_VERSION = '20.3';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
+const SERVER_EXTERNAL_PROXY = (process.env.FUBU_EXTERNAL_PROXY || '').trim();
 const SESSION_COOKIE_NAME = 'fubu_session';
 
 // Helmet HTTP security headers + Permissions-Policy + Server-Timing telemetry (Fastify/Helmet pattern)
@@ -102,6 +103,47 @@ app.use('/api/auth/redeem', authRedeemLimiter);
 // === PRIVATE BETA ACCESS GATE & DEVICE-BOUND INVITE SYSTEM ===
 const INVITE_STORE_KEY = 'access-invites-v1';
 let inviteStoreCache = { updatedAt: 0, data: null };
+let blobQuotaBlockedUntil = 0;
+
+function getEnvRevokedSet() {
+  const raw = String(process.env.FUBU_REVOKED_CODES || '').trim();
+  const set = new Set();
+  if (!raw) return set;
+  for (const part of raw.split(/[\s,;]+/)) {
+    const clean = part.trim().toUpperCase();
+    if (clean) set.add(clean);
+  }
+  return set;
+}
+
+function getEnvSeededInvites() {
+  const raw = String(process.env.FUBU_INVITE_CODES || '').trim();
+  const revokedSet = getEnvRevokedSet();
+  const codes = {};
+  if (!raw) return codes;
+  let idx = 1;
+  for (const entry of raw.split(/[\n,;]+/)) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const [rawCode, ...labelParts] = trimmed.split(':');
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) continue;
+    const label = labelParts.join(':').trim() || `Tester #${idx}`;
+    codes[code] = {
+      code,
+      label,
+      maxDevices: 2,
+      devices: [],
+      revoked: revokedSet.has(code),
+      blockedAttempts: 0,
+      createdAt: Date.now() - idx * 1000,
+      expiresAt: null,
+      source: 'env-seed'
+    };
+    idx++;
+  }
+  return codes;
+}
 
 function setApiCacheControl(res, publicHeader, privateMaxAge = 30) {
   if (ACCESS_GATE_ENABLED) {
@@ -208,13 +250,19 @@ function generateReadableInviteCode(prefix = 'FUBU') {
 
 async function loadInviteStore(force = false) {
   const now = Date.now();
-  if (!force && inviteStoreCache.data && now - inviteStoreCache.updatedAt < 12 * 1000) {
+  if (!force && inviteStoreCache.data && now - inviteStoreCache.updatedAt < 120 * 1000) {
     return inviteStoreCache.data;
   }
+  const envSeeds = getEnvSeededInvites();
+  const revokedSet = getEnvRevokedSet();
   const raw = await kvGet(INVITE_STORE_KEY);
-  const store = (raw && typeof raw === 'object' && raw.codes && typeof raw.codes === 'object')
-    ? raw
-    : { codes: {} };
+  const blobCodes = (raw && typeof raw === 'object' && raw.codes && typeof raw.codes === 'object') ? raw.codes : {};
+  // Merge env-seeded invites underneath Blob/local records so quota lockouts NEVER erase active beta codes
+  const merged = { ...envSeeds, ...blobCodes };
+  for (const code of Object.keys(merged)) {
+    if (revokedSet.has(code)) merged[code] = { ...merged[code], revoked: true };
+  }
+  const store = { codes: merged, updatedAt: raw?.updatedAt || now };
   inviteStoreCache = { updatedAt: now, data: store };
   return store;
 }
@@ -235,19 +283,49 @@ async function resolveRequestSession(req, forceFresh = false) {
   }
 
   if (session.role === 'tester' && session.code && session.deviceId) {
-    const store = await loadInviteStore(forceFresh);
+    const revokedSet = getEnvRevokedSet();
+    if (revokedSet.has(session.code)) return { valid: false, reason: 'revoked' };
+
+    // Fast path for streaming & API traffic (!forceFresh): trust HMAC-signed cookie without burning Vercel Blob reads!
+    if (!forceFresh) {
+      const warmRec = inviteStoreCache.data?.codes?.[session.code];
+      if (warmRec) {
+        if (warmRec.revoked) return { valid: false, reason: 'revoked' };
+        if (warmRec.expiresAt && Date.now() > warmRec.expiresAt) return { valid: false, reason: 'expired' };
+      }
+      return {
+        valid: true,
+        role: 'tester',
+        label: warmRec?.label || session.label || session.code,
+        code: session.code,
+        deviceId: session.deviceId,
+        deviceCount: warmRec?.devices?.length || 1,
+        maxDevices: warmRec?.maxDevices || 2,
+        expiresAt: warmRec?.expiresAt || session.exp || null
+      };
+    }
+
+    // Explicit auth status check: consult store if Blob is healthy; gracefully honor signed cookie if Blob is quota-paused
+    const store = await loadInviteStore(true);
     const rec = store.codes[session.code];
-    if (!rec || rec.revoked) return { valid: false, reason: 'revoked' };
+    const blobPaused = Date.now() < blobQuotaBlockedUntil;
+    if (!rec) {
+      if (blobPaused) {
+        return { valid: true, role: 'tester', label: session.label || session.code, code: session.code, deviceId: session.deviceId, deviceCount: 1, maxDevices: 2, expiresAt: session.exp || null };
+      }
+      return { valid: false, reason: 'revoked' };
+    }
+    if (rec.revoked) return { valid: false, reason: 'revoked' };
     if (rec.expiresAt && Date.now() > rec.expiresAt) return { valid: false, reason: 'expired' };
     const dev = (rec.devices || []).find(d => d.id === session.deviceId);
-    if (!dev) return { valid: false, reason: 'device_reset' };
+    if (!dev && !blobPaused && rec.source !== 'env-seed') return { valid: false, reason: 'device_reset' };
     return {
       valid: true,
       role: 'tester',
       label: rec.label || rec.code,
       code: rec.code,
       deviceId: session.deviceId,
-      deviceCount: (rec.devices || []).length,
+      deviceCount: Math.max(1, (rec.devices || []).length),
       maxDevices: rec.maxDevices || 2,
       expiresAt: rec.expiresAt || null
     };
@@ -1922,8 +2000,9 @@ app.get('/api/hls-proxy', async (req, res) => {
         const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
         const mapMediaSegmentUrl = (absUrl) => {
           if (extProxy) return formatExternalProxyUrl(extProxy, absUrl);
-          // HTTPS pages block plain http:// XHR segments as Mixed Content -> bridge ONLY http:// segments over HTTPS
+          // HTTPS pages block plain http:// XHR segments as Mixed Content -> offload to FUBU_EXTERNAL_PROXY (Cloudflare Worker) if set, else HTTPS bridge
           if (isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
+            if (SERVER_EXTERNAL_PROXY) return formatExternalProxyUrl(SERVER_EXTERNAL_PROXY, absUrl);
             return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}`;
           }
           return absUrl;
@@ -3787,7 +3866,7 @@ async function readStreamToString(stream) {
 }
 
 async function kvGet(key) {
-  if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN) {
+  if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN && Date.now() >= blobQuotaBlockedUntil) {
     try {
       const res = await vercelBlob.get(`fubustreams/${key}.json`, { access: 'private', useCache: false });
       if (res && res.statusCode === 200 && res.stream) {
@@ -3797,7 +3876,10 @@ async function kvGet(key) {
         return parsed;
       }
       return null;
-    } catch (_) {
+    } catch (err) {
+      if (/403|402|forbidden|quota|limit/i.test(String(err?.message || ''))) {
+        blobQuotaBlockedUntil = Date.now() + 10 * 60 * 1000;
+      }
       return memKvStore.get(key) || null;
     }
   }
@@ -3806,7 +3888,7 @@ async function kvGet(key) {
 
 async function kvSet(key, value) {
   memKvStore.set(key, value);
-  if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN) {
+  if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN && Date.now() >= blobQuotaBlockedUntil) {
     try {
       await vercelBlob.put(`fubustreams/${key}.json`, JSON.stringify(value), {
         access: 'private',
@@ -3816,7 +3898,10 @@ async function kvSet(key, value) {
         contentType: 'application/json'
       });
       return 'Vercel Blob (Cloud)';
-    } catch (_) {
+    } catch (err) {
+      if (/403|402|forbidden|quota|limit/i.test(String(err?.message || ''))) {
+        blobQuotaBlockedUntil = Date.now() + 10 * 60 * 1000;
+      }
       persistLocalStore();
       return 'Local Store (Fallback)';
     }
