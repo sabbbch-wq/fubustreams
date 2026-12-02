@@ -21,7 +21,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '20.3';
+const APP_VERSION = '20.4';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
@@ -2497,7 +2497,7 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
   const rankedHls = rankHlsItemsByHealth(hlsItems);
   const proxiedHlsUrls = rankedHls.map(h => `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
 
-  // 1. Direct HLS sources routed through /api/hls-proxy, ranked fastest & healthiest first
+  // 1. Direct HLS sources routed through /api/hls-proxy, ranked fastest & healthiest first (AD-FREE!)
   rankedHls.forEach((hlsItem, idx) => {
     const proxiedUrl = proxiedHlsUrls[idx];
     const fallbackChain = proxiedHlsUrls.filter((_, fi) => fi !== idx).join('|');
@@ -2508,6 +2508,7 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
       iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}${fallbackChain ? `&fallbacks=${encodeURIComponent(fallbackChain)}` : ''}`,
       directUrl: hlsItem.url,
       isHls: true,
+      sourceType: 'hls',
       health: hlsItem.health || { status: 'ready', latencyMs: null }
     });
   });
@@ -2522,7 +2523,8 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
       url: zUrl,
       iframeUrl: zUrl,
       directUrl: zUrl,
-      domainGroup: 'zlive'
+      domainGroup: 'zlive',
+      sourceType: 'embed'
     });
   });
 
@@ -2539,6 +2541,7 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
         iframeUrl: dlStreamPlayer,
         directUrl: dlStreamPlayer,
         domainGroup: 'daddylive',
+        sourceType: 'embed',
         fallbackDomains: [dlStreamPlayer, dlWatchPrimary]
       },
       {
@@ -2546,14 +2549,16 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
         url: dlWatchPrimary,
         iframeUrl: dlWatchPrimary,
         directUrl: dlWatchPrimary,
-        domainGroup: 'daddylive'
+        domainGroup: 'daddylive',
+        sourceType: 'embed'
       },
       {
-        label: 'Residential Tunnel',
+        label: 'Ad-Scrubbed Frame',
         url: `/api/stream-frame?url=${encodeURIComponent(dlWatchPrimary)}`,
         iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlWatchPrimary)}`,
         directUrl: dlWatchPrimary,
-        isProxy: true
+        isProxy: true,
+        sourceType: 'scrubbed'
       }
     );
   }
@@ -2923,8 +2928,46 @@ function isFastNewsOrHighlightsHls(url = '', label = '') {
     hay.includes('fox 4 live') ||
     hay.includes('fox 13 live') ||
     hay.includes('cbs local 1080p') ||
-    hay.includes('uplynk.com/channel/d1f868588ae5476dadaeff4501')
+    hay.includes('uplynk.com/channel/d1f868588ae5476dadaeff4501') ||
+    hay.includes('/slate/')
   );
+}
+
+// Match a verified game broadcast label (e.g. "ESPN", "NBA TV", "FS1", "MSG") to a genuine non-FAST Direct HLS feed
+function findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems = [], hlsMap = {}) {
+  const collected = [];
+  const seen = new Set();
+  const addItems = (items, chName) => {
+    for (const h of rankHlsItemsByHealth(items)) {
+      if (!h?.url || seen.has(h.url) || isFastNewsOrHighlightsHls(h.url, h.label)) continue;
+      seen.add(h.url);
+      collected.push({ ...h, label: h.label || `${chName} Direct HLS` });
+    }
+  };
+  // 1. Check national broadcast channels explicitly carrying this live game in today's schedule
+  if (matchedSchedule?.channels?.length) {
+    for (const sc of matchedSchedule.channels) {
+      const lbl = (sc.label || '').toLowerCase();
+      if (/brazil|argentina|nl|deportes|espanol|latino/i.test(lbl)) continue;
+      let slug = '';
+      if (/^espn\s*2\b|^espn2\b/.test(lbl)) slug = 'espn2';
+      else if (/^espn\s*u\b|^espnu\b/.test(lbl)) slug = 'espnu';
+      else if (/^espn(\s+usa|\s+hd)?$/.test(lbl)) slug = 'espn';
+      else if (/^nba\s*tv/.test(lbl)) slug = 'nbatv';
+      else if (/^fs1\b|^fox sports 1/.test(lbl)) slug = 'fs1';
+      else if (/^yes\b/.test(lbl)) slug = 'yes';
+      else if (/^msg\b/.test(lbl)) slug = 'msg';
+      if (slug) {
+        const vch = getChannelBySlug(slug);
+        if (vch) addItems(findMatchingHlsList(vch, hlsMap), vch.name);
+      }
+    }
+  }
+  // 2. Also check the ESPN-reported primary broadcast channel (e.g. NBA TV, ESPN, FS1)
+  if (targetCh && ['espn', 'espn2', 'espnu', 'nbatv', 'fs1', 'yes', 'msg'].includes(targetCh.slug)) {
+    addItems(hlsItems, targetCh.name);
+  }
+  return collected.slice(0, 2);
 }
 
 // Match a verified game broadcast label (e.g. "NBCS Bay Area", "TSN4", "FOX USA") to a ZLive HD mirror
@@ -2970,8 +3013,8 @@ function scoreSportsChannel(ch) {
   return 10; // Foreign-language feeds kept low priority
 }
 
-// Build exact per-game links (clean ad-free dembed HLS player + verified game broadcasts + SportsOnline + ZLive)
-function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], zliveMap = {}, sportsonlineMatch = null) {
+// Build exact per-game links: AD-FREE Direct HLS FIRST (when national broadcast HLS exists) -> verified game embeds -> SportsOnline -> ZLive -> Ad-Scrubbed Frame
+function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], zliveMap = {}, sportsonlineMatch = null, hlsMap = {}) {
   const primaryMirror = activeDomain || DL_MIRRORS[0];
   const cleanBase = embedBase || DEFAULT_DL_EMBED_BASE;
   const links = [];
@@ -2982,6 +3025,23 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     seenUrls.add(obj.url);
     links.push(obj);
   };
+
+  // 0. Prioritize genuine, non-FAST Ad-Free Direct HLS (.m3u8) feeds FIRST ahead of third-party ad-heavy iframes!
+  const directBroadcastHls = findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems, hlsMap);
+  directBroadcastHls.forEach((hlsItem, idx) => {
+    const proxiedUrl = `/api/hls-proxy?url=${encodeURIComponent(hlsItem.url)}`;
+    pushLink({
+      label: hlsItem.label || `${targetCh.name} Direct HLS ${idx + 1}`,
+      url: proxiedUrl,
+      rawUrl: hlsItem.url,
+      iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}`,
+      directUrl: hlsItem.url,
+      isHls: true,
+      sourceType: 'hls',
+      gameSpecific: true,
+      health: hlsItem.health || { status: 'ready', latencyMs: null }
+    });
+  });
 
   if (matchedSchedule && matchedSchedule.channels && matchedSchedule.channels.length > 0) {
     const sorted = [...matchedSchedule.channels].sort((a, b) => scoreSportsChannel(b) - scoreSportsChannel(a));
@@ -3003,6 +3063,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
         iframeUrl: streamUrl,
         directUrl: streamUrl,
         domainGroup: 'daddylive',
+        sourceType: 'embed',
         gameSpecific: true,
         streamId: ch.id,
         fallbackDomains: [streamUrl, watchUrl]
@@ -3017,6 +3078,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
         iframeUrl: sportsonlineMatch.url,
         directUrl: sportsonlineMatch.url,
         domainGroup: 'sportsonline',
+        sourceType: 'embed',
         gameSpecific: true
       });
     }
@@ -3031,13 +3093,14 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
           iframeUrl: zMatch.url,
           directUrl: zMatch.url,
           domainGroup: 'zlive',
+          sourceType: 'embed',
           gameSpecific: true
         });
         break;
       }
     }
 
-    // Add multi-tab Watch Page (All 7 Player Backends) + Residential Tunnel for the primary exact game ID
+    // Add multi-tab Watch Page (All 7 Player Backends) + Ad-Scrubbed Frame for the primary exact game ID
     const primaryWatchUrl = `${primaryMirror}/watch.php?id=${primaryGameCh.id}`;
     pushLink({
       label: `All Servers (#${primaryGameCh.id})`,
@@ -3045,22 +3108,24 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
       iframeUrl: primaryWatchUrl,
       directUrl: primaryWatchUrl,
       domainGroup: 'daddylive',
+      sourceType: 'embed',
       gameSpecific: true
     });
     pushLink({
-      label: 'Residential Tunnel',
+      label: 'Ad-Scrubbed Frame',
       url: `/api/stream-frame?url=${encodeURIComponent(primaryWatchUrl)}`,
       iframeUrl: `/api/stream-frame?url=${encodeURIComponent(primaryWatchUrl)}`,
       directUrl: primaryWatchUrl,
       isProxy: true,
+      sourceType: 'scrubbed',
       gameSpecific: true
     });
 
-    return { links, verifiedFeed: primaryGameCh.label, matchVerified: true };
+    return { links, verifiedFeed: directBroadcastHls[0]?.label || primaryGameCh.label, matchVerified: true };
   }
 
   // Upcoming national game not yet on today's schedule (e.g. tomorrow's Monday Night Football on ESPN):
-  // NEVER lead with unrelated FAST News/Highlights HLS — lead with the REAL live broadcast channel!
+  // Genuine Direct HLS (if any) was already added above; follow with REAL live broadcast channel mirrors!
   const dlStream = `${primaryMirror}/stream/stream-${exactId}.php`;
   const dlWatch = `${primaryMirror}/watch.php?id=${exactId}`;
   pushLink({
@@ -3069,6 +3134,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     iframeUrl: dlStream,
     directUrl: dlStream,
     domainGroup: 'daddylive',
+    sourceType: 'embed',
     fallbackDomains: [dlStream, dlWatch]
   });
 
@@ -3081,7 +3147,8 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
       url: zUrl,
       iframeUrl: zUrl,
       directUrl: zUrl,
-      domainGroup: 'zlive'
+      domainGroup: 'zlive',
+      sourceType: 'embed'
     });
   });
 
@@ -3090,33 +3157,20 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     url: dlWatch,
     iframeUrl: dlWatch,
     directUrl: dlWatch,
-    domainGroup: 'daddylive'
-  });
-
-  // Only include genuine non-FAST live sports HLS feeds (blocks CBS News, FOX Local News, NBC News NOW, ESPN8 Ocho, CBS Sports HQ)
-  const genuineHls = rankHlsItemsByHealth(hlsItems).filter(h => !isFastNewsOrHighlightsHls(h.url, h.label));
-  genuineHls.slice(0, 2).forEach((hlsItem, idx) => {
-    const proxiedUrl = `/api/hls-proxy?url=${encodeURIComponent(hlsItem.url)}`;
-    pushLink({
-      label: hlsItem.label || `${targetCh.name} Direct HLS ${idx + 1}`,
-      url: proxiedUrl,
-      rawUrl: hlsItem.url,
-      iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}`,
-      directUrl: hlsItem.url,
-      isHls: true,
-      health: hlsItem.health || { status: 'ready', latencyMs: null }
-    });
+    domainGroup: 'daddylive',
+    sourceType: 'embed'
   });
 
   pushLink({
-    label: 'Residential Tunnel',
+    label: 'Ad-Scrubbed Frame',
     url: `/api/stream-frame?url=${encodeURIComponent(dlWatch)}`,
     iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlWatch)}`,
     directUrl: dlWatch,
-    isProxy: true
+    isProxy: true,
+    sourceType: 'scrubbed'
   });
 
-  return { links, verifiedFeed: targetCh.name, matchVerified: false };
+  return { links, verifiedFeed: directBroadcastHls[0]?.label || targetCh.name, matchVerified: false };
 }
 
 app.get('/api/sports', async (req, res) => {
@@ -3179,7 +3233,8 @@ app.get('/api/sports', async (req, res) => {
           sportsSched.embedBase,
           hlsItems,
           zlive.map,
-          soMatch
+          soMatch,
+          hlsMap
         );
 
         const periodNum = Number(ev.status?.period || 0);
@@ -3745,40 +3800,55 @@ app.get('/api/vod-links', async (req, res) => {
   const s = Number(season) || 1;
   const e = Number(episode) || 1;
 
+  // Rank cleanest, strict-sandbox-compatible VOD engines FIRST (zero pop-ups & zero /asb.html anti-sandbox blocks!)
   const links = isTv
     ? [
-        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}` },
-        { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryImdbOrTmdb}&s=${s}&e=${e}` },
+        ...(cleanTmdb ? [
+          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed' },
+          { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed' }
+        ] : []),
         {
           label: 'VidSrc Pro',
           url: cleanImdb
             ? `https://vidsrc.me/embed/tv?imdb=${cleanImdb}&season=${s}&episode=${e}`
-            : `https://vidsrc.me/embed/tv?tmdb=${cleanTmdb}&season=${s}&episode=${e}`
+            : `https://vidsrc.me/embed/tv?tmdb=${cleanTmdb}&season=${s}&episode=${e}`,
+          sandboxSafe: true,
+          sourceType: 'clean-embed'
         },
+        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' },
+        { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryImdbOrTmdb}&s=${s}&e=${e}`, sandboxSafe: false, sourceType: 'embed' },
         {
           label: 'MultiEmbed HD',
           url: cleanImdb
             ? `https://multiembed.mov/?video_id=${cleanImdb}&s=${s}&e=${e}`
-            : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1&s=${s}&e=${e}`
-        },
-        ...(cleanTmdb ? [{ label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}` }] : [])
+            : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1&s=${s}&e=${e}`,
+          sandboxSafe: false,
+          sourceType: 'embed'
+        }
       ]
     : [
-        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}` },
-        { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryImdbOrTmdb}` },
+        ...(cleanTmdb ? [
+          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed' },
+          { label: 'VidFast Pro', url: `https://vidfast.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed' }
+        ] : []),
         {
           label: 'VidSrc Pro',
           url: cleanImdb
             ? `https://vidsrc.me/embed/movie?imdb=${cleanImdb}`
-            : `https://vidsrc.me/embed/movie?tmdb=${cleanTmdb}`
+            : `https://vidsrc.me/embed/movie?tmdb=${cleanTmdb}`,
+          sandboxSafe: true,
+          sourceType: 'clean-embed'
         },
+        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}`, sandboxSafe: false, sourceType: 'embed' },
+        { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryImdbOrTmdb}`, sandboxSafe: false, sourceType: 'embed' },
         {
           label: 'MultiEmbed HD',
           url: cleanImdb
             ? `https://multiembed.mov/?video_id=${cleanImdb}`
-            : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1`
-        },
-        ...(cleanTmdb ? [{ label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}` }] : [])
+            : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1`,
+          sandboxSafe: false,
+          sourceType: 'embed'
+        }
       ];
 
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });

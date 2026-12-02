@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '20.3', `/api/health version is v20.3 (got ${h.version})`);
+assert(h.version === '20.4', `/api/health version is v20.4 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -125,11 +125,13 @@ const vodData = await vodRes.json();
 const vodLinks = vodData.links || [];
 const hasTheGameId = vodLinks.some(l => /tt0772137|\/211\b/.test(l.url || ''));
 const hasWrongId = vodLinks.some(l => /tt0098844|4601/.test(l.url || ''));
+const vodFirstSafe = Boolean(vodLinks[0]?.sandboxSafe);
 assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links locks "The Game" to tt0772137/211 (never Law & Order)`);
+assert(vodFirstSafe, `/api/vod-links ranks sandbox-safe clean engine first (${vodLinks[0]?.label || 'none'})`);
 
 // 7. Service worker cache version & Ad-Shield engine
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v27'), `/sw.js updated to fubustreams-shell-v27`);
+assert(swTxt.includes('fubustreams-shell-v28'), `/sw.js updated to fubustreams-shell-v28`);
 assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
 const sfHead = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/')}`);
 assert(sfHead.headers.get('x-fubu-shield-version') === '2.0', `/api/stream-frame emits X-Fubu-Shield-Version: 2.0`);
