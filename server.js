@@ -21,7 +21,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '20.4';
+const APP_VERSION = '20.5';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
@@ -613,10 +613,17 @@ let sportsScheduleCache = {
   redzone: null
 };
 
-// Active ZLive embed domains for automatic fallback
+// Active ZLive embed domains & official https://zlive.st/api Embed API query params
 const ZLIVE_MIRRORS = [
   'https://zlive.st'
 ];
+const ZLIVE_EMBED_QUERY = 'accent=06b6d4&bg=000000&autoplay=1&brand=0&title=0&controls=auto&fullscreen=1&quality=1&golive=1';
+function formatZliveEmbedUrl(rawUrl = '') {
+  if (!rawUrl) return '';
+  if (rawUrl.includes('accent=')) return rawUrl;
+  const sep = rawUrl.includes('?') ? '&' : '?';
+  return `${rawUrl}${sep}${ZLIVE_EMBED_QUERY}`;
+}
 
 // Verified Channel Directory: accurate DaddyLive IDs, ZLive slugs, brand colors, and live-verified HLS streams
 const VERIFIED_CHANNELS = [
@@ -626,7 +633,7 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPN', color: '#dc2626', accent: '#991b1b',
     aliases: ['espn usa', 'espn hd', 'espn'],
     m3uKeys: ['espn', 'espn 1'],
-    zliveSlugs: ['auto-espn', 'espn-backup'],
+    zliveSlugs: ['espn-backup', 'auto-espn'],
     verifiedHls: [
       { label: 'ESPN HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-HD/index.m3u8' },
       { label: 'ESPN8 Ocho (Backup HLS)', url: 'https://d3b6q2ou5kp8ke.cloudfront.net/ESPNTheOcho.m3u8' },
@@ -672,7 +679,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 1', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn1', 'tsn 1'],
     m3uKeys: ['tsn 1', 'tsn1', 'tsn the ocho'],
-    zliveSlugs: ['auto-tsn1', 'TSN4'],
+    zliveSlugs: ['TSN4', 'auto-tsn1'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
@@ -683,7 +690,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 2', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn2', 'tsn 2'],
     m3uKeys: ['tsn 2', 'tsn2'],
-    zliveSlugs: ['auto-tsn2', 'TSN4'],
+    zliveSlugs: ['TSN4', 'auto-tsn2'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'beIN Sports XTRA (Backup HLS)', url: 'https://bein-xtra-bein.amagi.tv/playlist.m3u8' }
@@ -694,7 +701,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 3', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn3', 'tsn 3'],
     m3uKeys: ['tsn 3', 'tsn3'],
-    zliveSlugs: ['auto-tsn3', 'TSN4'],
+    zliveSlugs: ['TSN4', 'auto-tsn3'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
@@ -705,7 +712,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 4', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn4', 'tsn 4'],
     m3uKeys: ['tsn 4', 'tsn4'],
-    zliveSlugs: ['auto-tsn4', 'TSN4'],
+    zliveSlugs: ['TSN4', 'auto-tsn4'],
     verifiedHls: [
       { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
       { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
@@ -839,7 +846,7 @@ const VERIFIED_CHANNELS = [
     badge: 'FOX', color: '#0f172a', accent: '#3b82f6',
     aliases: ['fox usa', 'wnyw'],
     m3uKeys: ['fox live', 'fox'],
-    zliveSlugs: ['auto-fox', 'fox8'],
+    zliveSlugs: ['fox8', 'auto-fox'],
     verifiedHls: [
       { label: 'FOX 4 Live 1080p (HLS)', url: 'https://amg00488-foxdigital-fox4dallaskdfw-vizious-g5zvc.amagi.tv/playlist/amg00488-foxdigital-fox4dallaskdfw-vizious/playlist.m3u8' },
       { label: 'FOX 13 Live 1080p (Backup HLS)', url: 'https://amg00488-foxdigital-fox13seattlekcpq-vizious-a31ok.amagi.tv/playlist/amg00488-foxdigital-fox13seattlekcpq-vizious/playlist.m3u8' }
@@ -886,7 +893,7 @@ const VERIFIED_CHANNELS = [
     badge: 'CN', color: '#0f172a', accent: '#ec4899',
     aliases: ['cartoon network', 'cartoon network usa', 'cn'],
     m3uKeys: ['cartoon network'],
-    zliveSlugs: ['auto-cartoon-network', 'cartoonnetwork-us-east'],
+    zliveSlugs: ['cartoonnetwork-us-east', 'auto-cartoon-network'],
     verifiedHls: [
       { label: 'Cartoon Network US (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023160/tooneast/noslate/VIDEO_3_1928000.m3u8' },
       { label: 'Boomerang US HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_BOOMERANG/index.m3u8' }
@@ -2345,8 +2352,16 @@ async function syncZliveDirectory() {
       const data = await r.json();
       const fresh = {};
       for (const ch of data.channels || []) {
-        if (ch.id && ch.url) {
-          fresh[ch.id.toLowerCase()] = { name: ch.name || ch.id, url: ch.url };
+        if (ch.id && ch.url && ch.live !== false) {
+          const idStr = String(ch.id);
+          fresh[idStr.toLowerCase()] = {
+            id: idStr,
+            name: ch.name || idStr,
+            url: formatZliveEmbedUrl(ch.url),
+            rawUrl: ch.url,
+            isArtemis: !idStr.toLowerCase().startsWith('auto-'),
+            quality: ch.quality || 'HD'
+          };
         }
       }
       if (Object.keys(fresh).length > 10) {
@@ -2513,18 +2528,32 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
     });
   });
 
-  // 2. ZLive verified embed mirrors (active HTTP 200, zero X-Frame-Options)
+  // 2. ZLive verified Artemis (non-auto) embeds via official https://zlive.st/api spec (ad-free, sandbox-safe HD!)
   const zSlugs = channelObj.zliveSlugs || [];
-  zSlugs.forEach((zSlug, idx) => {
-    const entry = zliveMap[zSlug.toLowerCase()];
-    const zUrl = entry?.url || `${ZLIVE_MIRRORS[0]}/embed/${zSlug}`;
+  const artemisZlive = [];
+  const autoZlive = [];
+  zSlugs.forEach((zSlug) => {
+    const key = zSlug.toLowerCase();
+    const entry = zliveMap[key];
+    // Only use channels confirmed live in zlive.st/embed/manifest.json (fallback to formatted URL only if manifest fetch temporarily failed)
+    const manifestLoaded = Object.keys(zliveMap).length > 10;
+    if (manifestLoaded && !entry) return;
+    const isArtemis = entry ? entry.isArtemis : !key.startsWith('auto-');
+    const zUrl = entry?.url || formatZliveEmbedUrl(`${ZLIVE_MIRRORS[0]}/embed/${zSlug}`);
+    const obj = { entry, zUrl, isArtemis };
+    if (isArtemis) artemisZlive.push(obj);
+    else autoZlive.push(obj);
+  });
+
+  artemisZlive.forEach((z, idx) => {
     links.push({
-      label: idx === 0 ? 'ZLive HD Mirror' : `ZLive Backup ${idx + 1}`,
-      url: zUrl,
-      iframeUrl: zUrl,
-      directUrl: zUrl,
+      label: idx === 0 ? 'ZLive HD (Clean)' : `ZLive HD ${idx + 1}`,
+      url: z.zUrl,
+      iframeUrl: z.zUrl,
+      directUrl: z.zUrl,
       domainGroup: 'zlive',
-      sourceType: 'embed'
+      sandboxSafe: true,
+      sourceType: 'clean-embed'
     });
   });
 
@@ -2562,6 +2591,18 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
       }
     );
   }
+
+  // 4. Demote ZLive auto-* (TimStreams) below working Artemis & DaddyLive feeds so 404 TimStreams never stall primary playback
+  autoZlive.forEach((z, idx) => {
+    links.push({
+      label: idx === 0 ? 'ZLive Auto (Backup)' : `ZLive Auto ${idx + 1}`,
+      url: z.zUrl,
+      iframeUrl: z.zUrl,
+      directUrl: z.zUrl,
+      domainGroup: 'zlive',
+      sourceType: 'embed'
+    });
+  });
 
   return links;
 }
@@ -2994,15 +3035,15 @@ function resolveZliveForChannelLabel(label = '', zliveMap = {}) {
   if (l.includes('nfl network')) candidates.push('auto-nfl-network');
   if (l.includes('nba tv')) candidates.push('auto-nba-tv');
   if (l.includes('espn2') || l.includes('espn 2')) candidates.push('auto-espn2');
-  else if (l.includes('espn') && !l.includes('brazil') && !l.includes('argentina') && !l.includes('nl')) candidates.push('auto-espn', 'espn-backup');
+  else if (l.includes('espn') && !l.includes('brazil') && !l.includes('argentina') && !l.includes('nl')) candidates.push('espn-backup', 'auto-espn');
   if (l.includes('cbs usa') || l === 'cbs' || l.includes('cbsny')) candidates.push('auto-cbs');
-  if (l.includes('fox usa') || l === 'fox' || l.includes('foxny')) candidates.push('auto-fox');
+  if (l.includes('fox usa') || l === 'fox' || l.includes('foxny')) candidates.push('fox8', 'auto-fox');
   if (l.includes('nbc usa') || l === 'nbc' || l.includes('nbcny')) candidates.push('auto-nbc');
   if (l.includes('tnt usa') || l === 'tnt') candidates.push('auto-tnt');
 
   for (const slug of candidates) {
     const entry = zliveMap[slug.toLowerCase()];
-    if (entry?.url) return { label: `ZLive ${entry.name || label}`, url: entry.url };
+    if (entry?.url) return { label: `ZLive ${entry.name || label}`, url: entry.url, isArtemis: entry.isArtemis };
   }
   return null;
 }
@@ -3092,17 +3133,18 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
       });
     }
 
-    // Add matching ZLive HD mirror ONLY for a verified broadcast channel actually carrying THIS game
+    // Add matching ZLive HD mirror ONLY for a verified broadcast channel actually carrying THIS game (prefer working Artemis feeds!)
     for (const ch of chosen) {
       const zMatch = resolveZliveForChannelLabel(ch.label, zliveMap);
-      if (zMatch) {
+      if (zMatch && zMatch.isArtemis) {
         pushLink({
-          label: `${zMatch.label} (ZLive HD)`,
+          label: `${zMatch.label} (Clean)`,
           url: zMatch.url,
           iframeUrl: zMatch.url,
           directUrl: zMatch.url,
           domainGroup: 'zlive',
-          sourceType: 'embed',
+          sandboxSafe: true,
+          sourceType: 'clean-embed',
           gameSpecific: true
         });
         break;
@@ -3147,17 +3189,18 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     fallbackDomains: [dlStream, dlWatch]
   });
 
-  // Matching ZLive HD Mirror for the national broadcast channel
+  // Matching verified Artemis ZLive HD Mirror for the national broadcast channel (skip dead auto-* TimStreams ahead of DaddyLive)
   (targetCh.zliveSlugs || []).forEach((zSlug, idx) => {
     const entry = zliveMap[zSlug.toLowerCase()];
-    const zUrl = entry?.url || `${ZLIVE_MIRRORS[0]}/embed/${zSlug}`;
+    if (!entry || !entry.isArtemis) return;
     pushLink({
       label: idx === 0 ? `${targetCh.name} ZLive HD` : `${targetCh.name} ZLive ${idx + 1}`,
-      url: zUrl,
-      iframeUrl: zUrl,
-      directUrl: zUrl,
+      url: entry.url,
+      iframeUrl: entry.url,
+      directUrl: entry.url,
       domainGroup: 'zlive',
-      sourceType: 'embed'
+      sandboxSafe: true,
+      sourceType: 'clean-embed'
     });
   });
 

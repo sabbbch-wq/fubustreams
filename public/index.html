@@ -239,7 +239,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.4</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.5</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -4256,7 +4256,7 @@
 
             <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v20.4 Apple-Caliber)</div>
+                <div class="font-bold text-sm text-emerald-300">⚡ Powered by Open-Source Engines (v20.5 Apple-Caliber)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -4727,6 +4727,8 @@
                   if (state.maxQuality && state.maxQuality !== 'auto' && !frameSrc.includes('maxQuality=')) {
                     frameSrc += `&maxQuality=${encodeURIComponent(state.maxQuality)}`;
                   }
+                } else if (frameSrc && frameSrc.includes('zlive.st/embed/') && shouldMute && !frameSrc.includes('muted=')) {
+                  frameSrc += (frameSrc.includes('?') ? '&' : '?') + 'muted=1';
                 }
                 return `
                 <div class="aspect-video bg-[#0f1221] rounded-xl border ${isSolo ? 'border-cyan-400 shadow-lg shadow-cyan-500/15' : 'border-indigo-500/25'} overflow-hidden flex flex-col">
