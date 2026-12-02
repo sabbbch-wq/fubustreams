@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: fubustreams
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FUBU_ACCESS_GATE
+        value: "1"
+      - key: FUBU_ADMIN_KEY
+        sync: false
+      - key: FUBU_ACCESS_SECRET
+        sync: false
+      - key: FUBU_INVITE_CODES
+        sync: false

@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Fubustreams 10-Foot Pro Hub Engine",
   "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "node scripts/smoke-test.mjs"

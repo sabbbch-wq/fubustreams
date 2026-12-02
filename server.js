@@ -200,7 +200,7 @@ function verifySessionToken(token) {
 
 function setSessionCookie(req, res, payloadObj) {
   const token = signSessionPayload(payloadObj);
-  const isSecure = Boolean(process.env.VERCEL || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const isSecure = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
   const attrs = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
@@ -213,7 +213,7 @@ function setSessionCookie(req, res, payloadObj) {
 }
 
 function clearSessionCookie(req, res) {
-  const isSecure = Boolean(process.env.VERCEL || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const isSecure = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
   const attrs = [`${SESSION_COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
   if (isSecure) attrs.push('Secure');
   res.setHeader('Set-Cookie', attrs.join('; '));
@@ -1687,15 +1687,17 @@ app.get('/api/logo/:slug.svg', (req, res) => {
 
 app.get('/api/health', (req, res) => {
   const isVercel = Boolean(process.env.VERCEL);
+  const isRender = Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL);
   const lanIp = getLanIp();
   const hasCloudBlob = Boolean(vercelBlob && process.env.BLOB_READ_WRITE_TOKEN);
   res.json({
     ok: true,
     version: APP_VERSION,
-    mode: isVercel ? 'Vercel Cloud' : `Local WiFi (${lanIp}:${PORT})`,
+    mode: isVercel ? 'Vercel Cloud' : isRender ? 'Render Cloud' : `Local WiFi (${lanIp}:${PORT})`,
     lanUrl: `http://${lanIp}:${PORT}`,
     isVercel,
-    storageBackend: hasCloudBlob ? 'Vercel Blob (Cloud)' : 'Local Store',
+    isRender,
+    storageBackend: hasCloudBlob ? 'Vercel Blob (Cloud)' : (isRender ? 'Render Persistent Memory' : 'Local Store'),
     accessGateEnabled: ACCESS_GATE_ENABLED,
     adShieldEngine: 'Multi-Layer (EasyList/Hagezi Stripper + AdGuard Anti-Hijack + Strict Iframe Sandbox)',
     originOffload: 'manifest-only (direct client-to-CDN segments)',
@@ -1897,7 +1899,7 @@ app.get('/api/hls-proxy', async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
 
-  const isHttpsOrigin = Boolean(process.env.VERCEL || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const isHttpsOrigin = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
   const allowHttpMixedContentBridge = req.query.mc === '1' && parsed.protocol === 'http:';
 
   // HARD GUARD: Never proxy heavy HTTPS video chunks (.ts/.m4s/.aac/.mp4) through Vercel Fast Origin Transfer!
