@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '20.5', `/api/health version is v20.5 (got ${h.version})`);
+assert(h.version === '20.6', `/api/health version is v20.6 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -112,12 +112,28 @@ assert(!xssPlayer.includes('</script><script>alert(1)'), `/api/hls-player escape
 const xssFrame = await (await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/"onclick="alert(1)')}`)).text();
 assert(!xssFrame.includes('"onclick="alert(1)'), `/api/stream-frame escapes HTML attribute injection safely`);
 
-// 5. Sports endpoint: zero FAST news pollution
+// 5. Sports endpoint: zero FAST news pollution + exact-game mapping guards
 const spRes = await apiFetch(`${base}/api/sports`);
 const spData = await spRes.json();
 const spEvents = spData.events || [];
-const badFast = spEvents.filter(e => (e.links || []).some(l => /amagi\.tv|cbsnews|nbcnews|espntheocho|plu-5e9f2c05172a0f0007db4786|pontiscloud\.com\/live\/gt\/fox/i.test(l.url || ''))).length;
+const badFast = spEvents.filter(e => (e.links || []).some(l => /amagi\.tv|cbsnews|abcnews|nbcnews|espntheocho|tsn_the_ocho|plu-5e9f2c05172a0f0007db4786|plu-5ced7d5df64be98e07ed47b6|pontiscloud\.com\/live\/gt\/fox/i.test(l.url || ''))).length;
 assert(spRes.status === 200 && spEvents.length > 0 && badFast === 0, `/api/sports returned ${spEvents.length} events with 0 FAST news links`);
+const wrongNbaTvInject = spEvents.filter(e => {
+  const hasNbaTvHls = (e.links || []).some(l => /USA_NBA/i.test(l.url || ''));
+  if (!hasNbaTvHls) return false;
+  const onNbaTv = /nba\s*tv/i.test(e.network || '') || (e.links || []).some(l => /nba tv usa/i.test(l.label || ''));
+  return !onNbaTv;
+});
+assert(wrongNbaTvInject.length === 0, `/api/sports never injects NBA TV HLS onto non-NBA-TV games (offenders: ${wrongNbaTvInject.map(e => e.title).join(', ') || 'none'})`);
+const badZliveRank = spEvents.filter(e => {
+  const links = e.links || [];
+  const zIdx = links.findIndex(l => l.domainGroup === 'zlive' && l.sandboxSafe);
+  const dlIdx = links.findIndex(l => l.domainGroup === 'daddylive');
+  return zIdx >= 0 && dlIdx >= 0 && zIdx > dlIdx;
+});
+assert(badZliveRank.length === 0, `/api/sports ranks clean Artemis ZLive ahead of DaddyLive embeds`);
+const castFirstEvents = spEvents.filter(e => (e.links || []).some(l => /\/cast\/stream-\d+\.php/.test(l.url || '')));
+assert(castFirstEvents.length > 0, `/api/sports includes Turnstile-free /cast/ primary feeds (${castFirstEvents.length} games)`);
 
 // 6. VOD "The Game" regression lock (must resolve tt0772137 / 211, never Law & Order tt0098844 / 4601)
 const vodRes = await apiFetch(`${base}/api/vod-links?type=tv&title=${encodeURIComponent('The Game')}&year=2006&season=1&episode=1`);
