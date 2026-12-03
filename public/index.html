@@ -36,7 +36,7 @@
       --cyan: #06b6d4;
       --spring: cubic-bezier(0.22, 1, 0.36, 1);
     }
-    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; overflow-x: clip; max-width: 100%; }
     body {
       background: radial-gradient(1200px 600px at 50% -180px, rgba(99, 102, 241, 0.14), transparent 65%), var(--bg);
       color: #f1f5f9;
@@ -345,10 +345,10 @@
   </div>
 
   <!-- SIDE-BY-SIDE / THEATER PLAYER -->
-  <section id="playerSection" class="hidden bg-[#05060b] border-b border-indigo-500/25">
-    <div id="playerContainer" class="max-w-[1600px] mx-auto px-3 sm:px-5 py-4">
+  <section id="playerSection" class="hidden bg-[#05060b] border-b border-indigo-500/25 overflow-x-hidden max-w-full">
+    <div id="playerContainer" class="max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4">
       <div id="playerGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div id="playerVideoCol" class="lg:col-span-8 flex flex-col">
+        <div id="playerVideoCol" class="lg:col-span-8 flex flex-col min-w-0">
           <div id="playerMediaBox" class="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-indigo-500/30 shadow-2xl">
             <iframe id="mainIframe" class="w-full h-full border-0"
               sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
@@ -455,7 +455,7 @@
           </div>
         </div>
 
-        <div id="playerSideCol" class="lg:col-span-4 bg-[#0f1221] border border-indigo-500/20 rounded-xl p-3.5 flex flex-col gap-3.5 max-h-[580px] overflow-y-auto no-scrollbar">
+        <div id="playerSideCol" class="lg:col-span-4 min-w-0 bg-[#0f1221] border border-indigo-500/20 rounded-xl p-3.5 flex flex-col gap-3.5 max-h-[580px] overflow-y-auto no-scrollbar">
           <div class="grid grid-cols-7 gap-1.5">
             <button onclick="restartCurrentStream()" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 flex justify-center" title="Reload Server">↺</button>
             <button onclick="playNextEpisode()" id="nextEpBtn" class="p-2 rounded-lg bg-[#161b30] hover:bg-indigo-600 text-white flex justify-center" title="Next Episode">⏭</button>
@@ -471,7 +471,7 @@
               <span>Sources <span class="px-1.5 py-0.5 rounded fubu-gradient text-white text-[9px] ml-1">MULTI-ENGINE</span></span>
               <span class="text-cyan-400">Switch if slow</span>
             </div>
-            <div id="serverLinksContainer" class="grid grid-cols-2 gap-1.5"></div>
+            <div id="serverLinksContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
           </div>
 
           <div class="p-3 rounded-xl bg-[#161b30] border border-white/5 space-y-2">
