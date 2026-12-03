@@ -239,7 +239,7 @@
       <nav id="drawerNavList" class="space-y-1.5 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#161b30] border border-indigo-500/20 text-xs text-slate-300">
-      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.6</div>
+      <div class="font-bold text-cyan-400 mb-1">Fubustreams v20.7</div>
       HLS + MPEG-TS + DASH • Fuse.js Fuzzy Search • SortableJS Touch Reorder • LRU Multi-Viewer Cache.
     </div>
   </aside>
@@ -2095,8 +2095,9 @@
     const STRICT_SANDBOX_ATTR = 'allow-scripts allow-same-origin allow-forms allow-presentation';
     let allowIntentionalTab = false;
     const nativeOpen = window.open;
-    function recordBlockedAdPopup() {
-      state.adsBlockedCount = (state.adsBlockedCount || 0) + 1;
+    function recordBlockedAdPopup(count = 1) {
+      const inc = Math.max(1, Number(count) || 1);
+      state.adsBlockedCount = (state.adsBlockedCount || 0) + inc;
       const badge = document.getElementById('shieldBlockedCount');
       if (badge) {
         badge.textContent = String(state.adsBlockedCount);
@@ -2109,13 +2110,13 @@
         return nativeOpen.call(window, url, '_blank');
       }
       if (state.shieldOn) {
-        recordBlockedAdPopup();
+        recordBlockedAdPopup(1);
         return null;
       }
       return nativeOpen.apply(window, arguments);
     };
     window.addEventListener('message', (ev) => {
-      if (ev?.data?.type === 'fubu_ad_blocked') recordBlockedAdPopup();
+      if (ev?.data?.type === 'fubu_ad_blocked') recordBlockedAdPopup(ev.data.count || 1);
     });
     document.addEventListener('click', (e) => {
       const anchor = e.target.closest('a[target="_blank"]');
@@ -4323,6 +4324,18 @@
                 <div class="text-xs text-slate-400">Blocks unauthorized pop-under tabs, stake.com redirects, and strips EasyList/Hagezi ad scripts inside proxied frames.</div>
               </div>
               <button onclick="togglePopupShield();renderView()" class="px-4 py-2 rounded-lg text-xs font-bold shrink-0 ${state.shieldOn ? 'fubu-gradient text-white' : 'bg-[#161b30]'}">${state.shieldOn ? 'ON' : 'OFF'}</button>
+            </div>
+            <div class="p-4 rounded-xl bg-[#0f1221] border border-emerald-500/25 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-sm text-emerald-300">🛡️ Zero-Ad Device Mode (Blocks Third-Party Iframe Banners)</div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">100% Free</span>
+              </div>
+              <p class="text-xs text-slate-400 leading-relaxed">Fubustreams already blocks 100% of pop-ups with strict HTML5 sandboxing and prioritizes ad-free Direct HLS &amp; ZLive streams. To also kill in-frame banners inside third-party sports embeds on Android/Pixel or TCL Google TV, set your device <b>Private DNS</b> to:</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <code class="px-3 py-1.5 rounded-lg bg-[#161b30] border border-white/10 text-xs font-mono font-bold text-cyan-300">dns.adguard-dns.com</code>
+                <button onclick="navigator.clipboard?.writeText('dns.adguard-dns.com'); showToast('Copied dns.adguard-dns.com — paste in Private DNS settings!')" class="px-3 py-1.5 rounded-lg bg-cyan-600/25 border border-cyan-400/40 hover:bg-cyan-500 hover:text-black text-xs font-bold text-cyan-200">📋 Copy DNS</button>
+                <span class="text-[11px] text-slate-500">On laptop Chrome/Edge: use uBlock Origin or Brave.</span>
+              </div>
             </div>
           </div>`;
         return;

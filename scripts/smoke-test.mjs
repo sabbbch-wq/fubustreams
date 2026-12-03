@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '20.6', `/api/health version is v20.6 (got ${h.version})`);
+assert(h.version === '20.7', `/api/health version is v20.7 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -154,6 +154,21 @@ assert(swTxt.includes('fubustreams-shell-v29'), `/sw.js updated to fubustreams-s
 assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
 const sfHead = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/')}`);
 assert(sfHead.headers.get('x-fubu-shield-version') === '2.0', `/api/stream-frame emits X-Fubu-Shield-Version: 2.0`);
+
+// 8. EPG linear broadcast guard (ESPN+ games must never overwrite linear ESPN cable EPG)
+const epgRes = await apiFetch(`${base}/api/epg`);
+const epgData = await epgRes.json();
+const espnPlusGames = spEvents.filter(e => /espn\+/i.test(e.network || '') && !/\bespn\b(?!\+)/i.test(e.network || ''));
+const espnNow = String(epgData?.epg?.espn?.now || '');
+const leakedEspnPlus = espnPlusGames.some(g => espnNow.includes(g.title));
+assert(epgRes.status === 200 && !leakedEspnPlus, `/api/epg keeps ESPN+ games off linear ESPN cable EPG (ESPN now="${espnNow}")`);
+
+// 9. Ad-Shield scrubber strips DaddyLive / SportsOnline ad scripts
+const daddyScrub = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://thedaddy.li/cast/stream-14.php')}`);
+const strippedHdr = Number(daddyScrub.headers.get('x-fubu-ads-stripped') || 0);
+const scrubHtml = await daddyScrub.text();
+const scrubBody = scrubHtml.split(/<\/head>/i)[1] || scrubHtml;
+assert(daddyScrub.status === 200 && strippedHdr >= 2 && !/profitableratecpmnetwork|cogwayskerb|livenswhacked|llvpn\.com/i.test(scrubBody), `/api/stream-frame strips ${strippedHdr} DaddyLive ad scripts cleanly (0 ad scripts left in body)`);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);

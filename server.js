@@ -21,7 +21,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '20.6';
+const APP_VERSION = '20.7';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
@@ -1751,7 +1751,9 @@ const AD_TRACKER_DOMAINS = [
   'admaven.com', 'ad-maven.com', 'popunder.net', 'popmyads.com', 'clicksor.com',
   'bidvertiser.com', 'infolinks.com', 'adroll.com', 'scorecardresearch.com', 'quantserve.com',
   'moatads.com', 'adsafeprotected.com', 'amazon-adsystem.com', 'pagead2.googlesyndication.com',
-  'partner.googleadservices.com', 'tpc.googlesyndication.com', 'googletagmanager.com'
+  'partner.googleadservices.com', 'tpc.googlesyndication.com', 'googletagmanager.com',
+  'effectivegatecpm.com', 'onclicka.com', 'xstats.st', 'betteradsystem.com',
+  'pubfuture.com', 'tsyndicate.net', 'dolohen.com', 'wpadmngr.com', 'jads.co', 'a-ads.com'
 ];
 
 const AD_DOMAIN_REGEX = new RegExp(
@@ -1769,18 +1771,22 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
   let html = String(rawHtml || '');
   let strippedCount = 0;
 
-  // 1. Strip external <script src="..."> matching EasyList/Hagezi streaming ad networks
+  // 0. Strip explicit <!-- ADS -->...<!-- ADS --> blocks and fixed full-screen/corner banner traps (e.g. SportsOnline #html1/#button1 overlays)
+  html = html.replace(/<!--\s*ADS\s*-->[\s\S]*?<!--\s*ADS\s*-->/gi, () => { strippedCount++; return ''; });
+  html = html.replace(/<div\b[^>]*id=["'](?:html1|button1|ad-overlay|popup-overlay)["'][^>]*style=["'][^"']*position:\s*fixed[^"']*["'][^>]*>[\s\S]*?<\/div>/gi, () => { strippedCount++; return ''; });
+
+  // 1. Strip external <script src="..."> matching EasyList/Hagezi streaming ad networks or data-cfasync third-party ad tags
   html = html.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>[\s\S]*?<\/script>/gi, (match, src) => {
-    if (isAdTrackerUrl(src) || /aclib|popunder|popads|monetag|adserver|ads\.js|tag\.min\.js/i.test(src)) {
+    if (isAdTrackerUrl(src) || /data-cfasync=["']false["']/i.test(match) || /aclib|popunder|popads|monetag|adserver|ads\.js|tag\.min\.js|lolo_\d+/i.test(src)) {
       strippedCount++;
       return '';
     }
     return match;
   });
 
-  // 2. Strip inline popunder / resizeTo(1,1) / aclib.runAutoTag / blur-hijack scripts
+  // 2. Strip inline popunder / resizeTo(1,1) / aclib / dataset.zone / blur-hijack scripts
   html = html.replace(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi, (match, body) => {
-    if (/aclib\.runAutoTag|window\.resizeTo\s*\(\s*1\s*,\s*1\s*\)|phashc|onblur\s*=\s*deploy|popunder|monetag|profitableratecpmnetwork|llvpn\.com|livenswhacked|stake\.com/i.test(body)) {
+    if (/aclib\.(?:runAutoTag|runPop)|loadAclib|dataset\.zone\s*=|window\.resizeTo\s*\(\s*1\s*,\s*1\s*\)|phashc|onblur\s*=\s*deploy|popunder|monetag|profitableratecpmnetwork|llvpn\.com|livenswhacked|cogwayskerb|stake\.com/i.test(body)) {
       strippedCount++;
       return '';
     }
@@ -1805,18 +1811,23 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
 <style>
   a[target="_blank"][style*="position: fixed"], a[target="_blank"][style*="position:fixed"],
   div[style*="z-index: 2147483647"], div[style*="z-index:2147483647"],
-  iframe[src*="adsco.re"], iframe[src*="doubleclick"], iframe[src*="popads"] { display:none !important; pointer-events:none !important; }
+  div[id^="html"][style*="position: fixed"], div[id^="button"][style*="position: fixed"],
+  [class*="ad-overlay"], [id*="ad-overlay"], [class*="popunder"],
+  a[href*="apk" i][style*="position"],
+  iframe[src*="adsco.re"], iframe[src*="doubleclick"], iframe[src*="popads"], iframe[src*="profitableratecpmnetwork"] { display:none !important; pointer-events:none !important; }
 </style>
 <script>
 (function(){
   var BLOCKED = ${blockedListJson};
+  var STRIPPED = ${strippedCount};
   function isAd(u){
     if(!u) return false;
     var s = String(u).toLowerCase();
     for(var i=0;i<BLOCKED.length;i++){ if(s.indexOf(BLOCKED[i])!==-1) return true; }
     return false;
   }
-  function notifyBlocked(){ try { window.parent && window.parent.postMessage({ type: 'fubu_ad_blocked' }, '*'); } catch(_){} }
+  function notifyBlocked(n){ try { window.parent && window.parent.postMessage({ type: 'fubu_ad_blocked', count: n || 1 }, '*'); } catch(_){} }
+  if (STRIPPED > 0) notifyBlocked(STRIPPED);
   var dummyWin = { closed:true, focus:function(){}, blur:function(){}, close:function(){}, location:{ href:'', replace:function(){} }, document:{ open:function(){}, write:function(){}, close:function(){} } };
   try {
     Object.defineProperty(window, 'open', {
@@ -2794,45 +2805,47 @@ app.post('/api/parse-m3u', async (req, res) => {
 
 function resolveBroadcastChannel(broadcast, defaultCh) {
   const bLower = (broadcast || '').toLowerCase();
-  if (bLower.includes('nfl redzone') || bLower.includes('redzone')) return getChannelBySlug('nflredzone');
-  if (bLower.includes('nfl net')) return getChannelBySlug('nflnet');
-  if (bLower.includes('nhl net')) return getChannelBySlug('nhlnet');
-  if (bLower.includes('mlb net')) return getChannelBySlug('mlbnet');
-  if (bLower.includes('cbs sports') || bLower.includes('cbssn')) return getChannelBySlug('cbssn');
-  if (bLower.includes('espn2') || bLower.includes('espn 2')) return getChannelBySlug('espn2');
-  if (bLower.includes('espnu') || bLower.includes('espn u')) return getChannelBySlug('espnu');
-  if (bLower.includes('espnews')) return getChannelBySlug('espnews');
-  if (bLower.includes('espn')) return getChannelBySlug('espn');
-  if (bLower.includes('trutv')) return getChannelBySlug('trutv');
-  if (bLower.includes('tbs')) return getChannelBySlug('tbs');
-  if (bLower.includes('tnt')) return getChannelBySlug('tnt');
-  if (bLower.includes('nba tv') || bLower.includes('nbatv') || bLower.includes('league pass')) return getChannelBySlug('nbatv');
-  if (bLower.includes('fs2') || bLower.includes('fox sports 2')) return getChannelBySlug('fs2');
-  if (bLower.includes('fs1') || bLower.includes('fox sports')) return getChannelBySlug('fs1');
-  if (bLower.includes('spectrum sports')) return getChannelBySlug('spectrum-la');
-  if (bLower.includes('nbcs bay') || bLower.includes('nbc sports bay')) return getChannelBySlug('nbcs-bayarea');
-  if (bLower.includes('nbcs boston') || bLower.includes('nbc sports boston')) return getChannelBySlug('nbcs-boston');
-  if (bLower.includes('nesn')) return getChannelBySlug('nesn');
-  if (bLower.includes('rds 2') || bLower.includes('rds2')) return getChannelBySlug('rds2');
-  if (bLower.includes('rds')) return getChannelBySlug('rds');
-  if (bLower.includes('tva sports 2')) return getChannelBySlug('tvasports2');
-  if (bLower.includes('tva sports')) return getChannelBySlug('tvasports');
-  if (bLower.includes('sportsnet east')) return getChannelBySlug('sn-east');
-  if (bLower.includes('sportsnet west')) return getChannelBySlug('sn-west');
-  if (bLower.includes('sportsnet one')) return getChannelBySlug('sportsnet1');
-  if (bLower.includes('sportsnet 360')) return getChannelBySlug('sportsnet360');
-  if (bLower.includes('sportsnet') || bLower.includes('sn ')) return getChannelBySlug('sportsnet');
-  if (bLower.includes('tsn5') || bLower.includes('tsn 5')) return getChannelBySlug('tsn5');
-  if (bLower.includes('tsn4') || bLower.includes('tsn 4')) return getChannelBySlug('tsn4');
-  if (bLower.includes('tsn3') || bLower.includes('tsn 3')) return getChannelBySlug('tsn3');
-  if (bLower.includes('tsn2') || bLower.includes('tsn 2')) return getChannelBySlug('tsn2');
-  if (bLower.includes('tsn')) return getChannelBySlug('tsn1');
-  if (bLower.includes('yes')) return getChannelBySlug('yes');
-  if (bLower.includes('msg')) return getChannelBySlug('msg');
-  if (bLower.includes('abc')) return getChannelBySlug('abc');
-  if (bLower.includes('cbs')) return getChannelBySlug('cbs');
-  if (bLower.includes('nbc') || bLower.includes('peacock')) return getChannelBySlug('nbc');
-  if (bLower.includes('fox')) return getChannelBySlug('fox');
+  // Strip streaming-only labels ("ESPN+", "Peacock", "Prime Video", "League Pass") so they never hijack linear cable channels
+  const bLinear = bLower.replace(/\bespn\s*\+|\bespn\s+plus\b/g, ' ').replace(/\bpeacock\b|\bprime\s+video\b|\bleague\s+pass\b/g, ' ');
+  if (bLinear.includes('nfl redzone') || bLinear.includes('redzone')) return getChannelBySlug('nflredzone');
+  if (bLinear.includes('nfl net')) return getChannelBySlug('nflnet');
+  if (bLinear.includes('nhl net')) return getChannelBySlug('nhlnet');
+  if (bLinear.includes('mlb net')) return getChannelBySlug('mlbnet');
+  if (bLinear.includes('cbs sports') || bLinear.includes('cbssn')) return getChannelBySlug('cbssn');
+  if (bLinear.includes('espn2') || bLinear.includes('espn 2')) return getChannelBySlug('espn2');
+  if (bLinear.includes('espnu') || bLinear.includes('espn u')) return getChannelBySlug('espnu');
+  if (bLinear.includes('espnews')) return getChannelBySlug('espnews');
+  if (/\bespn\b/.test(bLinear)) return getChannelBySlug('espn');
+  if (bLinear.includes('trutv')) return getChannelBySlug('trutv');
+  if (/\btbs\b/.test(bLinear)) return getChannelBySlug('tbs');
+  if (/\btnt\b/.test(bLinear)) return getChannelBySlug('tnt');
+  if (bLinear.includes('nba tv') || bLinear.includes('nbatv')) return getChannelBySlug('nbatv');
+  if (bLinear.includes('fs2') || bLinear.includes('fox sports 2')) return getChannelBySlug('fs2');
+  if (bLinear.includes('fs1') || bLinear.includes('fox sports')) return getChannelBySlug('fs1');
+  if (bLinear.includes('spectrum sports')) return getChannelBySlug('spectrum-la');
+  if (bLinear.includes('nbcs bay') || bLinear.includes('nbc sports bay')) return getChannelBySlug('nbcs-bayarea');
+  if (bLinear.includes('nbcs boston') || bLinear.includes('nbc sports boston')) return getChannelBySlug('nbcs-boston');
+  if (/\bnesn\b/.test(bLinear)) return getChannelBySlug('nesn');
+  if (bLinear.includes('rds 2') || bLinear.includes('rds2')) return getChannelBySlug('rds2');
+  if (/\brds\b/.test(bLinear)) return getChannelBySlug('rds');
+  if (bLinear.includes('tva sports 2')) return getChannelBySlug('tvasports2');
+  if (bLinear.includes('tva sports')) return getChannelBySlug('tvasports');
+  if (bLinear.includes('sportsnet east')) return getChannelBySlug('sn-east');
+  if (bLinear.includes('sportsnet west')) return getChannelBySlug('sn-west');
+  if (bLinear.includes('sportsnet one')) return getChannelBySlug('sportsnet1');
+  if (bLinear.includes('sportsnet 360')) return getChannelBySlug('sportsnet360');
+  if (bLinear.includes('sportsnet') || bLinear.includes('sn ')) return getChannelBySlug('sportsnet');
+  if (bLinear.includes('tsn5') || bLinear.includes('tsn 5')) return getChannelBySlug('tsn5');
+  if (bLinear.includes('tsn4') || bLinear.includes('tsn 4')) return getChannelBySlug('tsn4');
+  if (bLinear.includes('tsn3') || bLinear.includes('tsn 3')) return getChannelBySlug('tsn3');
+  if (bLinear.includes('tsn2') || bLinear.includes('tsn 2')) return getChannelBySlug('tsn2');
+  if (/\btsn\b/.test(bLinear)) return getChannelBySlug('tsn1');
+  if (/\byes\b/.test(bLinear)) return getChannelBySlug('yes');
+  if (/\bmsg\b/.test(bLinear)) return getChannelBySlug('msg');
+  if (/\babc\b/.test(bLinear)) return getChannelBySlug('abc');
+  if (/\bcbs\b/.test(bLinear)) return getChannelBySlug('cbs');
+  if (/\bnbc\b/.test(bLinear)) return getChannelBySlug('nbc');
+  if (/\bfox\b/.test(bLinear)) return getChannelBySlug('fox');
   return defaultCh;
 }
 
@@ -4450,8 +4463,10 @@ app.get('/api/epg', async (req, res) => {
             const away = comp.competitors?.find(c => c.homeAway === 'away');
             const home = comp.competitors?.find(c => c.homeAway === 'home');
             const bNames = (comp.broadcasts || []).flatMap(b => b.names || []);
-            const targetCh = resolveBroadcastChannel(bNames.join(' '), getChannelBySlug(lg.defaultSlug));
-            if (!liveSportsBySlug[targetCh.slug] || st === 'in') {
+            // Only populate channel EPG when the game explicitly airs on that linear channel (never overwrite ESPN with ESPN+ or NBA TV with League Pass!)
+            const targetCh = resolveBroadcastChannel(bNames.join(' '), null);
+            if (!targetCh) continue;
+            if (!liveSportsBySlug[targetCh.slug] || (st === 'in' && !liveSportsBySlug[targetCh.slug].isLive)) {
               liveSportsBySlug[targetCh.slug] = {
                 title: `${away?.team?.shortDisplayName || 'Away'} @ ${home?.team?.shortDisplayName || 'Home'}`,
                 detail: ev.status?.type?.shortDetail || 'Live',
