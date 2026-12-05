@@ -179,7 +179,7 @@
         <button id="drawerToggle" onclick="toggleDrawer(true)" class="w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Menu" aria-label="Menu">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <a href="#" onclick="switchView('home')" class="flex items-center gap-2 text-base font-semibold text-[#ededed] tracking-tight">
+        <a href="#" onclick="switchView('home')" class="flex items-center gap-1.5 sm:gap-2 text-[15px] sm:text-base font-semibold text-[#ededed] tracking-tight">
           <span class="on-air-dot" aria-hidden="true"></span>
           <span>Fubustreams</span>
         </a>
@@ -191,9 +191,9 @@
 
       <form onsubmit="submitFullSearch(event)" class="flex-1 min-w-0 max-w-lg relative z-10">
         <input id="globalSearch" type="text" autocomplete="off" placeholder="Search"
-          class="w-full min-w-0 h-9 bg-[#19191b] border border-white/[0.08] rounded-lg pl-8 pr-7 sm:pl-9 sm:pr-20 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
-        <svg class="ui-icon text-[#85858b] absolute left-2.5 sm:left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <div class="absolute right-2 top-1.5 flex items-center gap-1 z-10">
+          class="w-full min-w-0 h-9 bg-[#19191b] border border-white/[0.08] rounded-lg pl-7 pr-2 sm:pl-9 sm:pr-20 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
+        <svg class="ui-icon text-[#85858b] absolute left-2 sm:left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <div class="absolute right-1.5 sm:right-2 top-1.5 flex items-center gap-1 z-10">
           <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="hidden w-6 h-6 rounded-md text-[#85858b] hover:text-[#ededed] flex items-center justify-center" title="Clear search" aria-label="Clear search">
             <svg class="ui-icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
@@ -205,13 +205,13 @@
         <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-2 bg-[#19191b] border border-white/[0.10] rounded-xl shadow-2xl overflow-hidden z-50 max-h-[70vh] overflow-y-auto no-scrollbar"></div>
       </form>
 
-      <div class="flex items-center gap-2 shrink-0 relative">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
         <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="hidden px-3 h-9 rounded-lg text-xs font-medium btn-primary items-center gap-1.5 whitespace-nowrap" title="Install app">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
           <span class="hidden sm:inline">Install</span>
         </button>
 
-        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2.5 h-9 rounded-lg text-xs font-medium border border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-2 whitespace-nowrap" title="Popup and ad shield">
+        <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2 sm:px-2.5 h-9 rounded-lg text-xs font-medium border border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-1.5 sm:gap-2 whitespace-nowrap" title="Popup and ad shield">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span class="hidden lg:inline">Shield</span>
           <span id="shieldBlockedCount" class="hidden text-[11px] font-mono text-[#4cc38a]">0</span>
