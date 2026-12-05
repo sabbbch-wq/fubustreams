@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.0', `/api/health version is v21.0 (got ${h.version})`);
+assert(h.version === '21.1', `/api/health version is v21.1 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -145,17 +145,24 @@ const vodFirstSafe = Boolean(vodLinks[0]?.sandboxSafe);
 assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links locks "The Game" to tt0772137/211 (never Law & Order)`);
 assert(vodFirstSafe, `/api/vod-links ranks sandbox-safe clean engine first (${vodLinks[0]?.label || 'none'})`);
 
-// 7. Service worker cache version, ZLive Embed API formatting & Ad-Shield engine
+// 7. Service worker cache version, ZLive Embed API formatting, Channel Source Accuracy & Ad-Shield engine
 const espnCh = channels.find(c => c.slug === 'espn');
 const espnFirstZlive = (espnCh?.links || []).find(l => l.domainGroup === 'zlive');
 assert(Boolean(espnFirstZlive && espnFirstZlive.url.includes('/embed/espn-backup') && espnFirstZlive.url.includes('accent=06b6d4')), `ESPN ZLive uses official zlive.st/api params & prioritizes working Artemis espn-backup`);
+const sn360Ch = channels.find(c => c.slug === 'sportsnet360');
+const sn360FirstLabel = String(sn360Ch?.links?.[0]?.label || '');
+const sn360HasWrongFast = (sn360Ch?.links || []).some(l => /cbs sports hq|nhl network|ocho/i.test(l.label || '') || /cbssports|amagi\.tv/i.test(l.url || ''));
+assert(Boolean(sn360Ch) && !sn360HasWrongFast && /sportsnet 360/i.test(sn360FirstLabel), `Sportsnet 360 plays real Sportsnet 360 feed (Source #1="${sn360FirstLabel}", zero CBS Sports HQ hijack)`);
+const tsn4Ch = channels.find(c => c.slug === 'tsn4');
+const tsn4First = tsn4Ch?.links?.[0];
+assert(Boolean(tsn4First && !/ocho|nhl network/i.test(tsn4First.label || '')), `TSN 4 Source #1 is authentic TSN 4 (not TSN The Ocho/NHL FAST): "${tsn4First?.label || 'none'}"`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v32'), `/sw.js updated to fubustreams-shell-v32`);
+assert(swTxt.includes('fubustreams-shell-v33'), `/sw.js updated to fubustreams-shell-v33`);
 assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
 const sfHead = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/')}`);
 assert(sfHead.headers.get('x-fubu-shield-version') === '2.0', `/api/stream-frame emits X-Fubu-Shield-Version: 2.0`);
 
-// 8. EPG timezone + linear broadcast guard (must honor tz=America/Toronto, never stamp future 'pre' NFL games or ESPN+ onto linear ESPN)
+// 8. EPG timezone + linear broadcast + daypart guard (must honor tz=America/Toronto, never stamp future 'pre' NFL games, ESPN+, or impossible overnight/wrong-day titles)
 const epgRes = await apiFetch(`${base}/api/epg?tz=${encodeURIComponent('America/Toronto')}`);
 const epgData = await epgRes.json();
 const espnPlusGames = spEvents.filter(e => /espn\+/i.test(e.network || '') && !/\bespn\b(?!\+)/i.test(e.network || ''));
@@ -169,6 +176,16 @@ const expectedAmPm = expectedTorHour.split(' ')[1];
 const betStart = String(epgData?.epg?.bet?.startTime || '');
 assert(epgRes.status === 200 && !leakedEspnPlus && !leakedPreGame, `/api/epg keeps ESPN+ & future scheduled games off ON NOW (ESPN now="${espnNow}")`);
 assert(epgData.timeZone === 'America/Toronto' && betStart.startsWith(`${expectedHourPart}:`) && betStart.includes(expectedAmPm), `/api/epg honors client timezone America/Toronto (slot="${betStart}")`);
+const torHour24 = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', hour12: false }).format(new Date())) % 24;
+const torWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short' }).format(new Date());
+const badNoonOffHours = torHour24 !== 12 && [epgData?.epg?.sportsnet1?.now, epgData?.epg?.sportsnet1?.next].some(t => /at noon/i.test(t || ''));
+const badMondayOffDay = torWeekday !== 'Mon' && [epgData?.epg?.skysports?.now, epgData?.epg?.skysports?.next, epgData?.epg?.skysports?.later].some(t => /monday night football/i.test(t || ''));
+const badOvernightDaytime = (torHour24 >= 23 || torHour24 < 5) && [
+  epgData?.epg?.espn?.now, epgData?.epg?.espn?.next,
+  epgData?.epg?.fs1?.now, epgData?.epg?.fs1?.next,
+  epgData?.epg?.tsn1?.next
+].some(t => /first take|the herd|first things first|college gameday|overdrive live|nba today/i.test(t || ''));
+assert(!badNoonOffHours && !badMondayOffDay && !badOvernightDaytime, `/api/epg daypart guard blocks off-hour/wrong-day shows (Tor hr=${torHour24}, day=${torWeekday}, SN1 next="${epgData?.epg?.sportsnet1?.next}", Sky later="${epgData?.epg?.skysports?.later}")`);
 
 // 9. Ad-Shield scrubber strips DaddyLive / SportsOnline ad scripts
 const daddyScrub = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://thedaddy.li/cast/stream-14.php')}`);

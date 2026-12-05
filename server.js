@@ -21,7 +21,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.0';
+const APP_VERSION = '21.1';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
@@ -635,9 +635,7 @@ const VERIFIED_CHANNELS = [
     m3uKeys: ['espn', 'espn 1'],
     zliveSlugs: ['espn-backup', 'auto-espn'],
     verifiedHls: [
-      { label: 'ESPN HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-HD/index.m3u8', exactNetwork: true },
-      { label: 'ESPN8 Ocho (Backup HLS)', url: 'https://d3b6q2ou5kp8ke.cloudfront.net/ESPNTheOcho.m3u8' },
-      { label: 'CBS Sports HQ (HLS Fallback)', url: 'https://jmp2.uk/plu-5e9f2c05172a0f0007db4786.m3u8' }
+      { label: 'ESPN HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-HD/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -647,8 +645,7 @@ const VERIFIED_CHANNELS = [
     m3uKeys: ['espn 2', 'espn2'],
     zliveSlugs: ['auto-espn2'],
     verifiedHls: [
-      { label: 'ESPN 2 HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-2-HD/index.m3u8', exactNetwork: true },
-      { label: 'ESPNU HD (Backup HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-U-HD/index.m3u8' }
+      { label: 'ESPN 2 HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-2-HD/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -657,10 +654,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['tnt usa', 'tnt'],
     m3uKeys: ['tnt'],
     zliveSlugs: ['auto-tnt', 'auto-tnt-sports-1'],
-    verifiedHls: [
-      { label: 'TNT West (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023170/tntwest/slate/VIDEO_0_3564000.m3u8' },
-      { label: 'NBC Sports NOW (Backup HLS)', url: 'https://d4whmvwm0rdvi.cloudfront.net/10007/99993008/hls/master.m3u8?ads.xumo_channelId=99993008' }
-    ]
+    verifiedHls: []
   },
   {
     id: '404', slug: 'nbatv', name: 'NBA TV', category: 'Sports',
@@ -669,43 +663,32 @@ const VERIFIED_CHANNELS = [
     m3uKeys: ['nba tv', 'nbatv'],
     zliveSlugs: ['auto-nba-tv'],
     verifiedHls: [
-      { label: 'NBA TV HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_NBA/index.m3u8', exactNetwork: true },
-      { label: 'CBS Sports HQ (Backup HLS)', url: 'https://jmp2.uk/plu-5e9f2c05172a0f0007db4786.m3u8' },
-      { label: 'NBC Sports NOW (HLS Fallback)', url: 'https://d4whmvwm0rdvi.cloudfront.net/10007/99993008/hls/master.m3u8?ads.xumo_channelId=99993008' }
+      { label: 'NBA TV HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_NBA/index.m3u8', exactNetwork: true }
     ]
   },
   {
     id: '111', slug: 'tsn1', name: 'TSN 1', category: 'Sports',
     badge: 'TSN 1', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn1', 'tsn 1'],
-    m3uKeys: ['tsn 1', 'tsn1', 'tsn the ocho'],
-    zliveSlugs: ['TSN4', 'auto-tsn1'],
-    verifiedHls: [
-      { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
-      { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
-    ]
+    m3uKeys: ['tsn 1', 'tsn1'],
+    zliveSlugs: ['auto-tsn1'],
+    verifiedHls: []
   },
   {
     id: '112', slug: 'tsn2', name: 'TSN 2', category: 'Sports',
     badge: 'TSN 2', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn2', 'tsn 2'],
     m3uKeys: ['tsn 2', 'tsn2'],
-    zliveSlugs: ['TSN4', 'auto-tsn2'],
-    verifiedHls: [
-      { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
-      { label: 'beIN Sports XTRA (Backup HLS)', url: 'https://bein-xtra-bein.amagi.tv/playlist.m3u8' }
-    ]
+    zliveSlugs: ['auto-tsn2'],
+    verifiedHls: []
   },
   {
     id: '113', slug: 'tsn3', name: 'TSN 3', category: 'Sports',
     badge: 'TSN 3', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn3', 'tsn 3'],
     m3uKeys: ['tsn 3', 'tsn3'],
-    zliveSlugs: ['TSN4', 'auto-tsn3'],
-    verifiedHls: [
-      { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
-      { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
-    ]
+    zliveSlugs: ['auto-tsn3'],
+    verifiedHls: []
   },
   {
     id: '114', slug: 'tsn4', name: 'TSN 4', category: 'Sports',
@@ -713,21 +696,15 @@ const VERIFIED_CHANNELS = [
     aliases: ['tsn4', 'tsn 4'],
     m3uKeys: ['tsn 4', 'tsn4'],
     zliveSlugs: ['TSN4', 'auto-tsn4'],
-    verifiedHls: [
-      { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
-      { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '115', slug: 'tsn5', name: 'TSN 5', category: 'Sports',
     badge: 'TSN 5', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn5', 'tsn 5'],
     m3uKeys: ['tsn 5', 'tsn5'],
-    zliveSlugs: ['auto-tsn5', 'TSN4'],
-    verifiedHls: [
-      { label: 'TSN The Ocho (Direct HLS)', url: 'https://d3pnbvng3bx2nj.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rds8g35qfqrnv/TSN_The_Ocho.m3u8' },
-      { label: 'CBS Sports HQ (Backup HLS)', url: 'https://jmp2.uk/plu-5e9f2c05172a0f0007db4786.m3u8' }
-    ]
+    zliveSlugs: ['auto-tsn5'],
+    verifiedHls: []
   },
   {
     id: '406', slug: 'sportsnet', name: 'Sportsnet Ontario', category: 'Sports',
@@ -735,10 +712,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['sportsnet ontario', 'sportsnet', 'sn ontario'],
     m3uKeys: ['sportsnet ontario', 'sportsnet'],
     zliveSlugs: ['auto-sportsnet-ontario'],
-    verifiedHls: [
-      { label: 'NHL Network HD (Direct HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' },
-      { label: 'CBS Sports HQ (Backup HLS)', url: 'https://jmp2.uk/plu-5e9f2c05172a0f0007db4786.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '411', slug: 'sportsnet1', name: 'Sportsnet One', category: 'Sports',
@@ -746,10 +720,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['sportsnet one', 'sn1'],
     m3uKeys: ['sportsnet one'],
     zliveSlugs: ['auto-sportsnet-one'],
-    verifiedHls: [
-      { label: 'NHL Network HD (Direct HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' },
-      { label: 'NBC Sports NOW (Backup HLS)', url: 'https://d4whmvwm0rdvi.cloudfront.net/10007/99993008/hls/master.m3u8?ads.xumo_channelId=99993008' }
-    ]
+    verifiedHls: []
   },
   {
     id: '409', slug: 'sportsnet360', name: 'Sportsnet 360', category: 'Sports',
@@ -757,31 +728,24 @@ const VERIFIED_CHANNELS = [
     aliases: ['sportsnet 360', 'sn360'],
     m3uKeys: ['sportsnet 360'],
     zliveSlugs: ['auto-sportsnet-360'],
-    verifiedHls: [
-      { label: 'CBS Sports HQ (Direct HLS)', url: 'https://jmp2.uk/plu-5e9f2c05172a0f0007db4786.m3u8' },
-      { label: 'NHL Network (Backup HLS)', url: 'https://nhl-firetv.amagi.tv/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '38', slug: 'skysports', name: 'Sky Sports Main Event', category: 'Sports',
     badge: 'SKY ME', color: '#0284c7', accent: '#dc2626',
     aliases: ['sky sports main event', 'sky sports'],
     m3uKeys: ['sky sports main event', 'sky sports'],
-    zliveSlugs: ['auto-sky-sports-main-event', 'skysportsmainevent1'],
-    verifiedHls: [
-      { label: 'beIN Sports XTRA (Direct HLS)', url: 'https://bein-xtra-bein.amagi.tv/playlist.m3u8' },
-      { label: 'NFL Channel (Backup HLS)', url: 'https://jmp2.uk/plu-5ced7d5df64be98e07ed47b6.m3u8' }
-    ]
+    zliveSlugs: ['skysportsmainevent1', 'auto-sky-sports-main-event'],
+    verifiedHls: []
   },
   {
     id: '39', slug: 'fs1', name: 'FS1 (Fox Sports 1)', category: 'Sports',
     badge: 'FS1', color: '#0369a1', accent: '#1e293b',
     aliases: ['fox sports 1 usa', 'fox sports 1', 'fs1'],
     m3uKeys: ['fox sports 1', 'fs1'],
-    zliveSlugs: ['auto-fox-sports-1', 'fs-502'],
+    zliveSlugs: ['auto-fox-sports-1'],
     verifiedHls: [
-      { label: 'FS1 US HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/FOX-SPORTS-1/index.m3u8', exactNetwork: true },
-      { label: 'NFL Channel (Backup HLS)', url: 'https://jmp2.uk/plu-5ced7d5df64be98e07ed47b6.m3u8' }
+      { label: 'FS1 US HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/FOX-SPORTS-1/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -789,10 +753,9 @@ const VERIFIED_CHANNELS = [
     badge: 'YES', color: '#1d4ed8', accent: '#38bdf8',
     aliases: ['yes network usa', 'yes network'],
     m3uKeys: ['yes network'],
-    zliveSlugs: ['snet-newyork'],
+    zliveSlugs: [],
     verifiedHls: [
-      { label: 'YES Network HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_YES_NETWORK/index.m3u8', exactNetwork: true },
-      { label: 'NBC Sports NOW (Backup HLS)', url: 'https://d4whmvwm0rdvi.cloudfront.net/10007/99993008/hls/master.m3u8?ads.xumo_channelId=99993008' }
+      { label: 'YES Network HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_YES_NETWORK/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -801,9 +764,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['msg usa', 'msg network', 'msg'],
     m3uKeys: ['msg'],
     zliveSlugs: [],
-    verifiedHls: [
-      { label: 'NBC Sports NOW (Backup HLS)', url: 'https://d4whmvwm0rdvi.cloudfront.net/10007/99993008/hls/master.m3u8?ads.xumo_channelId=99993008' }
-    ]
+    verifiedHls: []
   },
 
   // Major Broadcast Networks
@@ -844,12 +805,9 @@ const VERIFIED_CHANNELS = [
     id: '54', slug: 'fox', name: 'FOX', category: 'Entertainment',
     badge: 'FOX', color: '#0f172a', accent: '#3b82f6',
     aliases: ['fox usa', 'wnyw'],
-    m3uKeys: ['fox live', 'fox'],
+    m3uKeys: ['fox'],
     zliveSlugs: ['fox8', 'auto-fox'],
-    verifiedHls: [
-      { label: 'FOX 4 Live 1080p (HLS)', url: 'https://amg00488-foxdigital-fox4dallaskdfw-vizious-g5zvc.amagi.tv/playlist/amg00488-foxdigital-fox4dallaskdfw-vizious/playlist.m3u8' },
-      { label: 'FOX 13 Live 1080p (Backup HLS)', url: 'https://amg00488-foxdigital-fox13seattlekcpq-vizious-a31ok.amagi.tv/playlist/amg00488-foxdigital-fox13seattlekcpq-vizious/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Kids & Family
@@ -1009,21 +967,15 @@ const VERIFIED_CHANNELS = [
     aliases: ['hbo usa', 'hbo'],
     m3uKeys: ['hbo'],
     zliveSlugs: ['auto-hbo', 'auto-hbo-drama'],
-    verifiedHls: [
-      { label: 'Paramount Movie Channel (HLS)', url: 'https://jmp2.uk/plu-5cb0cae7a461406ffe3f5213.m3u8' },
-      { label: 'Pluto TV Movies (Backup HLS)', url: 'https://jmp2.uk/plu-5c5c3b948002db3c3e0b262e.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '345', slug: 'cnn', name: 'CNN', category: 'News',
     badge: 'CNN', color: '#dc2626', accent: '#7f1d1d',
     aliases: ['cnn usa', 'cnn'],
-    m3uKeys: ['cnn headlines', 'cnn'],
+    m3uKeys: ['cnn'],
     zliveSlugs: ['cnn-usa', 'auto-cnn'],
-    verifiedHls: [
-      { label: 'CNN Headlines 1080p (Direct HLS)', url: 'https://amg01918-cnnus-amg01918c1-vizio-us-1813.playouts.now.amagi.tv/playlist/amg01918-cnnus-cnnheadlines-vizious/playlist.m3u8' },
-      { label: 'ABC News Live (Backup HLS)', url: 'https://abcnews-livestreams.akamaized.net/out/v1/42a9b78d0a1f4b6599bbdfb1ae512bc4/abcn-live-01-cmaf-manifest/abcn-live-01-index.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '309', slug: 'cnbc', name: 'CNBC', category: 'News',
@@ -1056,7 +1008,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['espn deportes', 'espn+', 'espn plus'],
     m3uKeys: ['espn deportes', 'espn+'],
     zliveSlugs: ['auto-espn-deportes'],
-    verifiedHls: [{ label: 'ESPN8 Ocho (CORS Direct HLS)', url: 'https://d3b6q2ou5kp8ke.cloudfront.net/ESPNTheOcho.m3u8' }]
+    verifiedHls: []
   },
   {
     id: '316', slug: 'espnu', name: 'ESPN U', category: 'Sports',
@@ -1064,7 +1016,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['espnu usa', 'espnu', 'espn u'],
     m3uKeys: ['espnu', 'espn u'],
     zliveSlugs: ['auto-espnu'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'ESPNU HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-U-HD/index.m3u8', exactNetwork: true }
+    ]
   },
   {
     id: '288', slug: 'espnews', name: 'ESPN News', category: 'Sports',
@@ -1088,7 +1042,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['nfl network', 'nfl network usa'],
     m3uKeys: ['nfl network'],
     zliveSlugs: ['auto-nfl-network'],
-    verifiedHls: [{ label: 'NBC Sports NOW (CORS Direct HLS)', url: 'https://d4whmvwm0rdvi.cloudfront.net/10007/99993008/hls/master.m3u8?ads.xumo_channelId=99993008' }]
+    verifiedHls: []
   },
   {
     id: '667', slug: 'nflredzone', name: 'NFL RedZone', category: 'Sports',
@@ -2569,15 +2523,25 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
     });
   });
 
-  // 3. Active DaddyLive embeds via /stream/stream-{id}.php (only when channel has a dedicated DaddyLive ID)
+  // 3. Active DaddyLive embeds — prefer Turnstile-free /cast/ primary player before /stream/ and watch.php
   if (exactId) {
     const primaryMirror = activeDomain || DL_MIRRORS[0];
+    const dlCastPlayer = `${primaryMirror}/cast/stream-${exactId}.php`;
     const dlStreamPlayer = `${primaryMirror}/stream/stream-${exactId}.php`;
     const dlWatchPrimary = `${primaryMirror}/watch.php?id=${exactId}`;
 
     links.push(
       {
         label: `${channelObj.name || 'Live'} HD Player`,
+        url: dlCastPlayer,
+        iframeUrl: dlCastPlayer,
+        directUrl: dlCastPlayer,
+        domainGroup: 'daddylive',
+        sourceType: 'embed',
+        fallbackDomains: [dlCastPlayer, dlStreamPlayer, dlWatchPrimary]
+      },
+      {
+        label: `${channelObj.name || 'Live'} Backup Player`,
         url: dlStreamPlayer,
         iframeUrl: dlStreamPlayer,
         directUrl: dlStreamPlayer,
@@ -2586,20 +2550,20 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
         fallbackDomains: [dlStreamPlayer, dlWatchPrimary]
       },
       {
+        label: 'Ad-Scrubbed Frame',
+        url: `/api/stream-frame?url=${encodeURIComponent(dlCastPlayer)}`,
+        iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlCastPlayer)}`,
+        directUrl: dlCastPlayer,
+        isProxy: true,
+        sourceType: 'scrubbed'
+      },
+      {
         label: `${new URL(primaryMirror).hostname} All Servers`,
         url: dlWatchPrimary,
         iframeUrl: dlWatchPrimary,
         directUrl: dlWatchPrimary,
         domainGroup: 'daddylive',
         sourceType: 'embed'
-      },
-      {
-        label: 'Ad-Scrubbed Frame',
-        url: `/api/stream-frame?url=${encodeURIComponent(dlWatchPrimary)}`,
-        iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlWatchPrimary)}`,
-        directUrl: dlWatchPrimary,
-        isProxy: true,
-        sourceType: 'scrubbed'
       }
     );
   }
@@ -4022,6 +3986,212 @@ const EPG_LINEUPS = {
   foxnews: ['America’s Newsroom', 'The Five', 'Special Report', 'Jesse Watters Primetime', 'Hannity', 'Fox News @ Night']
 };
 
+// Daypart-aware broadcast fallbacks so overnight/morning/afternoon/primetime never show impossible time-of-day titles
+const EPG_DAYPARTS = {
+  espn: {
+    overnight: ['SportsCenter Overnight', 'SportsCenter Replay', 'ESPN Films Encore'],
+    morning: ['SportsCenter Morning', 'Get Up', 'First Take'],
+    afternoon: ['The Pat McAfee Show', 'NBA Today', 'NFL Live', 'Around the Horn', 'Pardon the Interruption'],
+    primetime: ['SportsCenter Live', 'ESPN Primetime Live', 'SportsCenter Late']
+  },
+  espn2: {
+    overnight: ['SportsCenter Overnight', '30 for 30 Encore', 'UFC Unleashed Replay'],
+    morning: ['SportsCenter AM', 'First Take Replay', 'ESPN2 Morning Studio'],
+    afternoon: ['ESPN2 Live Studio', 'NFL Live Replay', 'Pardon the Interruption Encore'],
+    primetime: ['ESPN2 Primetime Event', 'UFC Unleashed', 'SportsCenter Rewind']
+  },
+  tnt: {
+    overnight: ['Inside the NBA Encore', 'TNT Late Movie', 'NBA on TNT Replay'],
+    morning: ['TNT Morning Drama', 'Charmed Encore', 'Supernatural Encore'],
+    afternoon: ['TNT Afternoon Movie', 'Bones Encore', 'Lucifer Encore'],
+    primetime: ['TNT Pregame Show', 'NBA on TNT Showcase', 'Inside the NBA']
+  },
+  nbatv: {
+    overnight: ['NBA GameTime Encore', 'NBA Hardwood Classics', 'NBA TV Overnight'],
+    morning: ['NBA GameTime Morning', 'NBA Action', 'NBA Hardwood Classics'],
+    afternoon: ['NBA Today Encore', 'Open Court', 'NBA Courtside'],
+    primetime: ['NBA GameTime Live', 'NBA TV Showcase', 'Shaqtin a Fool']
+  },
+  tsn1: {
+    overnight: ['SportsCentre Overnight', 'SC With Jay Onrait Encore', 'TSN Late Replay'],
+    morning: ['SportsCentre Morning', 'TSN Morning Loop', 'First Up Highlights'],
+    afternoon: ['SportsCentre Afternoon', 'OverDrive Live', 'That’s Hockey'],
+    primetime: ['SportsCentre', 'TSN Hockey Tonight', 'SC With Jay Onrait']
+  },
+  tsn2: {
+    overnight: ['SportsCentre Overnight', 'TSN Rewind', 'TSN2 Late Replay'],
+    morning: ['SportsCentre Morning', 'TSN2 Morning Replay', 'NBA Highlights'],
+    afternoon: ['Pardon the Interruption', 'Around the Horn', 'TSN2 Afternoon Studio'],
+    primetime: ['TSN2 Live Event', 'SportsCentre', 'TSN2 Late Desk']
+  },
+  tsn3: {
+    overnight: ['SportsCentre Overnight', 'NHL On TSN Replay', 'TSN3 Late Replay'],
+    morning: ['SportsCentre Morning', 'TSN3 Morning Loop', 'SportsCentre Top 10'],
+    afternoon: ['That’s Hockey', 'OverDrive Live', 'TSN Feature'],
+    primetime: ['SportsCentre Live', 'NHL On TSN', 'Late SportsCentre']
+  },
+  tsn4: {
+    overnight: ['SportsCentre Overnight', 'Leafs / Raptors Replay', 'TSN4 Late Replay'],
+    morning: ['SportsCentre Morning', 'OverDrive Encore', 'TSN4 Morning Desk'],
+    afternoon: ['TSN4 Live Desk', 'OverDrive', 'Leafs / Raptors Coverage'],
+    primetime: ['TSN4 Primetime Live', 'SportsCentre', 'SportsCentre Late']
+  },
+  tsn5: {
+    overnight: ['SportsCentre Overnight', 'Formula 1 Replay', 'TSN5 Late Replay'],
+    morning: ['SportsCentre Morning', 'TSN5 Morning Loop', 'ESPN 30 for 30'],
+    afternoon: ['TSN5 Sports Desk', 'OverDrive Live', 'Hockey Night Feature'],
+    primetime: ['TSN5 Primetime Live', 'SportsCentre', 'TSN Late']
+  },
+  sportsnet: {
+    overnight: ['Sportsnet Central Overnight', 'NHL Highlights Encore', 'Sportsnet Late Replay'],
+    morning: ['Sportsnet Central Morning', 'SN Plays of the Month', 'Blue Jays / Raptors Replay'],
+    afternoon: ['Sportsnet Afternoon Desk', 'Tim & Friends', 'Hockey Central'],
+    primetime: ['Sportsnet Central', 'Hockey Central Live', 'Sportsnet Late']
+  },
+  sportsnet1: {
+    overnight: ['Sportsnet Central Overnight', 'Sportsnet One Encore', 'NHL Highlights Replay'],
+    morning: ['Sportsnet Central Morning', 'NBA Courtside Encore', 'Misplays of the Month'],
+    afternoon: ['Sportsnet One Live', 'Blue Jays / Raptors Central', 'SN Rewind'],
+    primetime: ['Sportsnet One Primetime', 'Sportsnet Central', 'Sportsnet One Late']
+  },
+  sportsnet360: {
+    overnight: ['Sportsnet Central Overnight', 'Sportsnet 360 Encore', 'WWE / UFC Replay'],
+    morning: ['Sportsnet Central Morning', 'Top 50 Plays', 'Sportsnet 360 Desk'],
+    afternoon: ['Sportsnet 360 Live Desk', 'Hockey Central', 'SN Rewind'],
+    primetime: ['WWE / UFC Tonight', 'Sportsnet Central', 'Sportsnet 360 Late']
+  },
+  skysports: {
+    overnight: ['Sky Sports News Overnight', 'Premier League Replay', 'Sky Sports Highlights'],
+    morning: ['Good Morning Sports Fans', 'Sky Sports News HQ', 'Premier League Review'],
+    afternoon: ['Sky Sports News Live', 'F1 Show', 'Golf Central'],
+    primetime: ['Sky Sports Main Event Live', 'Premier League Review', 'Sky Sports Tonight']
+  },
+  fs1: {
+    overnight: ['FS1 Overnight Encore', 'FS1 Sports Highlights', 'TMZ Sports Replay'],
+    morning: ['The Carton Show', 'First Things First', 'Undisputed'],
+    afternoon: ['The Herd with Colin Cowherd', 'Speak', 'NASCAR Race Hub'],
+    primetime: ['FS1 Live Event', 'FS1 Primetime Desk', 'TMZ Sports']
+  },
+  yes: {
+    overnight: ['Yankees Classics', 'YES Overnight Encore', 'Brooklyn Nets Replay'],
+    morning: ['YES Morning Encore', 'Yankees Classics', 'YES CenterStage'],
+    afternoon: ['The Michael Kay Show', 'Brooklyn Nets Magazine', 'YES Pregame'],
+    primetime: ['YES Live Broadcast', 'Nets / Yankees Live', 'YES Postgame']
+  },
+  msg: {
+    overnight: ['MSG Vault', 'Classic Knicks Moments', 'MSG Overnight Replay'],
+    morning: ['MSG Morning Encore', 'Beginnings', 'MSG 150 Replay'],
+    afternoon: ['MSG PM', 'MSG 150', 'Beginnings'],
+    primetime: ['Knicks / Rangers Live', 'MSG Postgame', 'MSG Vault']
+  },
+  nflnet: {
+    overnight: ['NFL Total Access Encore', 'NFL Classics', 'NFL Network Overnight'],
+    morning: ['Good Morning Football', 'NFL Total Access Replay', 'NFL Films Presents'],
+    afternoon: ['NFL Now', 'The Insiders', 'A Football Life'],
+    primetime: ['NFL Total Access', 'NFL Primetime Replay', 'NFL GameDay']
+  },
+  mlbnet: {
+    overnight: ['Quick Pitch Encore', 'MLB Network Presents', 'MLB Classics'],
+    morning: ['Hot Stove', 'MLB Central', 'Quick Pitch'],
+    afternoon: ['High Heat', 'MLB Now', 'Intentional Talk'],
+    primetime: ['MLB Tonight', 'Quick Pitch', 'MLB Network Showcase']
+  },
+  nhlnet: {
+    overnight: ['On The Fly Encore', 'NHL Classics', 'NHL Network Overnight'],
+    morning: ['On The Fly', 'NHL Tonight Replay', 'NHL Network Originals'],
+    afternoon: ['NHL Now', 'NHL Tonight Preview', 'NHL Classics'],
+    primetime: ['NHL Tonight', 'On The Fly', 'NHL Network Showcase']
+  },
+  abc: {
+    overnight: ['ABC News Overnight', 'Nightline Encore', 'World News Now'],
+    morning: ['Good Morning America', 'The View', 'ABC News Live'],
+    afternoon: ['GMA3', 'General Hospital', 'ABC News Live'],
+    primetime: ['World News Tonight', 'ABC Primetime', 'Nightline']
+  },
+  cbs: {
+    overnight: ['CBS News Overnight', 'The Late Show Encore', 'CBS News 24/7'],
+    morning: ['CBS Mornings', 'The Price Is Right', 'CBS News 24/7'],
+    afternoon: ['The Talk', 'CBS News Live', 'CBS Afternoon'],
+    primetime: ['CBS Evening News', '60 Minutes', 'CBS Primetime']
+  },
+  nbc: {
+    overnight: ['NBC News Overnight', 'The Tonight Show Encore', 'Early Today'],
+    morning: ['TODAY Live', 'TODAY with Hoda & Jenna', 'NBC News NOW'],
+    afternoon: ['NBC News Daily', 'NBC Afternoon', 'NBC News NOW'],
+    primetime: ['NBC Nightly News', 'NBC Primetime', 'The Tonight Show']
+  },
+  fox: {
+    overnight: ['FOX LiveNOW Overnight', 'FOX Late Encore', 'FOX Weather Live'],
+    morning: ['FOX Morning News', 'FOX LiveNOW', 'FOX Daytime'],
+    afternoon: ['FOX LiveNOW', 'FOX Afternoon', 'FOX Local News'],
+    primetime: ['FOX Prime Showcase', 'Local News at 10', 'FOX Late Night']
+  },
+  cnn: {
+    overnight: ['CNN Newsroom Live', 'CNN International', 'CNN Headlines'],
+    morning: ['CNN This Morning', 'CNN News Central', 'Inside Politics'],
+    afternoon: ['CNN News Central', 'The Lead with Jake Tapper', 'The Situation Room'],
+    primetime: ['Erin Burnett OutFront', 'Anderson Cooper 360', 'The Source with Kaitlan Collins']
+  },
+  cnbc: {
+    overnight: ['CNBC Overnight', 'Worldwide Exchange', 'Shark Tank Encore'],
+    morning: ['Squawk Box', 'Squawk on the Street', 'Money Movers'],
+    afternoon: ['Power Lunch', 'Closing Bell', 'Fast Money'],
+    primetime: ['Mad Money', 'Shark Tank', 'American Greed']
+  },
+  foxnews: {
+    overnight: ['Fox News @ Night Encore', 'Fox News Live', 'Fox & Friends First'],
+    morning: ['Fox & Friends', 'America’s Newsroom', 'The Faulkner Focus'],
+    afternoon: ['Outnumbered', 'America Reports', 'The Five'],
+    primetime: ['Special Report', 'Jesse Watters Primetime', 'Hannity', 'Fox News @ Night']
+  }
+};
+
+function getDayOfWeekInTimeZone(dateObj, timeZone = 'America/New_York') {
+  try {
+    const wk = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(dateObj);
+    const map = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    return map[wk] ?? dateObj.getDay();
+  } catch (_) {
+    return dateObj.getDay();
+  }
+}
+
+function getDaypartKey(hour24) {
+  const h = ((Number(hour24) || 0) % 24 + 24) % 24;
+  if (h >= 23 || h < 6) return 'overnight';
+  if (h >= 6 && h < 12) return 'morning';
+  if (h >= 12 && h < 17) return 'afternoon';
+  return 'primetime';
+}
+
+function resolveDaypartProgram(ch, slotHour24, dayOfWeek) {
+  const h = ((Number(slotHour24) || 0) % 24 + 24) % 24;
+  const daypart = getDaypartKey(h);
+
+  // Exact-time / exact-weekday broadcast guards
+  if (ch.slug === 'sportsnet1' && h === 12) return 'Hockey Central at Noon';
+  if (ch.slug === 'skysports' && dayOfWeek === 1 && h >= 19 && h <= 21) return 'Monday Night Football';
+  if (ch.slug === 'espn' && dayOfWeek === 6 && h >= 9 && h <= 11) return 'College GameDay';
+
+  const dp = EPG_DAYPARTS[ch.slug];
+  if (dp && Array.isArray(dp[daypart]) && dp[daypart].length) {
+    const list = dp[daypart];
+    return list[h % list.length];
+  }
+
+  const generic = EPG_LINEUPS[ch.slug];
+  if (generic && generic.length) {
+    return generic[h % generic.length];
+  }
+
+  if (daypart === 'overnight') {
+    const ov = [`${ch.name} Overnight`, `${ch.name} Late Replay`, `${ch.name} Encore`];
+    return ov[h % ov.length];
+  }
+  const fallback = [`${ch.name} Live Broadcast`, `${ch.name} Prime Edition`, `${ch.name} Showcase`];
+  return fallback[h % fallback.length];
+}
+
 function sanitizeTimeZone(tzInput) {
   const candidate = String(tzInput || '').trim();
   if (candidate && candidate.length <= 64) {
@@ -4500,6 +4670,9 @@ app.get('/api/epg', async (req, res) => {
   const defaultProgressPct = Math.max(5, Math.min(98, Math.round((elapsedMs / slotMs) * 100)));
   const defaultRemainingMins = Math.max(1, Math.round((slotMs - elapsedMs) / 60000));
   const hourIndex = getHourInTimeZone(now, userTimeZone);
+  const nowDayOfWeek = getDayOfWeekInTimeZone(new Date(slotStartMs), userTimeZone);
+  const nextDayOfWeek = getDayOfWeekInTimeZone(new Date(slotStartMs + slotMs), userTimeZone);
+  const laterDayOfWeek = getDayOfWeekInTimeZone(new Date(slotStartMs + slotMs * 2), userTimeZone);
 
   const startLabel = formatClock(new Date(slotStartMs), userTimeZone);
   const nextLabel = formatClock(new Date(slotStartMs + slotMs), userTimeZone);
@@ -4549,10 +4722,9 @@ app.get('/api/epg', async (req, res) => {
   const maxUpcomingWindowMs = 6 * 60 * 60 * 1000;
   const epg = {};
   for (const ch of VERIFIED_CHANNELS) {
-    const lineup = EPG_LINEUPS[ch.slug] || [`${ch.name} Live Broadcast`, `${ch.name} Prime Edition`, `${ch.name} Late Show`];
-    const baseNow = lineup[hourIndex % lineup.length];
-    const baseNext = lineup[(hourIndex + 1) % lineup.length];
-    const baseLater = lineup[(hourIndex + 2) % lineup.length];
+    const baseNow = resolveDaypartProgram(ch, hourIndex, nowDayOfWeek);
+    const baseNext = resolveDaypartProgram(ch, (hourIndex + 1) % 24, nextDayOfWeek);
+    const baseLater = resolveDaypartProgram(ch, (hourIndex + 2) % 24, laterDayOfWeek);
     const liveGame = liveSportsBySlug[ch.slug];
 
     // Check XMLTV first, then TVMaze US/CA live broadcast schedule
