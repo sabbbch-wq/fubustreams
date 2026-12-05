@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '20.8', `/api/health version is v20.8 (got ${h.version})`);
+assert(h.version === '20.9', `/api/health version is v20.9 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -150,18 +150,25 @@ const espnCh = channels.find(c => c.slug === 'espn');
 const espnFirstZlive = (espnCh?.links || []).find(l => l.domainGroup === 'zlive');
 assert(Boolean(espnFirstZlive && espnFirstZlive.url.includes('/embed/espn-backup') && espnFirstZlive.url.includes('accent=06b6d4')), `ESPN ZLive uses official zlive.st/api params & prioritizes working Artemis espn-backup`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v30'), `/sw.js updated to fubustreams-shell-v30`);
+assert(swTxt.includes('fubustreams-shell-v31'), `/sw.js updated to fubustreams-shell-v31`);
 assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
 const sfHead = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/')}`);
 assert(sfHead.headers.get('x-fubu-shield-version') === '2.0', `/api/stream-frame emits X-Fubu-Shield-Version: 2.0`);
 
-// 8. EPG linear broadcast guard (ESPN+ games must never overwrite linear ESPN cable EPG)
-const epgRes = await apiFetch(`${base}/api/epg`);
+// 8. EPG timezone + linear broadcast guard (must honor tz=America/Toronto, never stamp future 'pre' NFL games or ESPN+ onto linear ESPN)
+const epgRes = await apiFetch(`${base}/api/epg?tz=${encodeURIComponent('America/Toronto')}`);
 const epgData = await epgRes.json();
 const espnPlusGames = spEvents.filter(e => /espn\+/i.test(e.network || '') && !/\bespn\b(?!\+)/i.test(e.network || ''));
 const espnNow = String(epgData?.epg?.espn?.now || '');
 const leakedEspnPlus = espnPlusGames.some(g => espnNow.includes(g.title));
-assert(epgRes.status === 200 && !leakedEspnPlus, `/api/epg keeps ESPN+ games off linear ESPN cable EPG (ESPN now="${espnNow}")`);
+const preGames = spEvents.filter(e => !e.isLive);
+const leakedPreGame = preGames.some(g => Object.values(epgData?.epg || {}).some(entry => String(entry?.now || '').includes(g.title)));
+const expectedTorHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', hour12: true }).format(new Date()).replace(/\s+/g, ' ');
+const expectedHourPart = expectedTorHour.split(' ')[0];
+const expectedAmPm = expectedTorHour.split(' ')[1];
+const betStart = String(epgData?.epg?.bet?.startTime || '');
+assert(epgRes.status === 200 && !leakedEspnPlus && !leakedPreGame, `/api/epg keeps ESPN+ & future scheduled games off ON NOW (ESPN now="${espnNow}")`);
+assert(epgData.timeZone === 'America/Toronto' && betStart.startsWith(`${expectedHourPart}:`) && betStart.includes(expectedAmPm), `/api/epg honors client timezone America/Toronto (slot="${betStart}")`);
 
 // 9. Ad-Shield scrubber strips DaddyLive / SportsOnline ad scripts
 const daddyScrub = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://thedaddy.li/cast/stream-14.php')}`);

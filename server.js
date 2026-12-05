@@ -21,7 +21,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '20.8';
+const APP_VERSION = '20.9';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
@@ -4022,12 +4022,59 @@ const EPG_LINEUPS = {
   foxnews: ['America’s Newsroom', 'The Five', 'Special Report', 'Jesse Watters Primetime', 'Hannity', 'Fox News @ Night']
 };
 
-function formatClock(dateObj) {
-  let h = dateObj.getHours();
-  const m = String(dateObj.getMinutes()).padStart(2, '0');
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  h = h % 12 || 12;
-  return `${h}:${m} ${ampm}`;
+function sanitizeTimeZone(tzInput) {
+  const candidate = String(tzInput || '').trim();
+  if (candidate && candidate.length <= 64) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: candidate }).format(0);
+      return candidate;
+    } catch (_) {}
+  }
+  return 'America/New_York';
+}
+
+function formatClock(dateObj, timeZone = 'America/New_York') {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    }).format(dateObj);
+  } catch (_) {
+    let h = dateObj.getHours();
+    const m = String(dateObj.getMinutes()).padStart(2, '0');
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${h}:${m} ${ampm}`;
+  }
+}
+
+function getHourInTimeZone(dateObj, timeZone = 'America/New_York') {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour: 'numeric',
+      hour12: false
+    }).formatToParts(dateObj);
+    const hr = Number(parts.find(p => p.type === 'hour')?.value);
+    return Number.isFinite(hr) ? (hr % 24) : dateObj.getHours();
+  } catch (_) {
+    return dateObj.getHours();
+  }
+}
+
+function getDateIsoInTimeZone(ms, timeZone = 'America/New_York') {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date(ms));
+  } catch (_) {
+    return new Date(ms).toISOString().slice(0, 10);
+  }
 }
 
 // Hybrid Cloud Storage (Vercel Private Blob in Production + Local Disk Fallback on Localhost)
@@ -4311,17 +4358,31 @@ const xmltvCache = new Map();
 
 async function syncRealBroadcastSchedule() {
   const nowMs = Date.now();
-  if (nowMs - realEpgCache.updatedAt < 20 * 60 * 1000 && realEpgCache.sourceCount > 0) {
+  const easternToday = getDateIsoInTimeZone(nowMs, 'America/New_York');
+  if (
+    nowMs - realEpgCache.updatedAt < 20 * 60 * 1000 &&
+    realEpgCache.sourceCount > 0 &&
+    realEpgCache.dateKey === easternToday
+  ) {
     return realEpgCache.bySlug;
   }
-  const today = new Date().toISOString().slice(0, 10);
-  const [us, ca] = await Promise.all([
-    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=US&date=${today}`, { timeoutMs: 3500, retries: 0 }),
-    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=CA&date=${today}`, { timeoutMs: 3500, retries: 0 })
+  // Fetch BOTH US/CA Eastern today AND tomorrow so late-night broadcasts (10 PM–1 AM ET) never drop at UTC midnight!
+  const easternTomorrow = getDateIsoInTimeZone(nowMs + 24 * 60 * 60 * 1000, 'America/New_York');
+  const [usToday, caToday, usNext, caNext] = await Promise.all([
+    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=US&date=${easternToday}`, { timeoutMs: 3500, retries: 0 }),
+    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=CA&date=${easternToday}`, { timeoutMs: 3500, retries: 0 }),
+    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=US&date=${easternTomorrow}`, { timeoutMs: 3500, retries: 0 }),
+    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=CA&date=${easternTomorrow}`, { timeoutMs: 3500, retries: 0 })
   ]);
   const bySlug = {};
+  const seenKeys = new Set();
   let count = 0;
-  for (const ep of [...(Array.isArray(us) ? us : []), ...(Array.isArray(ca) ? ca : [])]) {
+  for (const ep of [
+    ...(Array.isArray(usToday) ? usToday : []),
+    ...(Array.isArray(caToday) ? caToday : []),
+    ...(Array.isArray(usNext) ? usNext : []),
+    ...(Array.isArray(caNext) ? caNext : [])
+  ]) {
     const netName = (ep.show?.network?.name || '').toLowerCase().trim();
     const slug = TVMAZE_NETWORK_TO_SLUG[netName];
     if (!slug) continue;
@@ -4331,6 +4392,9 @@ async function syncRealBroadcastSchedule() {
     const endMs = startMs + durMins * 60000;
     const showName = ep.show?.name || 'Live Broadcast';
     const epTitle = ep.name && ep.name !== showName ? `${showName}: ${ep.name}` : showName;
+    const dedupKey = `${slug}|${startMs}|${epTitle}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
     if (!bySlug[slug]) bySlug[slug] = [];
     bySlug[slug].push({
       title: epTitle,
@@ -4345,7 +4409,7 @@ async function syncRealBroadcastSchedule() {
     bySlug[slug].sort((a, b) => a.startMs - b.startMs);
   }
   if (count > 0) {
-    realEpgCache = { updatedAt: nowMs, bySlug, sourceCount: count };
+    realEpgCache = { updatedAt: nowMs, dateKey: easternToday, bySlug, sourceCount: count };
   }
   return realEpgCache.bySlug;
 }
@@ -4427,6 +4491,7 @@ async function fetchXmltvGuide(xmltvUrl) {
 
 app.get('/api/epg', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
+  const userTimeZone = sanitizeTimeZone(req.query.tz);
   const now = new Date();
   const nowMs = now.getTime();
   const slotMs = 60 * 60 * 1000;
@@ -4434,11 +4499,11 @@ app.get('/api/epg', async (req, res) => {
   const elapsedMs = nowMs - slotStartMs;
   const defaultProgressPct = Math.max(5, Math.min(98, Math.round((elapsedMs / slotMs) * 100)));
   const defaultRemainingMins = Math.max(1, Math.round((slotMs - elapsedMs) / 60000));
-  const hourIndex = now.getHours();
+  const hourIndex = getHourInTimeZone(now, userTimeZone);
 
-  const startLabel = formatClock(new Date(slotStartMs));
-  const nextLabel = formatClock(new Date(slotStartMs + slotMs));
-  const laterLabel = formatClock(new Date(slotStartMs + slotMs * 2));
+  const startLabel = formatClock(new Date(slotStartMs), userTimeZone);
+  const nextLabel = formatClock(new Date(slotStartMs + slotMs), userTimeZone);
+  const laterLabel = formatClock(new Date(slotStartMs + slotMs * 2), userTimeZone);
 
   // Fetch Live ESPN games + Real TVMaze US/CA Broadcast Schedule (+ optional custom XMLTV) in parallel
   const liveSportsBySlug = {};
@@ -4459,18 +4524,19 @@ app.get('/api/epg', async (req, res) => {
             const comp = ev.competitions?.[0];
             if (!comp) continue;
             const st = ev.status?.type?.state;
-            if (st === 'post') continue;
+            // ONLY stamp a game onto a channel's "ON NOW" EPG when it is genuinely LIVE right now (never Sunday/Monday 'pre' games!)
+            if (st !== 'in') continue;
             const away = comp.competitors?.find(c => c.homeAway === 'away');
             const home = comp.competitors?.find(c => c.homeAway === 'home');
             const bNames = (comp.broadcasts || []).flatMap(b => b.names || []);
             // Only populate channel EPG when the game explicitly airs on that linear channel (never overwrite ESPN with ESPN+ or NBA TV with League Pass!)
             const targetCh = resolveBroadcastChannel(bNames.join(' '), null);
             if (!targetCh) continue;
-            if (!liveSportsBySlug[targetCh.slug] || (st === 'in' && !liveSportsBySlug[targetCh.slug].isLive)) {
+            if (!liveSportsBySlug[targetCh.slug]) {
               liveSportsBySlug[targetCh.slug] = {
                 title: `${away?.team?.shortDisplayName || 'Away'} @ ${home?.team?.shortDisplayName || 'Home'}`,
                 detail: ev.status?.type?.shortDetail || 'Live',
-                isLive: st === 'in'
+                isLive: true
               };
             }
           }
@@ -4480,6 +4546,7 @@ app.get('/api/epg', async (req, res) => {
   ]);
 
   let realLiveMatchedCount = 0;
+  const maxUpcomingWindowMs = 6 * 60 * 60 * 1000;
   const epg = {};
   for (const ch of VERIFIED_CHANNELS) {
     const lineup = EPG_LINEUPS[ch.slug] || [`${ch.name} Live Broadcast`, `${ch.name} Prime Edition`, `${ch.name} Late Show`];
@@ -4491,7 +4558,7 @@ app.get('/api/epg', async (req, res) => {
     // Check XMLTV first, then TVMaze US/CA live broadcast schedule
     const schedList = (xmltvBySlug[ch.slug]?.length ? xmltvBySlug[ch.slug] : realScheduleBySlug[ch.slug]) || [];
     const currentProg = schedList.find(p => p.startMs <= nowMs && p.endMs > nowMs) || null;
-    const upcomingProgs = schedList.filter(p => p.startMs > nowMs);
+    const upcomingProgs = schedList.filter(p => p.startMs > nowMs && (p.startMs - nowMs) <= maxUpcomingWindowMs);
     const nextProg = upcomingProgs[0] || null;
     const laterProg = upcomingProgs[1] || null;
 
@@ -4506,13 +4573,15 @@ app.get('/api/epg', async (req, res) => {
       const span = Math.max(60000, currentProg.endMs - currentProg.startMs);
       progPct = Math.max(5, Math.min(98, Math.round(((nowMs - currentProg.startMs) / span) * 100)));
       remMins = Math.max(1, Math.round((currentProg.endMs - nowMs) / 60000));
-      stTime = formatClock(new Date(currentProg.startMs));
-      nxTime = formatClock(new Date(nextProg ? nextProg.startMs : currentProg.endMs));
-      ltTime = laterProg ? formatClock(new Date(laterProg.startMs)) : laterLabel;
+      const nxMs = nextProg ? nextProg.startMs : currentProg.endMs;
+      stTime = formatClock(new Date(currentProg.startMs), userTimeZone);
+      nxTime = formatClock(new Date(nxMs), userTimeZone);
+      ltTime = formatClock(new Date(laterProg ? laterProg.startMs : (nxMs + slotMs)), userTimeZone);
       source = currentProg.source || 'live-tv-guide';
       realLiveMatchedCount++;
     } else if (nextProg) {
-      nxTime = formatClock(new Date(nextProg.startMs));
+      nxTime = formatClock(new Date(nextProg.startMs), userTimeZone);
+      ltTime = formatClock(new Date(laterProg ? laterProg.startMs : (nextProg.startMs + slotMs)), userTimeZone);
       source = nextProg.source || 'live-tv-guide';
       realLiveMatchedCount++;
     }
@@ -4522,11 +4591,11 @@ app.get('/api/epg', async (req, res) => {
     epg[ch.slug] = {
       slug: ch.slug,
       name: ch.name,
-      now: liveGame ? `${liveGame.isLive ? 'LIVE: ' : ''}${liveGame.title}` : (currentProg ? currentProg.title : baseNow),
+      now: liveGame ? `LIVE: ${liveGame.title}` : (currentProg ? currentProg.title : baseNow),
       nowSubtitle: liveGame ? liveGame.detail : `${stTime} – ${nxTime}`,
       desc: currentProg?.desc || nextProg?.desc || '',
-      next: liveGame ? (currentProg ? currentProg.title : baseNow) : (nextProg ? nextProg.title : baseNext),
-      later: laterProg ? laterProg.title : (liveGame ? baseNext : baseLater),
+      next: liveGame ? (nextProg ? nextProg.title : baseNext) : (nextProg ? nextProg.title : baseNext),
+      later: laterProg ? laterProg.title : baseLater,
       startTime: stTime,
       nextTime: nxTime,
       laterTime: ltTime,
@@ -4539,6 +4608,7 @@ app.get('/api/epg', async (req, res) => {
 
   res.json({
     updatedAt: now.toISOString(),
+    timeZone: userTimeZone,
     progressPct: defaultProgressPct,
     remainingMins: defaultRemainingMins,
     realScheduleMatched: realLiveMatchedCount,

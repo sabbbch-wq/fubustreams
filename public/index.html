@@ -309,7 +309,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v20.8</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v20.9</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -4380,7 +4380,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v20.8)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v20.9)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -5636,7 +5636,11 @@
 
     async function refreshEpg() {
       try {
-        const qs = state.xmltvUrl ? `?xmltv=${encodeURIComponent(state.xmltvUrl)}` : '';
+        const userTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; } })();
+        const params = new URLSearchParams();
+        if (userTz) params.set('tz', userTz);
+        if (state.xmltvUrl) params.set('xmltv', state.xmltvUrl);
+        const qs = params.toString() ? `?${params.toString()}` : '';
         const res = await fetch(`/api/epg${qs}`);
         if (!res.ok) return;
         const data = await res.json();
@@ -5915,7 +5919,7 @@
         fetch('/api/channels').then(r =>r.json()),
         fetch('/api/sports').then(r =>r.json()),
         fetch('/api/catalog').then(r =>r.json()),
-        fetch(`/api/epg${state.xmltvUrl ? `?xmltv=${encodeURIComponent(state.xmltvUrl)}` : ''}`).then(r =>r.json()).catch(() => ({ epg: {} }))
+        fetch(`/api/epg?${new URLSearchParams({ ...(Intl.DateTimeFormat().resolvedOptions().timeZone ? { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(state.xmltvUrl ? { xmltv: state.xmltvUrl } : {}) }).toString()}`).then(r =>r.json()).catch(() => ({ epg: {} }))
       ]);
       if (state.auth.canAdmin) loadAdminInvites(false);
 
