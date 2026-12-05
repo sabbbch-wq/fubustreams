@@ -151,7 +151,9 @@
       outline-offset: 3px !important;
       z-index: 25;
     }
-    body.leanback-mode #channelGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 1.25rem !important; }
+    @media (min-width: 1024px) {
+      body.leanback-mode #channelGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 1.25rem !important; }
+    }
     body.leanback-mode #channelGrid img { max-height: 44px !important; max-width: 115px !important; }
     body.leanback-mode #topNavPills button { font-size: 0.95rem !important; padding: 0.5rem 1rem !important; }
     body.leanback-mode h1 { font-size: 2.25rem !important; }
@@ -309,7 +311,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v20.9</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.0</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -666,6 +668,12 @@
       list: '<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>',
       pin: '<line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>',
       bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+      play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+      info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+      arrows: '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>',
+      plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+      chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+      chevronRight: '<path d="m9 18 6-6-6-6"/>',
       settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>'
     };
     function uiIcon(name) {
@@ -1486,9 +1494,9 @@
       document.body.classList.toggle('leanback-mode', Boolean(state.leanbackMode));
       const btn = document.getElementById('leanbackHeaderBtn');
       if (btn) {
-        btn.classList.toggle('btn-primary', Boolean(state.leanbackMode));
-        btn.classList.toggle('text-white', Boolean(state.leanbackMode));
-        btn.textContent = state.leanbackMode ? ' TV Mode ON' : ' TV Mode';
+        btn.classList.toggle('nav-active', Boolean(state.leanbackMode));
+        btn.classList.remove('btn-primary', 'text-white');
+        btn.innerHTML = `${uiIcon('tv')}<span>${state.leanbackMode ? 'TV mode: On' : 'TV mode'}</span>`;
       }
     }
 
@@ -2674,6 +2682,7 @@
     }
 
     function renderNavigationBars() {
+      const totalSaved = (state.favorites?.length || 0) + (state.savedChannels?.length || 0);
       const navItems = [
         { id: 'home', label: 'Home', icon: 'home' },
         { id: 'sports', label: 'Live Sports', icon: 'sports' },
@@ -2682,7 +2691,7 @@
         { id: 'multiview', label: '4-Cam MultiView', icon: 'grid' },
         { id: 'movies', label: 'Movies', icon: 'movies' },
         { id: 'series', label: 'Series', icon: 'series' },
-        { id: 'favorites', label: `Favorites (${state.favorites.length})`, icon: 'heart' },
+        { id: 'favorites', label: `Favorites (${totalSaved})`, icon: 'heart' },
         { id: 'settings', label: 'Settings', icon: 'settings' }
       ];
 
@@ -2703,13 +2712,14 @@
     }
 
     function updateHeaderBadges() {
+      const totalSaved = (state.favorites?.length || 0) + (state.savedChannels?.length || 0);
       renderNavigationBars();
-      document.getElementById('favCountMenu').textContent = state.favorites.length;
+      document.getElementById('favCountMenu').textContent = totalSaved;
       document.getElementById('cwCount').textContent = state.continueWatching.length;
       document.getElementById('histCount').textContent = state.history.length;
       const dot = document.getElementById('favBadgeDot');
-      dot.textContent = state.favorites.length;
-      dot.classList.toggle('hidden', state.favorites.length === 0);
+      dot.textContent = totalSaved;
+      dot.classList.toggle('hidden', totalSaved === 0);
 
       document.getElementById('adsPillDot').className = `w-1.5 h-1.5 rounded-full ${state.shieldOn ? 'bg-[#4cc38a]' : 'bg-[#85858b]'}`;
       const spBtn = document.getElementById('headerSpoilerBtn');
@@ -4380,7 +4390,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v20.9)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.0)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -4475,47 +4485,88 @@
         main.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <h1 class="text-2xl font-semibold">Interactive 24/7 TV Guide</h1>
+              <h1 class="text-2xl font-semibold text-[#ededed]">TV Guide</h1>
               <div class="flex flex-wrap gap-1.5">
-                ${cats.map(c => `<button onclick="state.epgCategory='${c}';renderView()" class="px-3 py-1 rounded-full text-xs font-medium ${state.epgCategory===c?'btn-primary':'bg-[#232325] text-[#a1a1a6]'}">${c}</button>`).join('')}
+                ${cats.map(c => `<button onclick="state.epgCategory='${c}';renderView()" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.epgCategory===c?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${c}</button>`).join('')}
               </div>
             </div>
-            <div class="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#19191b]">
+
+            <!-- Mobile stacked schedule cards (< 768px) -->
+            <div class="md:hidden space-y-2.5">
+              ${filteredCh.map(ch => {
+                const globalIdx = state.channels.findIndex(x =>x.name === ch.name);
+                const epgInfo = state.epg[ch.slug] || { now: `Live ${ch.category} Broadcast`, next: `${ch.name} Prime Coverage`, later: `${ch.name} Late Edition`, progressPct: 45, remainingMins: 33 };
+                return `
+                <button tabindex="0" onclick="playChannelByIndex(${globalIdx})" class="w-full text-left p-3.5 rounded-xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="text-[#85858b] font-mono text-xs tabular-nums shrink-0">${ch.id}</span>
+                      <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="h-5 w-10 object-contain shrink-0" />
+                      <span class="font-medium text-sm text-[#ededed] truncate">${ch.name}</span>
+                    </div>
+                    <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${epgInfo.remainingMins}m left</span>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      ${epgInfo.source && epgInfo.source !== 'lineup' ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] text-[10px] font-mono shrink-0">${epgInfo.source === 'espn' ? 'Live' : 'Guide'}</span>` : ''}
+                      <span class="text-sm font-medium text-[#ededed] truncate">${epgInfo.now}</span>
+                    </div>
+                    <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden mt-2">
+                      <div class="h-full bg-[#ededed]" style="width:${epgInfo.progressPct}%"></div>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/[0.06] text-[11px]">
+                    <div class="min-w-0"><span class="text-[#85858b] font-mono">${slots[1]}</span><div class="text-[#a1a1a6] truncate mt-0.5">${epgInfo.next}</div></div>
+                    <div class="min-w-0"><span class="text-[#85858b] font-mono">${slots[2]}</span><div class="text-[#85858b] truncate mt-0.5">${epgInfo.later}</div></div>
+                  </div>
+                </button>`;
+              }).join('')}
+            </div>
+
+            <!-- Desktop EPG grid (>= 768px) -->
+            <div class="hidden md:block overflow-x-auto rounded-xl border border-white/[0.08] bg-[#19191b]">
               <table class="w-full text-left text-xs">
-                <thead class="bg-[#232325] text-[#a1a1a6] ">
+                <thead class="bg-[#141415] border-b border-white/[0.08] text-[#85858b] font-medium">
                   <tr>
-                    <th class="p-3">Channel</th>
-                    <th class="p-3">On Now (${slots[0]})</th>
-                    <th class="p-3">Up Next (${slots[1]})</th>
-                    <th class="p-3">Later (${slots[2]})</th>
+                    <th class="p-3.5 min-w-[210px]">Channel</th>
+                    <th class="p-3.5">On now (${slots[0]})</th>
+                    <th class="p-3.5">Up next (${slots[1]})</th>
+                    <th class="p-3.5">Later (${slots[2]})</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-white/5">
+                <tbody class="divide-y divide-white/[0.06]">
                   ${filteredCh.map(ch => {
                     const globalIdx = state.channels.findIndex(x =>x.name === ch.name);
                     const epgInfo = state.epg[ch.slug] || { now: `Live ${ch.category} Broadcast`, next: `${ch.name} Prime Coverage`, later: `${ch.name} Late Edition`, progressPct: 45, remainingMins: 33 };
                     return `
-                    <tr tabindex="0" onclick="playChannelByIndex(${globalIdx})" class="hover:bg-[#232325] cursor-pointer">
-                      <td class="p-3 font-medium flex items-center gap-2.5">
-                        <span class="text-[#85858b] font-mono w-8">${ch.id}</span>
-                        <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="h-5 w-10 object-contain" />
-                        <span>${ch.name}</span>
+                    <tr tabindex="0" onclick="playChannelByIndex(${globalIdx})" class="group hover:bg-[#232325] cursor-pointer">
+                      <td class="p-3.5 align-middle">
+                        <div class="flex items-center gap-3">
+                          <span class="text-[#85858b] font-mono tabular-nums w-8 shrink-0">${ch.id}</span>
+                          <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="h-6 w-12 object-contain shrink-0" />
+                          <span class="font-medium text-[#ededed] whitespace-nowrap">${ch.name}</span>
+                        </div>
                       </td>
-                      <td class="p-3 min-w-[230px]">
+                      <td class="p-3.5 min-w-[260px] max-w-[380px] align-middle">
                         <div class="flex items-center justify-between gap-2">
-                          <div class="flex items-center gap-1.5 min-w-0">
-                            ${epgInfo.source && epgInfo.source !== 'lineup' ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] text-[9px] font-semibold  shrink-0">${epgInfo.source === 'espn' ? 'LIVE GAME' : 'REAL GUIDE'}</span>` : ''}
-                            <span class="font-semibold text-white truncate">${epgInfo.now}</span>
+                          <div class="flex items-center gap-2 min-w-0">
+                            ${epgInfo.source && epgInfo.source !== 'lineup' ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] border border-white/[0.08] text-[#a1a1a6] text-[10px] font-mono shrink-0">${epgInfo.source === 'espn' ? 'Live' : 'Guide'}</span>` : ''}
+                            <span class="font-medium text-[#ededed] truncate">${epgInfo.now}</span>
                           </div>
-                          <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] shrink-0">${epgInfo.remainingMins}m left</span>
+                          <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${epgInfo.remainingMins}m left</span>
                         </div>
-                        ${epgInfo.desc ? `<div class="text-[10px] text-[#85858b] truncate mt-0.5">${epgInfo.desc}</div>` : ''}
+                        ${epgInfo.desc ? `<div class="text-[11px] text-[#85858b] line-clamp-1 mt-0.5">${epgInfo.desc}</div>` : ''}
                         <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden mt-1.5">
-                          <div class="h-full btn-primary" style="width:${epgInfo.progressPct}%"></div>
+                          <div class="h-full bg-[#ededed]" style="width:${epgInfo.progressPct}%"></div>
                         </div>
                       </td>
-                      <td class="p-3 text-[#a1a1a6]">${epgInfo.next}</td>
-                      <td class="p-3 text-[#85858b]">${epgInfo.later}</td>
+                      <td class="p-3.5 text-[#a1a1a6] align-middle max-w-[220px] truncate">${epgInfo.next}</td>
+                      <td class="p-3.5 text-[#85858b] align-middle">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="truncate max-w-[180px]">${epgInfo.later}</span>
+                          <span class="opacity-0 group-hover:opacity-100 text-[11px] font-medium text-[#ededed] shrink-0">Watch</span>
+                        </div>
+                      </td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -4906,50 +4957,50 @@
         main.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex flex-wrap items-center gap-2.5">
-                <h1 class="text-2xl font-semibold">24/7 Live TV Channels (<span id="liveChannelHeadingCount">${filtered.length}</span>)</h1>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-2xl font-semibold text-[#ededed]">Live TV <span class="text-sm font-mono text-[#85858b] font-normal ml-1">(<span id="liveChannelHeadingCount">${filtered.length}</span>)</span></h1>
                 <button id="toggleReorderBtn" onclick="state.reorderMode=!state.reorderMode;renderView()"
-                  class="px-3 py-1.5 rounded-full text-xs font-medium transition ${state.reorderMode ? 'btn-primary shadow' : 'bg-[#232325] hover:bg-[#232325] text-[#a1a1a6] border border-white/[0.08]'}">
-                  ${state.reorderMode ? 'Done Reordering' : '⇅ Reorder / Pin'}
+                  class="px-3 h-8 rounded-lg text-xs font-medium border flex items-center gap-1.5 ${state.reorderMode ? 'nav-active' : 'bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] border-white/[0.08]'}">
+                  ${uiIcon('arrows')}<span>${state.reorderMode ? 'Done reordering' : 'Reorder / Pin'}</span>
                 </button>
                 <button id="toggleCustomImportBtn" onclick="state.showCustomImportPanel=!state.showCustomImportPanel;renderView()"
-                  class="px-3 py-1.5 rounded-full text-xs font-medium transition ${state.showCustomImportPanel ? 'btn-primary shadow' : 'bg-[#232325] hover:bg-[#232325] text-emerald-300 border border-emerald-500/30'}">
-                  + Add M3U / Channel${state.customChannels.length ? ` (${state.customChannels.length})` : ''}
+                  class="px-3 h-8 rounded-lg text-xs font-medium border flex items-center gap-1.5 ${state.showCustomImportPanel ? 'nav-active' : 'bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] border-white/[0.08]'}">
+                  ${uiIcon('plus')}<span>Add M3U${state.customChannels.length ? ` (${state.customChannels.length})` : ''}</span>
                 </button>
-                ${state.channelOrder.length ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 py-1.5 rounded-full bg-[#232325] hover:bg-rose-600 text-xs font-medium text-[#ededed]">↺ Reset Order</button>` : ''}
+                ${state.channelOrder.length ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 h-8 rounded-lg bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-xs font-medium text-[#a1a1a6]">Reset order</button>` : ''}
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <input id="liveChannelSearchInput" type="text" value="${escapeHtml(state.channelSearch)}" oninput="onLiveChannelSearchInput(this.value)" placeholder="Filter channels..."
-                  class="bg-[#19191b] border border-white/[0.08] rounded-full px-3 py-1 text-xs text-white" />
-                ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="px-3 py-1 rounded-full text-xs font-semibold transition ${state.liveCategory === cat ? 'btn-primary shadow' : 'bg-[#232325] hover:bg-[#232325] text-[#ededed]'}">${cat === "ALL" ? "All" : cat === "NBA BASKETBALL" ? "NBA Basketball" : cat === "NHL HOCKEY" ? "NHL Hockey" : cat === "NFL FOOTBALL" ? "NFL Football" : cat}</button>`).join('')}
+              <div class="flex flex-wrap items-center gap-1.5">
+                <input id="liveChannelSearchInput" type="text" value="${escapeHtml(state.channelSearch)}" oninput="onLiveChannelSearchInput(this.value)" placeholder="Filter channels"
+                  class="h-8 bg-[#19191b] border border-white/[0.08] rounded-lg px-3 text-xs text-[#ededed] placeholder-[#85858b]" />
+                ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.liveCategory === cat ? 'nav-active' : 'border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6]'}">${cat}</button>`).join('')}
               </div>
             </div>
             ${state.showCustomImportPanel ? `
-              <div id="liveM3uImportPanel" class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/35 space-y-3">
+              <div id="liveM3uImportPanel" class="p-4 rounded-xl bg-[#19191b] border border-white/[0.10] space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="font-medium text-sm text-emerald-300">Add Custom Channel or Import .M3U / Xtream Playlist</div>
+                  <div class="font-medium text-sm text-[#ededed]">Add custom channel or M3U playlist</div>
                   <button onclick="state.showCustomImportPanel=false;renderView()" class="w-7 h-7 rounded-md bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] flex items-center justify-center" aria-label="Close">${uiIcon('x')}</button>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                  <input id="liveCustomChName" type="text" placeholder="Channel Name" class="bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
-                  <input id="liveCustomChUrl" type="url" placeholder="https://.../stream.m3u8" class="bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white sm:col-span-2" />
-                  <button onclick="addSingleCustomChannel('live')" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold">+ Add Channel</button>
+                  <input id="liveCustomChName" type="text" placeholder="Channel name" class="bg-[#232325] border border-white/[0.08] rounded-lg px-3 py-2 text-xs text-[#ededed]" />
+                  <input id="liveCustomChUrl" type="url" placeholder="https://.../stream.m3u8" class="bg-[#232325] border border-white/[0.08] rounded-lg px-3 py-2 text-xs text-[#ededed] sm:col-span-2" />
+                  <button onclick="addSingleCustomChannel('live')" class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Add channel</button>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <input id="liveM3uUrlInput" type="url" placeholder="Or paste .m3u / .m3u8 / Xtream playlist URL..." class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                  <button onclick="importM3uPlaylist('live')" class="px-4 py-1.5 rounded-lg bg-emerald-600/30 border border-emerald-400/50 hover:bg-emerald-500 hover:text-black text-emerald-200 text-xs font-semibold shrink-0">Import Playlist</button>
+                  <input id="liveM3uUrlInput" type="url" placeholder="Paste .m3u / .m3u8 / Xtream playlist URL" class="flex-1 min-w-0 bg-[#232325] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-[#ededed]" />
+                  <button onclick="importM3uPlaylist('live')" class="px-4 py-1.5 rounded-lg bg-[#232325] border border-white/[0.12] hover:bg-[#2d2d30] text-[#ededed] text-xs font-medium shrink-0">Import playlist</button>
                 </div>
-                <textarea id="liveM3uTextInput" rows="2" placeholder="Or paste raw #EXTM3U playlist lines here..." class="w-full bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500"></textarea>
-                <div id="liveM3uStatus" class="text-[11px] text-emerald-300 font-semibold"></div>
+                <textarea id="liveM3uTextInput" rows="2" placeholder="Or paste raw #EXTM3U playlist lines" class="w-full bg-[#232325] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-[#ededed] placeholder-[#85858b]"></textarea>
+                <div id="liveM3uStatus" class="text-xs text-[#4cc38a] font-medium"></div>
               </div>
             ` : ''}
             ${state.reorderMode ? `
-              <div class="p-3 rounded-xl bg-[#232325] border border-white/[0.08] text-xs text-[#a1a1a6] flex flex-wrap items-center justify-between gap-2">
-                <span>⇅ <b>Lineup Editor Active:</b>Drag &amp; drop any channel card on desktop, or use <b>Top / ↑ / ↓</b> on Pixel &amp; TCL TV. Your order applies across Live TV, TV Guide, EPG Mini-Guide &amp; CH+/CH-.</span>
-                <button onclick="resetChannelOrder()" class="px-2.5 py-1 rounded-lg bg-[#232325] hover:bg-rose-600 text-white font-medium shrink-0">↺ Reset Default</button>
+              <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#a1a1a6] flex flex-wrap items-center justify-between gap-2">
+                <span>Drag and drop any channel card on desktop, or use Top / Up / Down controls on mobile and TV.</span>
+                <button onclick="resetChannelOrder()" class="px-3 h-7 rounded-md bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] font-medium shrink-0">Reset default</button>
               </div>
             ` : ''}
-            <div id="channelGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">${renderChannelCards(filtered, true)}</div>
+            <div id="channelGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">${renderChannelCards(filtered, true)}</div>
           </div>`;
         initChannelSortable();
         return;
@@ -4957,124 +5008,149 @@
 
       if (state.view === 'sports') {
         const sportTypes = [...new Set(['ALL', 'NBA BASKETBALL', 'NHL HOCKEY', 'NFL FOOTBALL', ...state.sports.map(s =>s.sport)])];
+        const formatSportLabel = (st) => st === 'ALL' ? 'All' : st === 'NBA BASKETBALL' ? 'NBA Basketball' : st === 'NHL HOCKEY' ? 'NHL Hockey' : st === 'NFL FOOTBALL' ? 'NFL Football' : st;
         let filteredSports = state.sportsFilter === 'ALL' ? [...state.sports] : state.sports.filter(s =>s.sport === state.sportsFilter);
         if (state.sportsFavOnly && state.favoriteTeams.length) {
           filteredSports = filteredSports.filter(ev =>matchesFavoriteTeam(ev));
         }
-        // Highlight & float favorite-team games and alerted games to top
         filteredSports.sort((a, b) => {
           const favDiff = Number(matchesFavoriteTeam(b)) - Number(matchesFavoriteTeam(a));
           if (favDiff !== 0) return favDiff;
           return Number(b.isLive) - Number(a.isLive);
         });
+        const liveGames = filteredSports.filter(ev => ev.isLive);
+        const upcomingGames = filteredSports.filter(ev => !ev.isLive);
+
+        const renderSportsCard = (ev, compact = false) => {
+          const spIdx = state.sports.findIndex(x =>x.id === ev.id);
+          const isFavTeam = matchesFavoriteTeam(ev);
+          const alertOn = isGameAlertOn(ev.id);
+          const hasBox = ev.isLive && Array.isArray(ev.awayLinescores) && ev.awayLinescores.length > 0;
+          const pLabel = ev.sport === 'NHL HOCKEY' ? 'P' : 'Q';
+          return `
+          <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-4 rounded-xl bg-[#19191b] border ${isFavTeam ? 'border-white/25' : 'border-white/[0.08]'} hover:border-white/20 flex flex-col justify-between gap-3">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                  ${ev.isLive ? '<span class="on-air-dot"></span>' : ''}
+                  <span class="font-medium text-[#a1a1a6]">${formatSportLabel(ev.sport)}</span>
+                  ${ev.matchVerified && ev.isLive ? `<span class="px-1.5 py-0.5 rounded bg-[#4cc38a]/15 text-[#4cc38a] text-[11px] font-mono">${ev.verifiedFeed || 'Verified'}</span>` : ''}
+                  ${isFavTeam ? '<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#ededed] text-[10px] font-mono">Fav</span>' : ''}
+                  ${ev.isOvertime ? '<span class="px-1.5 py-0.5 rounded bg-[#e5484d]/20 text-[#e5484d] text-[10px] font-mono">OT</span>' : ev.isCloseLate ? '<span class="px-1.5 py-0.5 rounded bg-[#e5484d]/15 text-[#e5484d] text-[10px] font-mono">Close</span>' : ''}
+                </div>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[11px] font-mono text-[#a1a1a6]">${ev.network || 'TV'}</span>
+              </div>
+
+              <div class="space-y-2 bg-[#141415] rounded-lg p-3 border border-white/[0.06]">
+                <div class="flex items-center justify-between gap-2 text-sm">
+                  <div class="flex items-center gap-2 min-w-0">
+                    ${ev.awayLogo ? `<img src="${ev.awayLogo}" onerror="this.style.display='none'" alt="${ev.awayTeam || ''}" class="w-6 h-6 object-contain shrink-0" />` : ''}
+                    <span class="font-medium text-[#ededed] truncate">${ev.awayTeam || ev.title.split('@')[0]?.trim()}</span>
+                    ${ev.awayRecord ? `<span class="text-[11px] text-[#a1a1a6] font-mono tabular-nums shrink-0">(${ev.awayRecord})</span>` : ''}
+                  </div>
+                  <span class="font-mono font-semibold text-base tabular-nums ${ev.isLive ? 'text-[#ededed]' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? (ev.isLive ? 'Live' : 'HD') : (ev.isLive ? ev.awayScore : '—')}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 text-sm">
+                  <div class="flex items-center gap-2 min-w-0">
+                    ${ev.homeLogo ? `<img src="${ev.homeLogo}" onerror="this.style.display='none'" alt="${ev.homeTeam || ''}" class="w-6 h-6 object-contain shrink-0" />` : ''}
+                    <span class="font-medium text-[#ededed] truncate">${ev.homeTeam || ev.title.split('@')[1]?.trim() || ''}</span>
+                    ${ev.homeRecord ? `<span class="text-[11px] text-[#a1a1a6] font-mono tabular-nums shrink-0">(${ev.homeRecord})</span>` : ''}
+                  </div>
+                  <span class="font-mono font-semibold text-base tabular-nums ${ev.isLive ? 'text-[#ededed]' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? 'TV' : (ev.isLive ? ev.homeScore : '—')}</span>
+                </div>
+                ${hasBox ? `
+                  <div class="pt-2 mt-1 border-t border-white/[0.06] overflow-x-auto no-scrollbar">
+                    <table class="w-full text-[11px] font-mono tabular-nums text-center text-[#a1a1a6]">
+                      <thead><tr class="text-[#85858b]"><th class="text-left font-normal">Team</th>${ev.awayLinescores.map((_, pi) => `<th class="font-normal">${pi < (pLabel === 'P' ? 3 : 4) ? pLabel + (pi + 1) : 'OT'}</th>`).join('')}<th class="text-[#ededed] font-medium">T</th></tr></thead>
+                      <tbody>
+                        <tr><td class="text-left font-medium text-[#ededed]">${ev.awayAbbr || 'AWY'}</td>${ev.awayLinescores.map(v => `<td>${v}</td>`).join('')}<td class="font-semibold text-[#ededed]">${ev.awayScore}</td></tr>
+                        <tr><td class="text-left font-medium text-[#ededed]">${ev.homeAbbr || 'HOM'}</td>${(ev.homeLinescores || []).map(v => `<td>${v}</td>`).join('')}<td class="font-semibold text-[#ededed]">${ev.homeScore}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-mono tabular-nums ${ev.isLive ? 'text-[#4cc38a] font-medium' : 'text-[#a1a1a6]'} truncate">${ev.time || ev.score}</span>
+                ${ev.venue ? `<span class="text-[#85858b] truncate max-w-[52%]">${ev.venue}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="event.stopPropagation(); playSportsByIndex(${spIdx})" class="flex-1 h-8 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 ${compact ? 'bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] border border-white/[0.08]' : 'btn-primary'}">${uiIcon('play')}<span>${compact ? `Preview (${ev.links.length})` : `Watch (${ev.links.length})`}</span></button>
+              ${state.tvRemoteTargetCode ? `<button onclick="event.stopPropagation(); sendTvCommand('play_sports', { gameId: '${String(ev.id).replace(/'/g, "\\'")}' })" class="px-2.5 h-8 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] text-xs font-medium shrink-0" title="Cast game to TV">TV</button>` : ''}
+              <button onclick="toggleGameAlert('${String(ev.id).replace(/'/g, "\\'")}', event)"
+                class="px-3 h-8 rounded-lg text-xs font-medium border shrink-0 flex items-center gap-1.5 ${alertOn ? 'nav-active text-[#ededed]' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] border-white/[0.08]'}"
+                title="Notify at tip-off, close finish, and overtime">
+                ${uiIcon('bell')}<span>${alertOn ? 'Alert on' : 'Remind me'}</span>
+              </button>
+            </div>
+          </div>`;
+        };
 
         main.innerHTML = `
-          <div class="space-y-5">
+          <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-2xl font-semibold">Live Sports & Real-Time Scoreboard</h1>
-                <p class="text-xs text-[#85858b] mt-0.5">Tap <b>Remind Me</b> on any game for instant Tip-Off, Close-Finish &amp; Overtime alerts.</p>
+                <h1 class="text-2xl font-semibold text-[#ededed]">Live Sports</h1>
+                <p class="text-xs text-[#85858b] mt-0.5">Real-time scoreboards and broadcast feeds. Click Remind me for tip-off and overtime alerts.</p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 ${sportTypes.map(st => `
                   <button onclick="state.sportsFilter='${st}';renderView()"
-                    class="px-3 py-1 rounded-full text-xs font-medium transition ${state.sportsFilter === st ? 'btn-primary' : 'bg-[#232325] hover:bg-[#232325] text-[#a1a1a6]'}">
-                    ${st}
+                    class="px-3 h-8 rounded-lg text-xs font-medium border ${state.sportsFilter === st ? 'nav-active' : 'border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6]'}">
+                    ${formatSportLabel(st)}
                   </button>
                 `).join('')}
-                <button id="launchSportsQuadBtn" onclick="launchSportsQuad(state.sportsFilter)" class="px-3 py-1 rounded-full btn-primary text-xs font-semibold shadow" title="Load top 4 games directly into 4-Cam MultiView">⊞ Sports Quad (4-Cam)</button>
-                <button id="testSportsAlertBtn" onclick="simulateGameAlert()" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 hover:bg-amber-400 hover:text-black text-amber-200 text-xs font-medium" title="Test Live Game Alert Banner">Test Alert</button>
+                <button id="launchSportsQuadBtn" onclick="launchSportsQuad(state.sportsFilter)" class="px-3 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] border border-white/[0.12] text-[#ededed] text-xs font-medium flex items-center gap-1.5" title="Load top 4 games into 4-Cam MultiView">${uiIcon('grid')}<span>Sports Quad</span></button>
               </div>
             </div>
 
             <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-wrap items-center gap-1.5 text-xs">
-              <span class="font-medium text-amber-300 mr-1">Favorite Teams:</span>
+              <span class="font-medium text-[#a1a1a6] mr-1">Favorite teams</span>
               ${state.favoriteTeams.length ? `
                 <button id="favTeamsFilterPill" onclick="state.sportsFavOnly=!state.sportsFavOnly;renderView()"
-                  class="px-2.5 py-1 rounded-full font-medium transition ${state.sportsFavOnly ? 'bg-amber-400 text-black' : 'bg-amber-500/15 border border-amber-400/40 text-amber-200 hover:bg-amber-400 hover:text-black'}">
-                  ${state.sportsFavOnly ? 'My Teams Only' : `Filter My Teams (${state.favoriteTeams.length})`}
+                  class="px-2.5 h-7 rounded-md font-medium border ${state.sportsFavOnly ? 'nav-active' : 'bg-[#232325] border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed]'}">
+                  ${state.sportsFavOnly ? 'My teams only' : `Filter (${state.favoriteTeams.length})`}
                 </button>
               ` : ''}
               ${[...new Set([...PRESET_FAV_TEAMS.slice(0, 6), ...state.favoriteTeams])].map(team => {
                 const active = state.favoriteTeams.some(t =>t.toLowerCase() === team.toLowerCase());
                 return `<button onclick="toggleFavoriteTeam('${team.replace(/'/g, "\\'")}')"
-                  class="px-2.5 py-1 rounded-full font-medium transition ${active ? 'bg-amber-400 text-black shadow' : 'bg-[#232325] hover:bg-[#232325] text-[#a1a1a6]'}">${active ? ' ' : '+ '}${team}</button>`;
+                  class="px-2.5 h-7 rounded-md font-medium border ${active ? 'nav-active text-[#ededed]' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6]'}">${active ? '' : '+ '}${team}</button>`;
               }).join('')}
             </div>
 
             ${filteredSports.length === 0 ? `
-              <div class="p-8 rounded-2xl bg-[#19191b] border border-white/10 text-center text-sm text-[#85858b] space-y-3">
-                <div>${state.sportsFavOnly ? 'No live or upcoming games match your Favorite Teams right now.' : `No live or scheduled ${state.sportsFilter} games on today's slate.`}</div>
-                <button onclick="state.sportsFavOnly=false;state.sportsFilter='ALL';renderView()" class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Show All Games</button>
+              <div class="p-8 rounded-2xl bg-[#19191b] border border-white/[0.08] text-center text-sm text-[#85858b] space-y-3">
+                <div>${state.sportsFavOnly ? 'No live or upcoming games match your favorite teams right now.' : `No live or scheduled ${formatSportLabel(state.sportsFilter)} games on today's slate.`}</div>
+                <button onclick="state.sportsFavOnly=false;state.sportsFilter='ALL';renderView()" class="px-4 h-9 rounded-lg btn-primary text-xs font-medium">Show all games</button>
               </div>
             ` : `
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                ${filteredSports.map(ev => {
-                  const spIdx = state.sports.findIndex(x =>x.id === ev.id);
-                  const isFavTeam = matchesFavoriteTeam(ev);
-                  const alertOn = isGameAlertOn(ev.id);
-                  const hasBox = Array.isArray(ev.awayLinescores) && ev.awayLinescores.length >0;
-                  const pLabel = ev.sport === 'NHL HOCKEY' ? 'P' : 'Q';
-                  return `
-                  <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-4 rounded-xl bg-[#19191b] border ${isFavTeam ? 'border-amber-400 shadow-lg ' : ev.isLive ? 'border-white/[0.08]' : 'border-white/[0.08]'} hover:border-white/[0.08] transition flex flex-col justify-between gap-3">
-                    <div class="space-y-2">
-                      <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                          <span class="font-medium text-[#a1a1a6] ">${ev.sport}</span>
-                          ${ev.matchVerified ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-semibold" title="Locked to this exact game's live feed"> ${ev.verifiedFeed || 'Exact Game'}</span>` : ''}
-                          ${isFavTeam ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px] font-semibold">FAV</span>' : ''}
-                          ${ev.isOvertime ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-semibold">OT</span>' : ev.isCloseLate ? '<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-300 text-[10px] font-semibold">CLOSE</span>' : ''}
-                        </div>
-                        <span class="px-2 py-0.5 rounded bg-white/5 text-[10px] font-medium text-[#a1a1a6]">${ev.network || 'LIVE'}</span>
-                      </div>
+              ${liveGames.length ? `
+                <section class="space-y-3">
+                  <div class="flex items-center gap-2">
+                    <span class="on-air-dot"></span>
+                    <h2 class="text-base font-medium text-[#ededed]">Live now</h2>
+                    <span class="text-xs font-mono text-[#85858b] tabular-nums">(${liveGames.length})</span>
+                  </div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${liveGames.map(ev => renderSportsCard(ev, false)).join('')}
+                  </div>
+                </section>
+              ` : ''}
 
-                      <div class="space-y-1.5 bg-[#0f0f10] rounded-lg p-2.5 border border-white/5">
-                        <div class="flex items-center justify-between gap-2 text-sm">
-                          <div class="flex items-center gap-2 min-w-0">
-                            ${ev.awayLogo ? `<img src="${ev.awayLogo}" onerror="this.style.display='none'" alt="${ev.awayTeam || ''}" class="w-6 h-6 object-contain shrink-0" />` : ''}
-                            <span class="font-medium text-white truncate">${ev.awayTeam || ev.title.split('@')[0]?.trim()}</span>
-                            ${ev.awayRecord ? `<span class="text-[10px] text-[#85858b] font-mono shrink-0">(${ev.awayRecord})</span>` : ''}
-                          </div>
-                          <span class="font-mono font-semibold text-base ${ev.isLive ? 'text-white' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? (ev.isLive ? 'LIVE' : 'HD') : (ev.isLive ? ev.awayScore : '—')}</span>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 text-sm">
-                          <div class="flex items-center gap-2 min-w-0">
-                            ${ev.homeLogo ? `<img src="${ev.homeLogo}" onerror="this.style.display='none'" alt="${ev.homeTeam || ''}" class="w-6 h-6 object-contain shrink-0" />` : ''}
-                            <span class="font-medium text-white truncate">${ev.homeTeam || ev.title.split('@')[1]?.trim() || ''}</span>
-                            ${ev.homeRecord ? `<span class="text-[10px] text-[#85858b] font-mono shrink-0">(${ev.homeRecord})</span>` : ''}
-                          </div>
-                          <span class="font-mono font-semibold text-base ${ev.isLive ? 'text-white' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? 'TV' : (ev.isLive ? ev.homeScore : '—')}</span>
-                        </div>
-                        ${hasBox ? `
-                          <div class="pt-1.5 mt-1 border-t border-white/5 overflow-x-auto no-scrollbar">
-                            <table class="w-full text-[10px] font-mono text-center text-[#85858b]">
-                              <thead><tr><th class="text-left">TEAM</th>${ev.awayLinescores.map((_, pi) => `<th>${pi < (pLabel === 'P' ? 3 : 4) ? pLabel + (pi + 1) : 'OT'}</th>`).join('')}<th class="text-[#a1a1a6]">T</th></tr></thead>
-                              <tbody>
-                                <tr><td class="text-left font-medium text-[#ededed]">${ev.awayAbbr || 'AWY'}</td>${ev.awayLinescores.map(v => `<td>${v}</td>`).join('')}<td class="font-semibold text-white">${ev.awayScore}</td></tr>
-                                <tr><td class="text-left font-medium text-[#ededed]">${ev.homeAbbr || 'HOM'}</td>${(ev.homeLinescores || []).map(v => `<td>${v}</td>`).join('')}<td class="font-semibold text-white">${ev.homeScore}</td></tr>
-                              </tbody>
-                            </table>
-                          </div>
-                        ` : ''}
-                      </div>
-
-                      <div class="flex items-center justify-between gap-2 text-[11px]">
-                        <span class="font-mono ${ev.isLive ? 'text-emerald-400 font-medium' : 'text-[#85858b]'} truncate">${ev.time || ev.score}</span>
-                        ${ev.venue ? `<span class="text-[#85858b] truncate max-w-[50%]">${ev.venue}</span>` : ''}
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                      <button onclick="event.stopPropagation(); playSportsByIndex(${spIdx})" class="flex-1 py-2 rounded-lg btn-primary text-xs font-medium">▶ Watch (${ev.links.length})</button>
-                      ${state.tvRemoteTargetCode ? `<button onclick="event.stopPropagation(); sendTvCommand('play_sports', { gameId: '${String(ev.id).replace(/'/g, "\\'")}' })" class="px-2.5 py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-black text-[#a1a1a6] text-xs font-medium shrink-0" title="Cast game to TV">TV</button>` : ''}
-                      <button onclick="toggleGameAlert('${String(ev.id).replace(/'/g, "\\'")}', event)"
-                        class="px-3 py-2 rounded-lg text-xs font-medium border transition shrink-0 ${alertOn ? 'bg-amber-400 text-black border-amber-300 shadow' : 'bg-[#232325] hover:bg-[#232325] text-[#ededed] border-white/10'}"
-                        title="Get notified at tip-off, close finish & overtime">
-                        ${alertOn ? 'Alert ON' : 'Remind Me'}
-                      </button>
-                    </div>
-                  </div>`;
-                }).join('')}
-              </div>
+              ${upcomingGames.length ? `
+                <section class="space-y-3">
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-base font-medium text-[#a1a1a6]">Upcoming schedule</h2>
+                    <span class="text-xs font-mono text-[#85858b] tabular-nums">(${upcomingGames.length})</span>
+                  </div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    ${upcomingGames.map(ev => renderSportsCard(ev, true)).join('')}
+                  </div>
+                </section>
+              ` : ''}
             `}
           </div>`;
         return;
@@ -5090,9 +5166,11 @@
 
       const networks = ['All', ...new Set(state.catalog.map(c =>c.network).filter(Boolean))];
       const filteredNetCatalog = state.selectedNetwork === 'All' ? state.catalog : state.catalog.filter(c =>c.network === state.selectedNetwork);
+      const moviesShelf = state.catalog.filter(c => c.type === 'movie').slice(0, 12);
+      const seriesShelf = state.catalog.filter(c => c.type === 'tv').slice(0, 12);
 
       main.innerHTML = `
-        <section id="spotlightHero" class="relative rounded-2xl overflow-hidden border border-white/[0.08] min-h-[320px] sm:min-h-[410px] flex items-end p-5 sm:p-10 bg-[#0f0f10]">
+        <section id="spotlightHero" class="relative rounded-2xl overflow-hidden border border-white/[0.08] min-h-[300px] sm:min-h-[400px] flex items-end p-5 sm:p-10 bg-[#0f0f10]">
           ${state.spotlightPreviewActive && hero?.trailerId ? `
             <iframe id="spotlightTrailerFrame"
               src="https://www.youtube-nocookie.com/embed/${hero.trailerId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${hero.trailerId}"
@@ -5100,45 +5178,49 @@
               allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
             <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/45 to-transparent pointer-events-none"></div>
           ` : `
-            <img src="${hero?.backdrop || hero?.poster || ''}" onerror="this.style.display='none'" alt="${(hero?.title || 'Spotlight').replace(/"/g, '&quot;')}" class="absolute inset-0 w-full h-full object-cover opacity-50 " />
-            <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/65 to-transparent"></div>
+            <img src="${hero?.backdrop || hero?.poster || ''}" onerror="this.style.display='none'" alt="${(hero?.title || 'Spotlight').replace(/"/g, '&quot;')}" class="absolute inset-0 w-full h-full object-cover object-[50%_20%] opacity-55" />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/60 to-transparent"></div>
           `}
-
-          ${spotlightSlides.length >1 ? `
-            <button onclick="stepSpotlight(-1)" aria-label="Previous Spotlight" class="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#232325] border border-white/15 text-white font-semibold flex items-center justify-center">‹</button>
-            <button onclick="stepSpotlight(1)" aria-label="Next Spotlight" class="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#232325] border border-white/15 text-white font-semibold flex items-center justify-center">›</button>
-          ` : ''}
 
           <div class="relative z-10 w-full flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div class="max-w-2xl space-y-2.5">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-block px-2.5 py-1 rounded btn-primary text-xs font-semibold tracking-wide">${hero?.badge || 'FEATURED'}</span>
-                ${hero?.rating ? `<span class="px-2 py-0.5 rounded bg-black/70 text-emerald-400 text-xs font-medium">${hero.rating}</span>` : ''}
-                ${hero?.year ? `<span class="px-2 py-0.5 rounded bg-black/70 text-[#ededed] text-xs font-semibold">${hero.year}</span>` : ''}
-                ${hero?.network ? `<span class="px-2 py-0.5 rounded bg-black/70 text-[#a1a1a6] text-xs font-semibold">${hero.network}</span>` : ''}
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0f0f10]/85 border border-white/[0.12] text-[#ededed] text-xs font-medium">
+                  ${!hero?.isVod ? '<span class="on-air-dot"></span>' : ''}
+                  <span>${String(hero?.badge || 'Featured').replace(/^[●\s]+/, '')}</span>
+                </span>
+                ${hero?.rating ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#4cc38a] text-xs font-mono tabular-nums">${hero.rating}</span>` : ''}
+                ${hero?.year ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#ededed] text-xs font-mono tabular-nums">${hero.year}</span>` : ''}
+                ${hero?.network ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#a1a1a6] text-xs font-medium">${hero.network}</span>` : ''}
               </div>
-              <h1 class="text-2xl sm:text-5xl font-semibold tracking-tight">${hero?.title || 'Fubustreams'}</h1>
-              <p class="text-xs sm:text-sm text-[#a1a1a6] line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${hero?.desc || ''}</p>
-              <div class="flex flex-wrap items-center gap-2.5 pt-1">
-                <button id="heroWatchBtn" class="px-5 py-2.5 rounded-xl btn-primary font-medium text-xs sm:text-sm shadow-lg  flex items-center gap-2">▶ Quick Play</button>
+              <h1 class="text-2xl sm:text-5xl font-semibold tracking-tight text-[#ededed]">${hero?.title || 'Fubustreams'}</h1>
+              <p class="text-xs sm:text-sm text-[#a1a1a6] line-clamp-2 max-w-xl ${state.spoilerMode ? 'spoiler-blur' : ''}">${hero?.desc || ''}</p>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button id="heroWatchBtn" class="px-4 h-10 rounded-lg btn-primary font-medium text-xs sm:text-sm flex items-center gap-2">${uiIcon('play')}<span>Quick play</span></button>
                 ${hero?.trailerId ? `
-                  <button onclick="toggleSpotlightPreview()" class="px-4 py-2.5 rounded-xl ${state.spotlightPreviewActive ? 'bg-rose-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'} font-semibold text-xs sm:text-sm flex items-center gap-1.5">
-                    ${state.spotlightPreviewActive ? 'Stop Trailer' : 'Live Trailer'}
+                  <button onclick="toggleSpotlightPreview()" class="px-4 h-10 rounded-lg border border-white/[0.12] ${state.spotlightPreviewActive ? 'bg-[#e5484d] text-white border-transparent' : 'bg-[#19191b]/90 hover:bg-[#232325] text-[#ededed]'} font-medium text-xs sm:text-sm flex items-center gap-1.5">
+                    ${state.spotlightPreviewActive ? 'Stop trailer' : 'Trailer'}
                   </button>
                 ` : ''}
                 ${hero?.isVod ? `
-                  <button onclick="openDetailsById('${hero.id}')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">ℹ Details</button>
-                  <button onclick="toggleFavoriteById('${hero.id}')" class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">${uiIcon(isFavorited(hero.id) ? 'heartFilled' : 'heart')}</button>
-                ` : `<button onclick="switchView('livetv')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold text-xs sm:text-sm">All Live TV</button>`}
+                  <button onclick="openDetailsById('${hero.id}')" class="px-4 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] font-medium text-xs sm:text-sm flex items-center gap-1.5">${uiIcon('info')}<span>Details</span></button>
+                  <button onclick="toggleFavoriteById('${hero.id}')" class="w-10 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center" aria-label="Favorite">${uiIcon(isFavorited(hero.id) ? 'heartFilled' : 'heart')}</button>
+                ` : `<button onclick="switchView('livetv')" class="px-4 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] font-medium text-xs sm:text-sm">All Live TV</button>`}
               </div>
             </div>
 
-            ${spotlightSlides.length >1 ? `
-              <div class="flex items-center gap-1.5 shrink-0">
-                ${spotlightSlides.map((_, si) => `
-                  <button onclick="setSpotlightSlide(${si})" aria-label="Spotlight slide ${si + 1}"
-                    class="h-2 rounded-full transition-colors ${si === state.spotlightIdx ? 'w-7 btn-primary' : 'w-2 bg-white/30 hover:bg-white/60'}"></button>
-                `).join('')}
+            ${spotlightSlides.length > 1 ? `
+              <div class="flex items-center gap-3 shrink-0 self-end">
+                <div class="flex items-center gap-1.5">
+                  ${spotlightSlides.map((_, si) => `
+                    <button onclick="setSpotlightSlide(${si})" aria-label="Spotlight slide ${si + 1}"
+                      class="h-1.5 rounded-full transition-colors ${si === state.spotlightIdx ? 'w-6 bg-[#ededed]' : 'w-1.5 bg-white/30 hover:bg-white/60'}"></button>
+                  `).join('')}
+                </div>
+                <div class="flex items-center gap-1">
+                  <button onclick="stepSpotlight(-1)" aria-label="Previous spotlight" class="w-8 h-8 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
+                  <button onclick="stepSpotlight(1)" aria-label="Next spotlight" class="w-8 h-8 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
+                </div>
               </div>
             ` : ''}
           </div>
@@ -5148,10 +5230,10 @@
           const liveTrending = [];
           state.sports.slice(0, 3).forEach((ev, idx) => {
             liveTrending.push({
-              badge: ev.isLive ? `● LIVE ${ev.sport.split(' ')[0]}` : ` ${ev.sport.split(' ')[0]}`,
-              badgeClass: ev.isLive ? 'bg-rose-500/25 text-rose-300' : 'bg-[#232325] text-[#a1a1a6]',
+              isLive: ev.isLive,
+              badge: ev.isLive ? `Live • ${ev.sport.split(' ')[0]}` : ev.sport.split(' ')[0],
               title: ev.title,
-              subtitle: `${ev.network || 'ESPN'} • ${ev.score || ev.time}`,
+              subtitle: `${ev.network || 'TV'} • ${ev.score || ev.time}`,
               progress: ev.isLive ? 62 : 12,
               onclick: `playSportsByIndex(${idx})`
             });
@@ -5162,8 +5244,8 @@
             const ch = state.channels[chIdx];
             const epg = state.epg[slug];
             liveTrending.push({
-              badge: `● ON NOW • ${ch.name}`,
-              badgeClass: 'bg-emerald-500/20 text-emerald-300',
+              isLive: true,
+              badge: `On now • ${ch.name}`,
               title: epg?.now || `${ch.name} Live Broadcast`,
               subtitle: epg ? `${epg.remainingMins}m left • Next: ${epg.next}` : `${ch.category} Live HD`,
               progress: epg?.progressPct || 45,
@@ -5174,24 +5256,30 @@
           if (!liveTrending.length) return '';
           return `
           <section id="trendingLiveNowRow">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-lg sm:text-xl font-semibold flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 "></span>Trending Live Now</h2>
-              <button onclick="switchView('tvguide')" class="text-xs font-medium text-[#a1a1a6] hover:underline">Full 24/7 Guide →</button>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed] flex items-center gap-2"><span class="on-air-dot"></span><span>Trending live now</span></h2>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="switchView('tvguide')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">Full guide</button>
+                <div class="hidden sm:flex items-center gap-1">
+                  <button onclick="scrollCarousel('trendingLiveCarousel', -520)" aria-label="Scroll live row left" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
+                  <button onclick="scrollCarousel('trendingLiveCarousel', 520)" aria-label="Scroll live row right" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
+                </div>
+              </div>
             </div>
-            <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            <div id="trendingLiveCarousel" class="flex gap-3 overflow-x-auto no-scrollbar pb-1 scroll-smooth">
               ${liveTrending.slice(0, 8).map(card => `
                 <button tabindex="0" onclick="${card.onclick}"
-                  class="shrink-0 w-60 sm:w-64 text-left p-3 rounded-xl bg-[#19191b] border border-white/[0.08] hover:border-white/[0.08] transition flex flex-col justify-between gap-2">
+                  class="shrink-0 w-60 sm:w-64 text-left p-3.5 rounded-xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 flex flex-col justify-between gap-2.5">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="px-2 py-0.5 rounded text-[9px] font-semibold  ${card.badgeClass} truncate">${card.badge}</span>
-                    ${card.logo ? `<img src="${card.logo}" onerror="this.style.display='none'" class="h-4 w-9 object-contain shrink-0" />` : '<span class="text-[10px] font-semibold text-[#a1a1a6]">▶ TUNE</span>'}
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#a1a1a6] truncate">${card.isLive ? '<span class="on-air-dot"></span>' : ''}<span>${card.badge}</span></span>
+                    ${card.logo ? `<img src="${card.logo}" onerror="this.style.display='none'" class="h-4 w-9 object-contain shrink-0" />` : '<span class="text-[11px] font-mono text-[#85858b]">Tune</span>'}
                   </div>
                   <div class="min-w-0">
-                    <div class="text-xs sm:text-sm font-semibold text-white truncate">${card.title}</div>
-                    <div class="text-[11px] text-[#85858b] truncate mt-0.5">${card.subtitle}</div>
+                    <div class="text-sm font-medium text-[#ededed] truncate">${card.title}</div>
+                    <div class="text-xs text-[#85858b] truncate mt-0.5 font-mono tabular-nums">${card.subtitle}</div>
                   </div>
                   <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden">
-                    <div class="h-full btn-primary" style="width:${card.progress}%"></div>
+                    <div class="h-full bg-[#ededed]" style="width:${card.progress}%"></div>
                   </div>
                 </button>
               `).join('')}
@@ -5199,11 +5287,11 @@
           </section>`;
         })()}
 
-        ${state.continueWatching.length >0 ? `
+        ${state.continueWatching.length > 0 ? `
           <section id="continueWatchingRow">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-lg sm:text-xl font-semibold flex items-center gap-2">▶ Continue Watching <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-[#232325] text-[#a1a1a6]">${state.continueWatching.length}</span></h2>
-              <button onclick="switchView('continue')" class="text-xs font-medium text-[#a1a1a6] hover:underline">Manage All →</button>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed] flex items-center gap-2"><span>Continue watching</span><span class="text-xs font-mono text-[#85858b] tabular-nums">(${state.continueWatching.length})</span></h2>
+              <button onclick="switchView('continue')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap shrink-0">Manage all</button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
               ${state.continueWatching.slice(0, 8).map(item =>renderContinueWatchingCard(item)).join('')}
@@ -5213,9 +5301,9 @@
 
         ${favAnchor ? `
           <section>
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-lg sm:text-xl font-semibold">Picked for you</h2>
-              <span class="text-xs text-[#a1a1a6] font-semibold">based on ${favAnchor.title}</span>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Picked for you</h2>
+              <span class="text-xs text-[#85858b] truncate">Based on ${favAnchor.title}</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3.5">
               ${state.catalog.filter(c =>String(c.id) !== String(favAnchor.id)).slice(0, 8).map(item =>renderMediaCard(item)).join('')}
@@ -5224,54 +5312,93 @@
         ` : ''}
 
         <section>
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-lg sm:text-xl font-semibold flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>Live TV Channels • On Now</h2>
-            <button onclick="switchView('livetv')" class="text-xs font-medium text-[#a1a1a6] hover:underline">View All (${state.channels.length}) →</button>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Live TV channels</h2>
+            <button onclick="switchView('livetv')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap shrink-0">View all (${state.channels.length})</button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">${renderChannelCards(state.channels.slice(0, 8))}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">${renderChannelCards(state.channels.slice(0, 8))}</div>
         </section>
 
         <section>
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 class="text-lg sm:text-xl font-semibold">Trending Today • Top 10</h2>
+            <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Top 10 today</h2>
             <div class="flex items-center gap-2">
-              <div class="flex bg-[#19191b] p-1 rounded-full border border-white/[0.08] text-xs font-medium">
-                <button onclick="state.top10Tab='all';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='all'?'btn-primary':'text-[#85858b]'}">All</button>
-                <button onclick="state.top10Tab='movie';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='movie'?'btn-primary':'text-[#85858b]'}">Movies</button>
-                <button onclick="state.top10Tab='tv';renderView()" class="px-3 py-1 rounded-full ${state.top10Tab==='tv'?'btn-primary':'text-[#85858b]'}">Series</button>
+              <div class="flex bg-[#19191b] p-1 rounded-lg border border-white/[0.08] text-xs font-medium">
+                <button onclick="state.top10Tab='all';renderView()" class="px-2.5 h-7 rounded-md ${state.top10Tab==='all'?'nav-active':'text-[#85858b] hover:text-[#ededed]'}">All</button>
+                <button onclick="state.top10Tab='movie';renderView()" class="px-2.5 h-7 rounded-md ${state.top10Tab==='movie'?'nav-active':'text-[#85858b] hover:text-[#ededed]'}">Movies</button>
+                <button onclick="state.top10Tab='tv';renderView()" class="px-2.5 h-7 rounded-md ${state.top10Tab==='tv'?'nav-active':'text-[#85858b] hover:text-[#ededed]'}">Series</button>
               </div>
               <div class="hidden sm:flex items-center gap-1">
-                <button onclick="scrollCarousel('top10Carousel', -480)" aria-label="Scroll Top 10 Left" class="w-8 h-8 rounded-full bg-[#232325] hover:bg-[#232325] text-white font-semibold">‹</button>
-                <button onclick="scrollCarousel('top10Carousel', 480)" aria-label="Scroll Top 10 Right" class="w-8 h-8 rounded-full bg-[#232325] hover:bg-[#232325] text-white font-semibold">›</button>
+                <button onclick="scrollCarousel('top10Carousel', -480)" aria-label="Scroll Top 10 left" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
+                <button onclick="scrollCarousel('top10Carousel', 480)" aria-label="Scroll Top 10 right" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
               </div>
             </div>
           </div>
-          <div id="top10Carousel" class="flex gap-5 overflow-x-auto no-scrollbar pb-3 scroll-smooth">
+          <div id="top10Carousel" class="flex gap-6 overflow-x-auto no-scrollbar pb-3 scroll-smooth">
             ${state.catalog.filter(c =>state.top10Tab === 'all' || c.type === state.top10Tab).slice(0, 10).map((item, idx) => {
               const itemId = registerItem(item);
               return `
-              <div tabindex="0" class="rank-card shrink-0 flex items-end cursor-pointer group" onclick="openDetailsById('${itemId}')">
-                <span class="rank-number -mr-4 z-10">${idx + 1}</span>
-                <div class="w-32 sm:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-[#19191b] border border-white/10 group-hover:border-white/[0.08] transition relative">
+              <div tabindex="0" class="rank-card shrink-0 flex items-end gap-1.5 cursor-pointer group" onclick="openDetailsById('${itemId}')">
+                <span class="rank-number select-none leading-none pb-1">${idx + 1}</span>
+                <div class="w-32 sm:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-[#19191b] border border-white/[0.08] group-hover:border-white/25 relative">
                   ${posterImg(item)}
-                  <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-medium text-emerald-400">${item.rating}</span>
-                  <button onclick="event.stopPropagation(); playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})" title="Quick Play ${item.title}"
-                    class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg btn-primary text-[10px] font-semibold shadow-lg opacity-95 group- transition">▶ Play</button>
+                  <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#0f0f10]/85 text-[11px] font-mono tabular-nums text-[#4cc38a]">${item.rating}</span>
+                  <button onclick="event.stopPropagation(); playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})" title="Quick play ${item.title}"
+                    class="absolute bottom-2 right-2 px-2.5 h-7 rounded-md btn-primary text-[11px] font-medium flex items-center gap-1">${uiIcon('play')}<span>Play</span></button>
                 </div>
               </div>`;
             }).join('')}
           </div>
         </section>
 
+        ${moviesShelf.length ? `
+          <section>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Movies</h2>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="switchView('movies')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">Browse all</button>
+                <div class="hidden sm:flex items-center gap-1">
+                  <button onclick="scrollCarousel('homeMoviesCarousel', -520)" aria-label="Scroll movies left" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
+                  <button onclick="scrollCarousel('homeMoviesCarousel', 520)" aria-label="Scroll movies right" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
+                </div>
+              </div>
+            </div>
+            <div id="homeMoviesCarousel" class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth">
+              ${moviesShelf.map(item => `<div class="shrink-0 w-36 sm:w-44">${renderMediaCard(item)}</div>`).join('')}
+            </div>
+          </section>
+        ` : ''}
+
+        ${seriesShelf.length ? `
+          <section>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Series</h2>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="switchView('series')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">Browse all</button>
+                <div class="hidden sm:flex items-center gap-1">
+                  <button onclick="scrollCarousel('homeSeriesCarousel', -520)" aria-label="Scroll series left" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
+                  <button onclick="scrollCarousel('homeSeriesCarousel', 520)" aria-label="Scroll series right" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
+                </div>
+              </div>
+            </div>
+            <div id="homeSeriesCarousel" class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth">
+              ${seriesShelf.map(item => `<div class="shrink-0 w-36 sm:w-44">${renderMediaCard(item)}</div>`).join('')}
+            </div>
+          </section>
+        ` : ''}
+
         <section>
-          <div class="flex items-center gap-3 mb-3">
-            <h2 class="text-lg sm:text-xl font-semibold">Only on</h2>
-            <select onchange="state.selectedNetwork=this.value;renderView()" class="bg-[#19191b] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium text-white">
-              ${networks.map(n => `<option value="${n}" ${state.selectedNetwork===n?'selected':''}>${n}</option>`).join('')}
-            </select>
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div class="flex items-center gap-3">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">By network</h2>
+              <select onchange="state.selectedNetwork=this.value;renderView()" class="h-8 bg-[#19191b] border border-white/[0.08] rounded-lg px-3 text-xs font-medium text-[#ededed]">
+                ${networks.map(n => `<option value="${n}" ${state.selectedNetwork===n?'selected':''}>${n}</option>`).join('')}
+              </select>
+            </div>
+            <button onclick="switchView('series')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">Explore catalog</button>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5">
-            ${filteredNetCatalog.map(item =>renderMediaCard(item)).join('')}
+            ${(state.selectedNetwork === 'All' ? filteredNetCatalog.slice(0, 12) : filteredNetCatalog).map(item =>renderMediaCard(item)).join('')}
           </div>
         </section>
       `;
@@ -5351,12 +5478,12 @@
             <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
             <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border border-white/[0.08] text-[10px] font-semibold text-[#a1a1a6]">${badgeLabel}</span>
             <div class="absolute top-2 right-2 flex items-center gap-1">
-              <button onclick="event.stopPropagation(); openDetailsById('${itemId}', true)" class="w-6 h-6 rounded-full bg-black/75 hover:bg-[#232325] text-white text-[11px] font-medium flex items-center justify-center" title="Details">ℹ</button>
-              <button onclick="removeFromContinueWatching('${itemId}', event)" class="w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 text-white text-[11px] font-medium flex items-center justify-center" title="Remove from Continue Watching">${uiIcon('x')}</button>
+              <button onclick="event.stopPropagation(); openDetailsById('${itemId}', true)" class="w-7 h-7 rounded-md bg-[#0f0f10]/85 hover:bg-[#232325] text-[#ededed] flex items-center justify-center" title="Details" aria-label="Details">${uiIcon('info')}</button>
+              <button onclick="removeFromContinueWatching('${itemId}', event)" class="w-7 h-7 rounded-md bg-[#0f0f10]/85 hover:bg-[#e5484d] text-[#ededed] flex items-center justify-center" title="Remove from Continue Watching" aria-label="Remove">${uiIcon('x')}</button>
             </div>
             <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-              <span class="px-2.5 py-1 rounded-lg btn-primary text-[11px] font-semibold shadow">▶ ${resumeLabel}</span>
-              <span class="text-[10px] font-mono text-[#ededed] bg-black/70 px-1.5 py-0.5 rounded">${pct}%</span>
+              <span class="px-2.5 h-7 rounded-md btn-primary text-xs font-medium inline-flex items-center gap-1.5">${uiIcon('play')}<span>${resumeLabel}</span></span>
+              <span class="text-[11px] font-mono tabular-nums text-[#ededed] bg-[#0f0f10]/85 px-1.5 py-0.5 rounded">${pct}%</span>
             </div>
             <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-[#232325]/90">
               <div class="h-full btn-primary" style="width:${pct}%"></div>
