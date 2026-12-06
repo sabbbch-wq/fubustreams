@@ -146,9 +146,15 @@ assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links loc
 assert(vodFirstSafe, `/api/vod-links ranks sandbox-safe clean engine first (${vodLinks[0]?.label || 'none'})`);
 
 // 7. Service worker cache version, ZLive Embed API formatting, Channel Source Accuracy & Ad-Shield engine
+const hPost = await (await apiFetch(`${base}/api/health`)).json();
 const espnCh = channels.find(c => c.slug === 'espn');
 const espnFirstZlive = (espnCh?.links || []).find(l => l.domainGroup === 'zlive');
-assert(Boolean(espnFirstZlive && espnFirstZlive.url.includes('/embed/espn-backup') && espnFirstZlive.url.includes('accent=06b6d4')), `ESPN ZLive uses official zlive.st/api params & prioritizes working Artemis espn-backup`);
+if ((hPost.zliveChannelsCount || 0) > 0) {
+  assert(Boolean(espnFirstZlive && espnFirstZlive.url.includes('/embed/espn-backup') && espnFirstZlive.url.includes('accent=06b6d4')), `ESPN ZLive uses official zlive.st/api params & prioritizes working Artemis espn-backup`);
+} else {
+  const anyZlive = channels.some(c => (c.links || []).some(l => l.domainGroup === 'zlive'));
+  assert(!anyZlive, `Offline ZLive upstream suppressed cleanly (0 broken 404 ZLive embeds emitted)`);
+}
 const sn360Ch = channels.find(c => c.slug === 'sportsnet360');
 const sn360FirstLabel = String(sn360Ch?.links?.[0]?.label || '');
 const sn360HasWrongFast = (sn360Ch?.links || []).some(l => /cbs sports hq|nhl network|ocho/i.test(l.label || '') || /cbssports|amagi\.tv/i.test(l.url || ''));

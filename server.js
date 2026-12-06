@@ -601,7 +601,8 @@ app.use(express.static(staticDir));
 // Active DaddyLive mirror domains (ordered by verified reachability)
 const DL_MIRRORS = [
   'https://thedaddy.li',
-  'https://thedaddy.pk'
+  'https://thedaddy.pk',
+  'https://dlhd.pk'
 ];
 const DEFAULT_DL_EMBED_BASE = 'https://dembed.st/premiumtv/daddy.php';
 let sportsScheduleCache = {
@@ -652,7 +653,7 @@ const VERIFIED_CHANNELS = [
     id: '338', slug: 'tnt', name: 'TNT', category: 'Sports',
     badge: 'TNT', color: '#e11d48', accent: '#881337',
     aliases: ['tnt usa', 'tnt'],
-    m3uKeys: ['tnt'],
+    m3uKeys: ['tnt usa'],
     zliveSlugs: ['auto-tnt', 'auto-tnt-sports-1'],
     verifiedHls: []
   },
@@ -805,7 +806,7 @@ const VERIFIED_CHANNELS = [
     id: '54', slug: 'fox', name: 'FOX', category: 'Entertainment',
     badge: 'FOX', color: '#0f172a', accent: '#3b82f6',
     aliases: ['fox usa', 'wnyw'],
-    m3uKeys: ['fox'],
+    m3uKeys: ['fox usa', 'fox 4 live'],
     zliveSlugs: ['fox8', 'auto-fox'],
     verifiedHls: []
   },
@@ -849,7 +850,7 @@ const VERIFIED_CHANNELS = [
     id: '339', slug: 'cartoonnetwork', name: 'Cartoon Network', category: 'Kids & Family',
     badge: 'CN', color: '#0f172a', accent: '#ec4899',
     aliases: ['cartoon network', 'cartoon network usa', 'cn'],
-    m3uKeys: ['cartoon network'],
+    m3uKeys: ['cartoon network usa'],
     zliveSlugs: ['cartoonnetwork-us-east', 'auto-cartoon-network'],
     verifiedHls: [
       { label: 'Cartoon Network US (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023160/tooneast/noslate/VIDEO_3_1928000.m3u8' },
@@ -888,7 +889,8 @@ const VERIFIED_CHANNELS = [
     zliveSlugs: ['adult-swim-test'],
     verifiedHls: [
       { label: 'Adult Swim West (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023185/aswest/noslate/VIDEO_1_5128000.m3u8' },
-      { label: 'Cartoon Network US (Backup HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023160/tooneast/noslate/VIDEO_3_1928000.m3u8' }
+      { label: 'Adult Swim East (Backup HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023183/aseast/noslate/VIDEO_1_5128000.m3u8' },
+      { label: 'Cartoon Network US (HLS Fallback)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023160/tooneast/noslate/VIDEO_3_1928000.m3u8' }
     ]
   },
 
@@ -975,7 +977,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['cnn usa', 'cnn'],
     m3uKeys: ['cnn'],
     zliveSlugs: ['cnn-usa', 'auto-cnn'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'CNN Live HD (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/cnn/index.m3u8' }
+    ]
   },
   {
     id: '309', slug: 'cnbc', name: 'CNBC', category: 'News',
@@ -995,8 +999,9 @@ const VERIFIED_CHANNELS = [
     m3uKeys: ['fox news radio', 'fox news'],
     zliveSlugs: ['auto-fox-news'],
     verifiedHls: [
-      { label: 'Fox News Live (Direct HLS)', url: 'https://radiovid.foxnews.com/hls/live/661547/RADIOVID/index.m3u8' },
-      { label: 'FOX 4 Live 1080p (Backup HLS)', url: 'https://amg00488-foxdigital-fox4dallaskdfw-vizious-g5zvc.amagi.tv/playlist/amg00488-foxdigital-fox4dallaskdfw-vizious/playlist.m3u8' }
+      { label: 'Fox News 1080p (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/foxnews/index.m3u8' },
+      { label: 'Fox News Live (Backup HLS)', url: 'https://radiovid.foxnews.com/hls/live/661547/RADIOVID/index.m3u8' },
+      { label: 'FOX 4 Live 1080p (HLS Fallback)', url: 'https://amg00488-foxdigital-fox4dallaskdfw-vizious-g5zvc.amagi.tv/playlist/amg00488-foxdigital-fox4dallaskdfw-vizious/playlist.m3u8' }
     ]
   },
 
@@ -1042,7 +1047,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['nfl network', 'nfl network usa'],
     m3uKeys: ['nfl network'],
     zliveSlugs: ['auto-nfl-network'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'NFL Network HD (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/nfl/index.m3u8' }
+    ]
   },
   {
     id: '667', slug: 'nflredzone', name: 'NFL RedZone', category: 'Sports',
@@ -1082,7 +1089,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['golf channel usa', 'golf channel'],
     m3uKeys: ['golf channel'],
     zliveSlugs: ['auto-golf-channel'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'Golf Channel HD (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/golfchannel/index.m3u8' }
+    ]
   },
   {
     id: '40', slug: 'tennis', name: 'Tennis Channel', category: 'Sports',
@@ -1186,7 +1195,7 @@ const VERIFIED_CHANNELS = [
     id: '602', slug: 'ctv', name: 'CTV Canada', category: 'Canada',
     badge: 'CTV', color: '#1d4ed8', accent: '#10b981',
     aliases: ['ctv canada', 'ctv ca', 'ctv'],
-    m3uKeys: ['ctv'],
+    m3uKeys: ['ctv canada'],
     zliveSlugs: [],
     verifiedHls: []
   },
@@ -1198,7 +1207,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['msnbc', 'msnbc usa'],
     m3uKeys: ['msnbc'],
     zliveSlugs: [],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'MSNBC Live (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/msnbc/index.m3u8' }
+    ]
   },
   {
     id: '349', slug: 'bbcnews', name: 'BBC News', category: 'News',
@@ -1275,7 +1286,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['syfy usa', 'syfy'],
     m3uKeys: ['syfy'],
     zliveSlugs: ['auto-syfy'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'Syfy US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_SYFY/index.m3u8' }
+    ]
   },
   {
     id: '310', slug: 'comedycentral', name: 'Comedy Central', category: 'Entertainment',
@@ -1283,7 +1296,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['comedy central', 'comedy central usa'],
     m3uKeys: ['comedy central'],
     zliveSlugs: ['auto-comedy-central'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'Comedy Central US (Direct HLS)', url: 'http://23.237.104.27:8080/USA_COMEDY_CENTRAL/index.m3u8' }
+    ]
   },
   {
     id: '334', slug: 'paramount', name: 'Paramount Network', category: 'Entertainment',
@@ -1291,7 +1306,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['paramount network', 'paramount'],
     m3uKeys: ['paramount network'],
     zliveSlugs: [],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'Paramount Network US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_PARAMOUNT_NETWORK/index.m3u8' }
+    ]
   },
   {
     id: '302', slug: 'ae', name: 'A&E', category: 'Entertainment',
@@ -1313,7 +1330,7 @@ const VERIFIED_CHANNELS = [
     id: '341', slug: 'trutv', name: 'truTV', category: 'Entertainment',
     badge: 'TRUTV', color: '#059669', accent: '#10b981',
     aliases: ['trutv usa', 'trutv'],
-    m3uKeys: ['trutv'],
+    m3uKeys: [],
     zliveSlugs: ['auto-trutv'],
     verifiedHls: []
   },
@@ -1341,7 +1358,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['discovery channel', 'discovery usa'],
     m3uKeys: ['discovery channel'],
     zliveSlugs: ['auto-discovery-channel'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'Discovery Channel US (Direct HLS)', url: 'http://23.237.104.27:8080/USA_DISCOVERY/index.m3u8' }
+    ]
   },
   {
     id: '322', slug: 'history', name: 'History Channel', category: 'Lifestyle',
@@ -1365,7 +1384,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['animal planet', 'animal planet usa'],
     m3uKeys: ['animal planet'],
     zliveSlugs: ['auto-animal-planet'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'Animal Planet US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_ANIMAL_PLANET/index.m3u8' }
+    ]
   },
 
   // Movies & Premium
@@ -1391,7 +1412,10 @@ const VERIFIED_CHANNELS = [
     aliases: ['starz', 'starz usa'],
     m3uKeys: ['starz'],
     zliveSlugs: ['auto-starz', 'auto-starz-cinema'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'Starz West US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_STARZ_WEST/index.m3u8' },
+      { label: 'Starz Comedy US (Backup HLS)', url: 'http://23.237.104.106:8080/USA_STARZ_COMEDY/index.m3u8' }
+    ]
   },
   {
     id: '374', slug: 'cinemax', name: 'Cinemax', category: 'Movies & Drama',
@@ -1399,7 +1423,10 @@ const VERIFIED_CHANNELS = [
     aliases: ['cinemax usa', 'cinemax'],
     m3uKeys: ['cinemax'],
     zliveSlugs: [],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'Cinemax West US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_CINEMAX_WEST/index.m3u8' },
+      { label: 'Cinemax Hits US (Backup HLS)', url: 'http://23.237.104.106:8080/USA_MOREMAX/index.m3u8' }
+    ]
   },
   {
     id: '644', slug: 'tcm', name: 'TCM', category: 'Movies & Drama',
@@ -1407,7 +1434,10 @@ const VERIFIED_CHANNELS = [
     aliases: ['tcm usa', 'turner classic movies', 'tcm'],
     m3uKeys: ['tcm'],
     zliveSlugs: [],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'TCM East 1080p (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023186/tcmeast/noslate/VIDEO_1_5128000.m3u8' },
+      { label: 'TCM West 1080p (Backup HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023187/tcmwest/noslate/VIDEO_1_5128000.m3u8' }
+    ]
   },
 
   // Kids & Music
@@ -1425,7 +1455,10 @@ const VERIFIED_CHANNELS = [
     aliases: ['mtv usa', 'mtv'],
     m3uKeys: ['mtv usa'],
     zliveSlugs: ['auto-mtv'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'MTV US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_MTV/index.m3u8' },
+      { label: 'MTV Live HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_MTV_LIVE/index.m3u8' }
+    ]
   },
   {
     id: '344', slug: 'vh1', name: 'VH1', category: 'Music',
@@ -1433,7 +1466,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['vh1 usa', 'vh1'],
     m3uKeys: ['vh1 usa'],
     zliveSlugs: ['vh1-usa'],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'VH1 US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_VH1/index.m3u8' }
+    ]
   },
   {
     id: '647', slug: 'cmt', name: 'CMT', category: 'Music',
@@ -1441,7 +1476,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['cmt usa', 'cmt'],
     m3uKeys: ['cmt usa'],
     zliveSlugs: [],
-    verifiedHls: []
+    verifiedHls: [
+      { label: 'CMT US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_CMT/index.m3u8' }
+    ]
   }
 ];
 
@@ -2240,6 +2277,10 @@ function isNonEnglishRegion(rawTitle) {
   return /\b(brazil|brasil|colombia|argentina|chile|peru|mexico|poland|hungary|czech|italy|germany|france|turkiye|turkey|arabic|vietnam|india|asia|bulgaria|romania|croatia|netherlands|espanol|latino|latam|dk|no|br|de|es|fr|it|se)\b/i.test(rawTitle);
 }
 
+function isBadCommunityStreamUrl(streamUrl = '') {
+  return /\/slate\/|zhongying|kanal_|calabasas|186\.33\.57\.100|31\.148\.5\.241|103\.255\.250\.188|212\.5\.144\.156|stream\.mcquack\.net|aynascope\.net|stream\.cammonitorplus\.net|109\.104\.153\.220|45\.153\.24\.78|168\.228\.44\.241|cache0\.wonvt\.st|cbsnews\.akamaized\.net\/hls\/live\/2020607/i.test(streamUrl);
+}
+
 // Multi-Source Public HLS Directory (IPTV-Org US/CA/Sports/Entertainment/Kids/Cooking + Free-TV)
 async function syncFamelackHls() {
   const now = Date.now();
@@ -2275,12 +2316,12 @@ async function syncFamelackHls() {
           rawTitle = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : '';
           currentTitle = cleanM3uName(rawTitle);
         } else if (line.startsWith('http') && line.includes('.m3u8') && currentTitle) {
-          if (isNonEnglishRegion(rawTitle)) {
+          const streamUrl = line.trim();
+          if (isNonEnglishRegion(rawTitle) || isBadCommunityStreamUrl(streamUrl)) {
             currentTitle = '';
             rawTitle = '';
             continue;
           }
-          const streamUrl = line.trim();
           if (!map[currentTitle]) map[currentTitle] = [];
           if (map[currentTitle].length < 3 && !map[currentTitle].includes(streamUrl)) {
             map[currentTitle].push(streamUrl);
@@ -2302,6 +2343,9 @@ async function syncFamelackHls() {
 async function syncZliveDirectory() {
   const now = Date.now();
   if (now - zliveCache.updatedAt < 1000 * 60 * 30 && zliveCache.count > 0) {
+    return zliveCache;
+  }
+  if (zliveCache.attemptedAt && now - zliveCache.attemptedAt < 1000 * 60 * 10 && zliveCache.count === 0) {
     return zliveCache;
   }
   return coalesceInFlight('syncZliveDirectory', async () => {
@@ -2331,11 +2375,12 @@ async function syncZliveDirectory() {
         }
       }
       if (Object.keys(fresh).length > 10) {
-        zliveCache = { updatedAt: now, map: fresh, count: Object.keys(fresh).length };
+        zliveCache = { updatedAt: now, attemptedAt: now, map: fresh, count: Object.keys(fresh).length };
         return zliveCache;
       }
     } catch (_) {}
   }
+  zliveCache = { updatedAt: 0, attemptedAt: now, map: {}, count: 0 };
   return zliveCache;
   });
 }
@@ -2494,22 +2539,20 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
     });
   });
 
-  // 2. ZLive verified Artemis (non-auto) embeds via official https://zlive.st/api spec (ad-free, sandbox-safe HD!)
+  // 2. ZLive verified embeds via official manifest (skip when ZLive upstream is offline so 404 embeds never stall playback)
   const zSlugs = channelObj.zliveSlugs || [];
   const artemisZlive = [];
   const autoZlive = [];
-  zSlugs.forEach((zSlug) => {
-    const key = zSlug.toLowerCase();
-    const entry = zliveMap[key];
-    // Only use channels confirmed live in zlive.st/embed/manifest.json (fallback to formatted URL only if manifest fetch temporarily failed)
-    const manifestLoaded = Object.keys(zliveMap).length > 10;
-    if (manifestLoaded && !entry) return;
-    const isArtemis = entry ? entry.isArtemis : !key.startsWith('auto-');
-    const zUrl = entry?.url || formatZliveEmbedUrl(`${ZLIVE_MIRRORS[0]}/embed/${zSlug}`);
-    const obj = { entry, zUrl, isArtemis };
-    if (isArtemis) artemisZlive.push(obj);
-    else autoZlive.push(obj);
-  });
+  if (Object.keys(zliveMap).length > 10) {
+    zSlugs.forEach((zSlug) => {
+      const key = zSlug.toLowerCase();
+      const entry = zliveMap[key];
+      if (!entry || !entry.url) return;
+      const obj = { entry, zUrl: entry.url, isArtemis: Boolean(entry.isArtemis) };
+      if (obj.isArtemis) artemisZlive.push(obj);
+      else autoZlive.push(obj);
+    });
+  }
 
   artemisZlive.forEach((z, idx) => {
     links.push({
