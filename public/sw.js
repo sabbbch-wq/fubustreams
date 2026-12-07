@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fubustreams-shell-v33';
+const CACHE_NAME = 'fubustreams-shell-v34';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
@@ -40,25 +40,35 @@ self.addEventListener('fetch', (event) => {
           if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
           return res;
         }).catch(() => cached);
+        event.waitUntil(netPromise.catch(() => {}));
         return cached || netPromise;
       })
     );
     return;
   }
 
-  // Strictly bypass auth, admin, live streams, and dynamic JSON API endpoints
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/stream/')) return;
+  // Strictly bypass auth, admin, live streams, dynamic JSON APIs, and URLs with query params (never cache ?invite= codes!)
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/stream/') || url.search) return;
 
-  // Network-first with instant offline cache fallback for the app shell
+  // Network-first with 6s timeout and offline cache fallback (only fall back to '/' on document navigations)
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 6000);
   event.respondWith(
-    fetch(req)
+    fetch(req, { signal: controller.signal })
       .then((res) => {
+        clearTimeout(timeoutId);
         if (res && res.ok && res.type === 'basic') {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {}));
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')))
+      .catch(() => {
+        clearTimeout(timeoutId);
+        return caches.match(req).then((cached) => {
+          if (cached) return cached;
+          return req.mode === 'navigate' ? caches.match('/') : Response.error();
+        });
+      })
   );
 });

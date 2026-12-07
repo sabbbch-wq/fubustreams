@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.1', `/api/health version is v21.1 (got ${h.version})`);
+assert(h.version === '21.2', `/api/health version is v21.2 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -163,10 +163,25 @@ const tsn4Ch = channels.find(c => c.slug === 'tsn4');
 const tsn4First = tsn4Ch?.links?.[0];
 assert(Boolean(tsn4First && !/ocho|nhl network/i.test(tsn4First.label || '')), `TSN 4 Source #1 is authentic TSN 4 (not TSN The Ocho/NHL FAST): "${tsn4First?.label || 'none'}"`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v33'), `/sw.js updated to fubustreams-shell-v33`);
+assert(swTxt.includes('fubustreams-shell-v34') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v34 & skips query-param caching`);
 assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
 const sfHead = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/')}`);
 assert(sfHead.headers.get('x-fubu-shield-version') === '2.0', `/api/stream-frame emits X-Fubu-Shield-Version: 2.0`);
+
+// 7b. Hardening regression checks (array query-param safety, stream-health URL guard, hls-player postMessage mute, frontend Voice/Cast sanity)
+const arrParamRes = await apiFetch(`${base}/api/hls-proxy?url=https://a.invalid&url=https://b.invalid`);
+assert(arrParamRes.status === 400, `/api/hls-proxy safely rejects duplicate array ?url= params (HTTP ${arrParamRes.status})`);
+const badHealthRep = await apiFetch(`${base}/api/stream-health/report`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ url: 'http://127.0.0.1/evil.m3u8', ok: false })
+});
+assert(badHealthRep.status === 403, `/api/stream-health/report rejects private host URLs (HTTP ${badHealthRep.status})`);
+const hlsPlTxt = await (await apiFetch(`${base}/api/hls-player?src=${encodeURIComponent('https://cdn.example.com/a.m3u8')}`)).text();
+assert(hlsPlTxt.includes('fubu_mv_mute') && hlsPlTxt.includes('pagehide'), `/api/hls-player supports zero-teardown fubu_mv_mute & pagehide cleanup`);
+const indexHtmlTxt = await (await fetch(`${base}/`)).text();
+assert(!indexHtmlTxt.includes("classList.add('',") && !indexHtmlTxt.includes("classList.remove('',"), `index.html has zero empty-token classList Voice Search crash`);
+assert(indexHtmlTxt.includes('toggleMultiViewSolo') && indexHtmlTxt.includes('updateSpotlightInPlace'), `index.html includes zero-teardown MultiView Solo & in-place Spotlight updates`);
 
 // 8. EPG timezone + linear broadcast + daypart guard (must honor tz=America/Toronto, never stamp future 'pre' NFL games, ESPN+, or impossible overnight/wrong-day titles)
 const epgRes = await apiFetch(`${base}/api/epg?tz=${encodeURIComponent('America/Toronto')}`);

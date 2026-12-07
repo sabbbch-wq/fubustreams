@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const zlib = require('zlib');
 const crypto = require('crypto');
-const { Readable } = require('stream');
+const { Readable, pipeline } = require('stream');
 const compression = require('compression');
 const helmet = require('helmet');
 const { LRUCache } = require('lru-cache');
@@ -18,15 +18,72 @@ let QRCode = null;
 try { QRCode = require('qrcode'); } catch (_) {}
 
 const app = express();
+// Express 4 async safety: automatically forward rejected promises from async middleware/routes to Express error handler
+for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
+  const orig = app[method].bind(app);
+  app[method] = function (...args) {
+    const wrapped = args.map((arg) => {
+      if (typeof arg === 'function' && arg.constructor?.name === 'AsyncFunction' && arg.length <= 3) {
+        return function asyncRouteGuard(req, res, next) {
+          Promise.resolve(arg(req, res, next)).catch(next);
+        };
+      }
+      return arg;
+    });
+    return orig(...wrapped);
+  };
+}
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.1';
+const APP_VERSION = '21.2';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
-const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || 'fubu-local-dev-secret-change-in-prod').trim();
+const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || crypto.randomBytes(32).toString('hex')).trim();
 const SERVER_EXTERNAL_PROXY = (process.env.FUBU_EXTERNAL_PROXY || '').trim();
 const SESSION_COOKIE_NAME = 'fubu_session';
+
+// Bounded response readers + async gzip decompression (prevents OOM & gzip-bomb event-loop blocks)
+async function readBoundedBuffer(response, maxBytes = 2 * 1024 * 1024) {
+  const cl = Number(response.headers?.get('content-length') || 0);
+  if (cl > maxBytes) throw new Error(`Response exceeded ${Math.round(maxBytes / 1024)}KB limit`);
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const buf = Buffer.from(await response.arrayBuffer());
+    if (buf.length > maxBytes) throw new Error(`Response exceeded ${Math.round(maxBytes / 1024)}KB limit`);
+    return buf;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error(`Response exceeded ${Math.round(maxBytes / 1024)}KB limit`);
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    try { reader.releaseLock(); } catch (_) {}
+  }
+  return Buffer.concat(chunks, total);
+}
+
+async function readBoundedText(response, maxBytes = 2 * 1024 * 1024) {
+  return (await readBoundedBuffer(response, maxBytes)).toString('utf8');
+}
+
+function gunzipBounded(buf, maxOutputLength = 25 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    zlib.gunzip(buf, { maxOutputLength }, (err, out) => {
+      if (err) return reject(err);
+      resolve(out);
+    });
+  });
+}
 
 // Helmet HTTP security headers + Permissions-Policy + Server-Timing telemetry (Fastify/Helmet pattern)
 app.use(helmet({
@@ -71,8 +128,12 @@ app.use(compression({
   }
 }));
 
-app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+// Apply CORS on public streaming/catalog routes only (never wildcard-expose admin/auth routes)
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/admin') || req.path.startsWith('/api/auth')) return next();
+  return cors()(req, res, next);
+});
+app.use(express.json({ limit: '1mb' }));
 
 // Generous multi-user rate limiters (protects shared friends & family endpoints from loops/abuse)
 const syncLimiter = rateLimit({
@@ -87,9 +148,32 @@ const castLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false
 });
+const proxyLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 600,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
+const apiReadLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 180,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
+const healthReportLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
 app.use('/api/cloud-sync', syncLimiter);
 app.use('/api/parse-m3u', syncLimiter);
 app.use('/api/tv-pair', castLimiter);
+app.use('/api/hls-proxy', proxyLimiter);
+app.use('/api/stream-frame', apiReadLimiter);
+app.use('/api/search-shows', apiReadLimiter);
+app.use('/api/epg', apiReadLimiter);
+app.use('/api/stream-health', healthReportLimiter);
 
 const authRedeemLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -339,8 +423,8 @@ function isAdminAuthorized(req) {
   if (session?.role === 'owner') return true;
   const headerKey = String(req.headers['x-admin-key'] || '').trim();
   if (ADMIN_KEY && headerKey && timingSafeStrEqual(headerKey, ADMIN_KEY)) return true;
-  // On unlocked localhost dev with no ADMIN_KEY configured, allow local admin testing
-  if (!ACCESS_GATE_ENABLED && !ADMIN_KEY && !process.env.VERCEL) return true;
+  // On unlocked localhost dev with no ADMIN_KEY configured, allow local admin testing (never on Vercel or Render)
+  if (!ACCESS_GATE_ENABLED && !ADMIN_KEY && !process.env.VERCEL && !process.env.RENDER) return true;
   return false;
 }
 
@@ -1490,17 +1574,17 @@ let liveDirectoryCache = { updatedAt: 0, map: {}, activeDomain: DL_MIRRORS[0] };
 let zliveCache = { updatedAt: 0, map: {}, count: 0 };
 let famelackHlsCache = { updatedAt: 0, streams: {} };
 
-// Background Stream Health Prefetch & Self-Healing Mirror Ranker
-const streamHealthCache = new Map();
+// Background Stream Health Prefetch & Self-Healing Mirror Ranker (bounded LRU cache)
+const streamHealthCache = new LRUCache({ max: 500, ttl: 30 * 60 * 1000 });
 let streamHealthState = { running: false, lastRunAt: 0, healthyCount: 0, totalCount: 0, avgLatencyMs: 0 };
 
 // Lightweight on-demand HEAD probe with Range-GET fallback for CloudFront/MediaTailor CDNs that reject HEAD (404/403/405)
 async function probeHlsHealth(url) {
   const started = Date.now();
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
     const r = await fetch(url, {
       method: 'HEAD',
       signal: controller.signal,
@@ -1519,12 +1603,12 @@ async function probeHlsHealth(url) {
           redirect: 'follow',
           headers: { 'User-Agent': ua, 'Range': 'bytes=0-127' }
         });
-        clearTimeout(t2);
         if (r2.ok) {
-          const text = await r2.text();
+          const text = await readBoundedText(r2, 4096);
           ok = text.trimStart().startsWith('#EXTM3U');
         }
       } catch (_) {
+      } finally {
         clearTimeout(t2);
       }
     }
@@ -1537,6 +1621,8 @@ async function probeHlsHealth(url) {
     };
   } catch (_) {
     return { ok: false, status: 'degraded', latencyMs: 9999, checkedAt: Date.now() };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -1873,7 +1959,7 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
 
 // Zero-Bandwidth Manifest-Only HLS Rewriter (NEVER pipes heavy .ts/.m4s/.aac video bytes through Vercel!)
 app.get('/api/hls-proxy', async (req, res) => {
-  const targetUrl = req.query.url;
+  const targetUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
   const isLivePipe = req.query.live === '1';
   let extProxy = '';
   if (typeof req.query.extProxy === 'string' && /^https?:\/\//i.test(req.query.extProxy.trim())) {
@@ -1909,15 +1995,15 @@ app.get('/api/hls-proxy', async (req, res) => {
   if ((isBinaryMediaSegmentUrl(targetUrl) && !allowHttpMixedContentBridge) || (isLivePipe && process.env.VERCEL)) {
     const dest = extProxy ? formatExternalProxyUrl(extProxy, targetUrl) : targetUrl;
     res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
-    res.setHeader('Cache-Control', 'public, max-age=30');
+    setApiCacheControl(res, 'public, max-age=30', 30);
     return res.redirect(302, dest);
   }
 
   // Plain-HTTP Mixed-Content HTTPS bridge for live .ts/.m4s/.aac segments (strictly http:// & non-private hosts only)
   if (allowHttpMixedContentBridge && isBinaryMediaSegmentUrl(targetUrl)) {
+    const mcCtrl = new AbortController();
+    const mcTimer = setTimeout(() => mcCtrl.abort(), 12000);
     try {
-      const mcCtrl = new AbortController();
-      const mcTimer = setTimeout(() => mcCtrl.abort(), 12000);
       const mcRes = await fetch(targetUrl, {
         signal: mcCtrl.signal,
         redirect: 'follow',
@@ -1926,7 +2012,6 @@ app.get('/api/hls-proxy', async (req, res) => {
           'Accept': '*/*'
         }
       });
-      clearTimeout(mcTimer);
       if (!mcRes.ok) {
         return res.status(mcRes.status).send(`Upstream HTTP ${mcRes.status}`);
       }
@@ -1941,13 +2026,17 @@ app.get('/api/hls-proxy', async (req, res) => {
       if (mcRes.body) {
         const nodeStream = Readable.fromWeb(mcRes.body);
         req.on('close', () => nodeStream.destroy());
-        return nodeStream.pipe(res);
+        pipeline(nodeStream, res, () => {});
+        return;
       }
       const buf = Buffer.from(await mcRes.arrayBuffer());
       return res.send(buf);
     } catch (err) {
-      return res.status(502).send(`Mixed-content segment error: ${err.message}`);
+      if (!res.headersSent) return res.status(502).send(`Mixed-content segment error: ${err.message}`);
+    } finally {
+      clearTimeout(mcTimer);
     }
+    return;
   }
 
   const cacheKey = `${targetUrl}::${extProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}`;
@@ -1965,9 +2054,9 @@ app.get('/api/hls-proxy', async (req, res) => {
     hlsCacheStats.misses++;
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), isLivePipe ? 20000 : 10000);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), isLivePipe ? 20000 : 10000);
     const upstream = await fetch(targetUrl, {
       signal: controller.signal,
       redirect: 'follow',
@@ -1976,13 +2065,16 @@ app.get('/api/hls-proxy', async (req, res) => {
         'Accept': '*/*'
       }
     });
-    clearTimeout(timer);
 
     if (!upstream.ok) {
       return res.status(upstream.status).send(`Upstream HTTP ${upstream.status}`);
     }
 
     const finalUrl = upstream.url || targetUrl;
+    const finalHost = (() => { try { return new URL(finalUrl).hostname; } catch (_) { return parsed.hostname; } })();
+    if (isBlockedPrivateHost(finalHost)) {
+      return res.status(403).send('Forbidden redirect host');
+    }
     const lowerFinal = finalUrl.toLowerCase();
     const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
     const looksLikeM3u8 =
@@ -1999,7 +2091,8 @@ app.get('/api/hls-proxy', async (req, res) => {
       if (upstream.body) {
         const nodeStream = Readable.fromWeb(upstream.body);
         req.on('close', () => nodeStream.destroy());
-        return nodeStream.pipe(res);
+        pipeline(nodeStream, res, () => {});
+        return;
       }
     }
 
@@ -2133,14 +2226,16 @@ app.get('/api/hls-proxy', async (req, res) => {
     res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
     return res.redirect(302, directDest);
   } catch (err) {
-    return res.status(502).send(`Stream manifest error: ${err.message}`);
+    if (!res.headersSent) return res.status(502).send(`Stream manifest error: ${err.message}`);
+  } finally {
+    clearTimeout(timer);
   }
 });
 
-// Resilient HLS iframe player (used by 4-Cam MultiView) with full hls.js error recovery + Data Saver quality cap
+// Resilient HLS iframe player (used by 4-Cam MultiView) with full hls.js error recovery, mid-stream stall guard & instant postMessage mute
 app.get('/api/hls-player', (req, res) => {
-  const src = req.query.src || '';
-  const fallbacks = req.query.fallbacks ? String(req.query.fallbacks).split('|').filter(Boolean) : [];
+  const src = typeof req.query.src === 'string' ? req.query.src : '';
+  const fallbacks = typeof req.query.fallbacks === 'string' ? req.query.fallbacks.split('|').filter(Boolean) : [];
   const sources = [src, ...fallbacks].filter(Boolean);
   const muted = req.query.muted === '1';
   const maxQuality = /^(480|720)$/.test(String(req.query.maxQuality || '')) ? Number(req.query.maxQuality) : 0;
@@ -2162,7 +2257,14 @@ app.get('/api/hls-player', (req, res) => {
       const statusEl = document.getElementById('status');
       const sources = ${safeJsonForScript(sources)};
       const maxQuality = ${maxQuality};
-      let idx = 0, hls = null, netRetries = 0, mediaRetries = 0, watchdog = null;
+      let idx = 0, hls = null, netRetries = 0, mediaRetries = 0, watchdog = null, stallTimer = null, retryTimer = null, stableTimer = null;
+
+      function clearTimers() {
+        clearTimeout(watchdog); watchdog = null;
+        clearTimeout(stallTimer); stallTimer = null;
+        clearTimeout(retryTimer); retryTimer = null;
+        clearTimeout(stableTimer); stableTimer = null;
+      }
 
       function setStatus(msg, autoHide) {
         statusEl.textContent = msg;
@@ -2180,8 +2282,25 @@ app.get('/api/hls-player', (req, res) => {
         }
       }
 
+      // Allow parent 4-Cam MultiView to toggle Solo Audio cleanly without destroying & reloading iframes
+      window.addEventListener('message', (ev) => {
+        if (ev.origin !== window.location.origin) return;
+        const d = ev.data || {};
+        if (d.type === 'fubu_mv_mute') {
+          v.muted = Boolean(d.muted);
+          if (!v.muted && v.paused) tryPlay();
+        }
+      });
+
+      function cleanupPlayer() {
+        clearTimers();
+        if (hls) { try { hls.destroy(); } catch (_) {} hls = null; }
+      }
+      window.addEventListener('pagehide', cleanupPlayer);
+      window.addEventListener('beforeunload', cleanupPlayer);
+
       function nextSource() {
-        clearTimeout(watchdog);
+        clearTimers();
         if (idx + 1 < sources.length) {
           idx++;
           loadCurrent();
@@ -2191,7 +2310,7 @@ app.get('/api/hls-player', (req, res) => {
       }
 
       function loadCurrent() {
-        clearTimeout(watchdog);
+        clearTimers();
         netRetries = 0; mediaRetries = 0;
         const url = sources[idx];
         if (!url) return setStatus('No stream source', false);
@@ -2202,7 +2321,22 @@ app.get('/api/hls-player', (req, res) => {
           if (v.readyState < 2) nextSource();
         }, 8000);
 
-        v.onplaying = () => { clearTimeout(watchdog); setStatus('LIVE', true); };
+        v.onplaying = () => {
+          clearTimeout(watchdog);
+          clearTimeout(stallTimer);
+          setStatus('LIVE', true);
+          clearTimeout(stableTimer);
+          stableTimer = setTimeout(() => { netRetries = 0; mediaRetries = 0; }, 15000);
+        };
+        v.onwaiting = () => {
+          clearTimeout(stallTimer);
+          stallTimer = setTimeout(() => {
+            if (hls && !v.paused) {
+              setStatus('Re-syncing live edge...', false);
+              try { hls.startLoad(); } catch (_) {}
+            }
+          }, 12000);
+        };
 
         if (window.Hls && Hls.isSupported()) {
           hls = new Hls({
@@ -2239,7 +2373,8 @@ app.get('/api/hls-player', (req, res) => {
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries < 2) {
               netRetries++;
               setStatus('Recovering network (' + netRetries + '/2)...', false);
-              setTimeout(() => hls && hls.startLoad(), 700 * netRetries);
+              clearTimeout(retryTimer);
+              retryTimer = setTimeout(() => hls && hls.startLoad(), 700 * netRetries);
             } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 2) {
               mediaRetries++;
               setStatus('Recovering media (' + mediaRetries + '/2)...', false);
@@ -2483,10 +2618,12 @@ function findMatchingHlsList(channelObj, hlsMap) {
 
 app.get('/api/stream-frame', async (req, res) => {
   res.setHeader('X-Fubu-Shield-Version', '2.0');
-  const targetUrl = req.query.url;
+  const targetUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
   if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
     return res.status(400).send('Invalid stream URL');
   }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const parsed = new URL(targetUrl);
     if (isBlockedPrivateHost(parsed.hostname)) {
@@ -2494,14 +2631,20 @@ app.get('/api/stream-frame', async (req, res) => {
     }
     const origin = parsed.origin;
     const upstream = await fetch(targetUrl, {
+      signal: controller.signal,
+      redirect: 'follow',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
         'Referer': `${origin}/`,
         'Origin': origin
       }
     });
+    const finalHost = (() => { try { return new URL(upstream.url || targetUrl).hostname; } catch (_) { return parsed.hostname; } })();
+    if (isBlockedPrivateHost(finalHost)) {
+      return res.status(403).send('Forbidden redirect host');
+    }
     if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
-    const rawHtml = await upstream.text();
+    const rawHtml = await readBoundedText(upstream, 2 * 1024 * 1024);
     const { html, strippedCount } = cleanStreamHtml(rawHtml, origin);
     res.removeHeader('X-Frame-Options');
     res.removeHeader('Content-Security-Policy');
@@ -2514,6 +2657,8 @@ app.get('/api/stream-frame', async (req, res) => {
       <p style="font-size:13px;max-width:420px;color:#94a3b8;margin-bottom:16px">Switch to <b>Direct HLS</b> or <b>ZLive HD</b> in the Sources panel, or open the stream directly in a new tab.</p>
       <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" style="background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:13px">↗ Open Direct Stream</a>
     </body></html>`);
+  } finally {
+    clearTimeout(timer);
   }
 });
 
@@ -2664,12 +2809,20 @@ app.get('/api/stream-health', async (req, res) => {
 
 app.post('/api/stream-health/report', (req, res) => {
   const { url, ok = false } = req.body || {};
-  if (!url || typeof url !== 'string') return res.status(400).json({ error: 'Missing url' });
-  const prev = streamHealthCache.get(url) || {};
+  if (!url || typeof url !== 'string' || url.length > 2048 || !/^https?:\/\//i.test(url.trim())) {
+    return res.status(400).json({ error: 'Invalid stream url' });
+  }
+  let parsed;
+  try { parsed = new URL(url.trim()); } catch (_) { return res.status(400).json({ error: 'Malformed url' }); }
+  if (isBlockedPrivateHost(parsed.hostname)) {
+    return res.status(403).json({ error: 'Forbidden host' });
+  }
+  const cleanUrl = parsed.href;
+  const prev = streamHealthCache.get(cleanUrl) || {};
   if (ok) {
-    streamHealthCache.set(url, { ...prev, ok: true, status: 'fast', clientDegradedUntil: 0, checkedAt: Date.now() });
+    streamHealthCache.set(cleanUrl, { ...prev, ok: true, status: 'fast', clientDegradedUntil: 0, checkedAt: Date.now() });
   } else {
-    streamHealthCache.set(url, {
+    streamHealthCache.set(cleanUrl, {
       ...prev,
       ok: false,
       status: 'degraded',
@@ -2774,14 +2927,22 @@ app.post('/api/parse-m3u', async (req, res) => {
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 9000);
-      const upstream = await fetch(cleanUrl, {
-        signal: controller.signal,
-        redirect: 'follow',
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
-      });
-      clearTimeout(timer);
+      let upstream;
+      try {
+        upstream = await fetch(cleanUrl, {
+          signal: controller.signal,
+          redirect: 'follow',
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+      const finalHost = (() => { try { return new URL(upstream.url || cleanUrl).hostname; } catch (_) { return parsedUrl.hostname; } })();
+      if (isBlockedPrivateHost(finalHost)) {
+        return res.status(403).json({ error: 'Private/local redirect hosts are not allowed' });
+      }
       if (!upstream.ok) return res.status(502).json({ error: `Upstream returned HTTP ${upstream.status}` });
-      rawText = await upstream.text();
+      rawText = await readBoundedText(upstream, 5 * 1024 * 1024);
 
       // If the URL itself is a direct HLS media playlist (.m3u8 with #EXT-X-TARGETDURATION / #EXT-X-STREAM-INF), return it as 1 playable custom channel!
       const isDirectHls = rawText.includes('#EXT-X-TARGETDURATION') || rawText.includes('#EXT-X-STREAM-INF');
@@ -2841,7 +3002,7 @@ function resolveBroadcastChannel(broadcast, defaultCh) {
   if (bLinear.includes('sportsnet west')) return getChannelBySlug('sn-west');
   if (bLinear.includes('sportsnet one')) return getChannelBySlug('sportsnet1');
   if (bLinear.includes('sportsnet 360')) return getChannelBySlug('sportsnet360');
-  if (bLinear.includes('sportsnet') || bLinear.includes('sn ')) return getChannelBySlug('sportsnet');
+  if (bLinear.includes('sportsnet') || /\bsn\b/.test(bLinear)) return getChannelBySlug('sportsnet');
   if (bLinear.includes('tsn5') || bLinear.includes('tsn 5')) return getChannelBySlug('tsn5');
   if (bLinear.includes('tsn4') || bLinear.includes('tsn 4')) return getChannelBySlug('tsn4');
   if (bLinear.includes('tsn3') || bLinear.includes('tsn 3')) return getChannelBySlug('tsn3');
@@ -2856,14 +3017,15 @@ function resolveBroadcastChannel(broadcast, defaultCh) {
   return defaultCh;
 }
 
-// Live Per-Game Sports Schedule Scraper (4-min cache)
+// Live Per-Game Sports Schedule Scraper (4-min cache + 2-min failure backoff + in-flight coalescing)
 async function syncSportsGameSchedule() {
   const now = Date.now();
-  const needSchedule = (now - sportsScheduleCache.updatedAt > 4 * 60 * 1000) || sportsScheduleCache.events.length === 0;
-  if (!needSchedule) return sportsScheduleCache;
+  const ttlMs = sportsScheduleCache.events.length > 0 ? 4 * 60 * 1000 : 2 * 60 * 1000;
+  if (now - sportsScheduleCache.updatedAt < ttlMs) return sportsScheduleCache;
 
-  const jobs = [];
-  if (needSchedule) {
+  return coalesceInFlight('sports-schedule', async () => {
+    const startTs = Date.now();
+    const jobs = [];
     jobs.push((async () => {
       const page = await fetchFromActiveMirror('/');
       if (!page || !page.text) return;
@@ -2904,7 +3066,6 @@ async function syncSportsGameSchedule() {
       if (parsed.length > 0) {
         sportsScheduleCache.events = parsed;
         sportsScheduleCache.redzone = redzone;
-        sportsScheduleCache.updatedAt = now;
       }
     })().catch(() => {}));
 
@@ -2912,33 +3073,37 @@ async function syncSportsGameSchedule() {
     jobs.push((async () => {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 3500);
-      const r = await fetch('https://sportsonline.st/prog.txt', {
-        signal: ctrl.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-      });
-      clearTimeout(t);
-      if (!r.ok) return;
-      const txt = await r.text();
-      const soEvents = [];
-      for (const line of txt.split(/\r?\n/)) {
-        if (!line.includes('|') || !/https?:\/\//.test(line)) continue;
-        const [metaPart, urlPart] = line.split('|');
-        const url = (urlPart || '').trim().match(/https?:\/\/\S+/)?.[0];
-        if (!url) continue;
-        const lower = (metaPart || '').toLowerCase();
-        let sport = null;
-        if (/\bnfl\b/.test(lower)) sport = 'NFL FOOTBALL';
-        else if (/\bnba\b/.test(lower)) sport = 'NBA BASKETBALL';
-        else if (/\bnhl\b/.test(lower)) sport = 'NHL HOCKEY';
-        if (!sport) continue;
-        soEvents.push({ sport, lowerTitle: lower, url });
+      try {
+        const r = await fetch('https://sportsonline.st/prog.txt', {
+          signal: ctrl.signal,
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+        });
+        if (!r.ok) return;
+        const txt = await readBoundedText(r, 1024 * 1024);
+        const soEvents = [];
+        for (const line of txt.split(/\r?\n/)) {
+          if (!line.includes('|') || !/https?:\/\//.test(line)) continue;
+          const [metaPart, urlPart] = line.split('|');
+          const url = (urlPart || '').trim().match(/https?:\/\/\S+/)?.[0];
+          if (!url) continue;
+          const lower = (metaPart || '').toLowerCase();
+          let sport = null;
+          if (/\bnfl\b/.test(lower)) sport = 'NFL FOOTBALL';
+          else if (/\bnba\b/.test(lower)) sport = 'NBA BASKETBALL';
+          else if (/\bnhl\b/.test(lower)) sport = 'NHL HOCKEY';
+          if (!sport) continue;
+          soEvents.push({ sport, lowerTitle: lower, url });
+        }
+        if (soEvents.length > 0) sportsScheduleCache.sportsonline = soEvents;
+      } finally {
+        clearTimeout(t);
       }
-      if (soEvents.length > 0) sportsScheduleCache.sportsonline = soEvents;
     })().catch(() => {}));
-  }
 
-  await Promise.all(jobs);
-  return sportsScheduleCache;
+    await Promise.all(jobs);
+    sportsScheduleCache.updatedAt = startTs;
+    return sportsScheduleCache;
+  });
 }
 
 function getSportsTeamTokens(shortName, fullName) {
@@ -3034,8 +3199,9 @@ function findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems = [], 
   }
   // 2. Also check the ESPN-reported broadcast ONLY when the game's actual broadcast string explicitly names that network (never defaultCh fallbacks like Prime Video)
   const bLower = String(broadcastStr || '').toLowerCase();
+  const bLinear = bLower.replace(/\bespn\s*\+|\bespn\s+plus\b/g, ' ');
   const explicitMatch =
-    (targetCh?.slug === 'espn' && /\bespn\b/.test(bLower) && !/\bespn\+|espn2|espnu/.test(bLower)) ||
+    (targetCh?.slug === 'espn' && /\bespn\b/.test(bLinear) && !/\bespn\s*2\b|\bespn2\b|\bespn\s*u\b|\bespnu\b/.test(bLinear)) ||
     (targetCh?.slug === 'espn2' && /\bespn\s*2\b|\bespn2\b/.test(bLower)) ||
     (targetCh?.slug === 'espnu' && /\bespn\s*u\b|\bespnu\b/.test(bLower)) ||
     (targetCh?.slug === 'nbatv' && /\bnba\s*tv\b/.test(bLower)) ||
@@ -3305,132 +3471,140 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
   return { links, verifiedFeed: directBroadcastHls[0]?.label || (isStreamingExclusive ? `${broadcastStr} (Pre-Game)` : targetCh.name), matchVerified: false };
 }
 
+// Shared cached ESPN NBA/NHL/NFL scoreboards (30s TTL + in-flight coalescing shared by /api/sports & /api/epg)
+const ESPN_LEAGUE_CONFIGS = [
+  { sport: 'NBA BASKETBALL', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
+  { sport: 'NHL HOCKEY', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
+  { sport: 'NFL FOOTBALL', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' }
+];
+let espnScoreboardsCache = { updatedAt: 0, leagues: [] };
+
+async function fetchEspnScoreboards() {
+  const now = Date.now();
+  if (now - espnScoreboardsCache.updatedAt < 30 * 1000 && espnScoreboardsCache.leagues.length > 0) {
+    return espnScoreboardsCache.leagues;
+  }
+  return coalesceInFlight('espn-scoreboards', async () => {
+    const results = await Promise.all(ESPN_LEAGUE_CONFIGS.map(async (lg) => {
+      const data = await fetchJsonWithRetry(lg.url, { timeoutMs: 3500, retries: 0 });
+      return { ...lg, events: Array.isArray(data?.events) ? data.events : [] };
+    }));
+    espnScoreboardsCache = { updatedAt: Date.now(), leagues: results };
+    return results;
+  });
+}
+
 app.get('/api/sports', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
-  const [{ map, activeDomain }, hlsMap, zlive, sportsSched] = await Promise.all([
+  const [{ map, activeDomain }, hlsMap, zlive, sportsSched, espnLeagues] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
     syncZliveDirectory(),
-    syncSportsGameSchedule()
+    syncSportsGameSchedule(),
+    fetchEspnScoreboards()
   ]);
 
   const espnCh = getChannelBySlug('espn');
-  const tntCh = getChannelBySlug('tnt');
-  const nbaCh = getChannelBySlug('nbatv');
-  const tsnCh = getChannelBySlug('tsn1');
-
-  const leagues = [
-    { sport: 'NBA BASKETBALL', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultCh: nbaCh },
-    { sport: 'NHL HOCKEY', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultCh: tsnCh },
-    { sport: 'NFL FOOTBALL', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultCh: espnCh }
-  ];
-
+  const redzoneCh = getChannelBySlug('nflredzone') || espnCh;
   const liveEvents = [];
 
-  await Promise.all(leagues.map(async (lg) => {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
-      const r = await fetch(lg.url, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!r.ok) return;
-      const data = await r.json();
-      for (const ev of data.events || []) {
-        const comp = ev.competitions?.[0];
-        if (!comp) continue;
-        const statusState = ev.status?.type?.state || 'pre';
-        if (statusState === 'post') continue;
+  for (const lg of espnLeagues) {
+    const defaultCh = getChannelBySlug(lg.defaultSlug) || espnCh;
+    for (const ev of lg.events || []) {
+      const comp = ev.competitions?.[0];
+      if (!comp) continue;
+      const statusState = ev.status?.type?.state || 'pre';
+      if (statusState === 'post') continue;
 
-        const away = comp.competitors?.find(c => c.homeAway === 'away');
-        const home = comp.competitors?.find(c => c.homeAway === 'home');
-        const awayName = away?.team?.shortDisplayName || away?.team?.abbreviation || 'Away';
-        const homeName = home?.team?.shortDisplayName || home?.team?.abbreviation || 'Home';
-        const awayFull = away?.team?.displayName || awayName;
-        const homeFull = home?.team?.displayName || homeName;
-        const awayScore = away?.score || '0';
-        const homeScore = home?.score || '0';
-        const broadcastNames = (comp.broadcasts || []).flatMap(b => b.names || []);
-        const broadcast = broadcastNames[0] || lg.defaultCh.name;
+      const away = comp.competitors?.find(c => c.homeAway === 'away');
+      const home = comp.competitors?.find(c => c.homeAway === 'home');
+      const awayName = away?.team?.shortDisplayName || away?.team?.abbreviation || 'Away';
+      const homeName = home?.team?.shortDisplayName || home?.team?.abbreviation || 'Home';
+      const awayFull = away?.team?.displayName || awayName;
+      const homeFull = home?.team?.displayName || homeName;
+      const awayScore = away?.score || '0';
+      const homeScore = home?.score || '0';
+      const broadcastNames = (comp.broadcasts || []).flatMap(b => b.names || []);
+      const broadcast = broadcastNames[0] || defaultCh.name;
 
-        const targetCh = resolveBroadcastChannel(broadcastNames.join(' '), lg.defaultCh);
-        const exactId = resolveExactChannelId(targetCh, map);
-        const hlsItems = findMatchingHlsList(targetCh, hlsMap);
-        const matchedSched = matchSportsScheduleEvent(lg.sport, awayName, awayFull, homeName, homeFull, sportsSched.events);
-        const soMatch = matchSportsScheduleEvent(lg.sport, awayName, awayFull, homeName, homeFull, sportsSched.sportsonline);
-        const gameStreamInfo = buildSportsGameLinks(
-          matchedSched,
-          targetCh,
-          exactId,
-          activeDomain,
-          sportsSched.embedBase,
-          hlsItems,
-          zlive.map,
-          soMatch,
-          hlsMap,
-          broadcastNames.join(' '),
-          statusState === 'in'
-        );
+      const targetCh = resolveBroadcastChannel(broadcastNames.join(' '), defaultCh);
+      const exactId = resolveExactChannelId(targetCh, map);
+      const hlsItems = findMatchingHlsList(targetCh, hlsMap);
+      const matchedSched = matchSportsScheduleEvent(lg.sport, awayName, awayFull, homeName, homeFull, sportsSched.events);
+      const soMatch = matchSportsScheduleEvent(lg.sport, awayName, awayFull, homeName, homeFull, sportsSched.sportsonline);
+      const gameStreamInfo = buildSportsGameLinks(
+        matchedSched,
+        targetCh,
+        exactId,
+        activeDomain,
+        sportsSched.embedBase,
+        hlsItems,
+        zlive.map,
+        soMatch,
+        hlsMap,
+        broadcastNames.join(' '),
+        statusState === 'in'
+      );
 
-        const periodNum = Number(ev.status?.period || 0);
-        const shortDetail = ev.status?.type?.shortDetail || 'Today';
-        const aScoreNum = Number(awayScore) || 0;
-        const hScoreNum = Number(homeScore) || 0;
-        const scoreDiff = Math.abs(aScoreNum - hScoreNum);
-        const isOvertime = statusState === 'in' && (
-          (lg.sport === 'NHL HOCKEY' && periodNum >= 4) ||
-          (lg.sport !== 'NHL HOCKEY' && periodNum >= 5) ||
-          /\bOT\b|overtime|shootout/i.test(shortDetail)
-        );
-        const isCloseLate = statusState === 'in' && (
-          isOvertime ||
-          (lg.sport === 'NBA BASKETBALL' && periodNum >= 4 && scoreDiff <= 3) ||
-          (lg.sport === 'NFL FOOTBALL' && periodNum >= 4 && scoreDiff <= 8) ||
-          (lg.sport === 'NHL HOCKEY' && periodNum >= 3 && scoreDiff <= 1)
-        );
+      const periodNum = Number(ev.status?.period || 0);
+      const shortDetail = ev.status?.type?.shortDetail || 'Today';
+      const aScoreNum = Number(awayScore) || 0;
+      const hScoreNum = Number(homeScore) || 0;
+      const scoreDiff = Math.abs(aScoreNum - hScoreNum);
+      const isOvertime = statusState === 'in' && (
+        (lg.sport === 'NHL HOCKEY' && periodNum >= 4) ||
+        (lg.sport !== 'NHL HOCKEY' && periodNum >= 5) ||
+        /\bOT\b|overtime|shootout/i.test(shortDetail)
+      );
+      const isCloseLate = statusState === 'in' && (
+        isOvertime ||
+        (lg.sport === 'NBA BASKETBALL' && periodNum >= 4 && scoreDiff <= 3) ||
+        (lg.sport === 'NFL FOOTBALL' && periodNum >= 4 && scoreDiff <= 8) ||
+        (lg.sport === 'NHL HOCKEY' && periodNum >= 3 && scoreDiff <= 1)
+      );
 
-        liveEvents.push({
-          id: String(ev.id),
-          state: statusState,
-          isLive: statusState === 'in',
-          period: periodNum,
-          displayClock: ev.status?.displayClock || '',
-          awayTeam: awayName,
-          homeTeam: homeName,
-          awayAbbr: away?.team?.abbreviation || awayName.slice(0, 3).toUpperCase(),
-          homeAbbr: home?.team?.abbreviation || homeName.slice(0, 3).toUpperCase(),
-          awayLogo: away?.team?.logo || '',
-          homeLogo: home?.team?.logo || '',
-          awayRecord: away?.records?.[0]?.summary || '',
-          homeRecord: home?.records?.[0]?.summary || '',
-          awayLinescores: Array.isArray(away?.linescores) ? away.linescores.map(l => Number(l.value ?? l.displayValue ?? 0)) : [],
-          homeLinescores: Array.isArray(home?.linescores) ? home.linescores.map(l => Number(l.value ?? l.displayValue ?? 0)) : [],
-          venue: comp.venue?.fullName || '',
-          awayScore: aScoreNum,
-          homeScore: hScoreNum,
-          scoreDiff,
-          isOvertime,
-          isCloseLate,
-          sport: lg.sport,
-          network: broadcast,
-          channelSlug: targetCh.slug,
-          matchVerified: gameStreamInfo.matchVerified,
-          verifiedFeed: gameStreamInfo.verifiedFeed,
-          time: shortDetail,
-          title: `${awayName} @ ${homeName}`,
-          score: statusState === 'in' ? `${away?.team?.abbreviation} ${awayScore} - ${homeScore} ${home?.team?.abbreviation}` : shortDetail,
-          links: gameStreamInfo.links
-        });
-      }
-    } catch (_) {}
-  }));
+      liveEvents.push({
+        id: String(ev.id),
+        state: statusState,
+        isLive: statusState === 'in',
+        period: periodNum,
+        displayClock: ev.status?.displayClock || '',
+        awayTeam: awayName,
+        homeTeam: homeName,
+        awayAbbr: away?.team?.abbreviation || awayName.slice(0, 3).toUpperCase(),
+        homeAbbr: home?.team?.abbreviation || homeName.slice(0, 3).toUpperCase(),
+        awayLogo: away?.team?.logo || '',
+        homeLogo: home?.team?.logo || '',
+        awayRecord: away?.records?.[0]?.summary || '',
+        homeRecord: home?.records?.[0]?.summary || '',
+        awayLinescores: Array.isArray(away?.linescores) ? away.linescores.map(l => Number(l.value ?? l.displayValue ?? 0)) : [],
+        homeLinescores: Array.isArray(home?.linescores) ? home.linescores.map(l => Number(l.value ?? l.displayValue ?? 0)) : [],
+        venue: comp.venue?.fullName || '',
+        awayScore: aScoreNum,
+        homeScore: hScoreNum,
+        scoreDiff,
+        isOvertime,
+        isCloseLate,
+        sport: lg.sport,
+        network: broadcast,
+        channelSlug: targetCh.slug,
+        matchVerified: gameStreamInfo.matchVerified,
+        verifiedFeed: gameStreamInfo.verifiedFeed,
+        time: shortDetail,
+        title: `${awayName} @ ${homeName}`,
+        score: statusState === 'in' ? `${away?.team?.abbreviation} ${awayScore} - ${homeScore} ${home?.team?.abbreviation}` : shortDetail,
+        links: gameStreamInfo.links
+      });
+    }
+  }
 
   // Include live NFL RedZone whip-around coverage whenever it is on today's live sports schedule
   if (sportsSched.redzone && sportsSched.redzone.channels.length > 0) {
     const anyLiveNfl = liveEvents.some(e => e.sport === 'NFL FOOTBALL' && e.isLive);
     const rzStreamInfo = buildSportsGameLinks(
       sportsSched.redzone,
-      espnCh,
-      '667',
+      redzoneCh,
+      resolveExactChannelId(redzoneCh, map) || '667',
       activeDomain,
       sportsSched.embedBase,
       [],
@@ -3460,7 +3634,7 @@ app.get('/api/sports', async (req, res) => {
       isCloseLate: false,
       sport: 'NFL FOOTBALL',
       network: 'NFL RedZone',
-      channelSlug: 'espn',
+      channelSlug: 'nflredzone',
       matchVerified: true,
       verifiedFeed: 'NFL RedZone',
       time: anyLiveNfl ? 'LIVE • Whip-Around' : 'Sunday 1:00 PM ET',
@@ -3545,7 +3719,7 @@ const VERIFIED_MOVIES = [
 ];
 
 let hydratedCatalogCache = { items: null, updatedAt: 0, complete: false };
-const episodesCache = new Map();
+const episodesCache = new LRUCache({ max: 200, ttl: 6 * 60 * 60 * 1000 });
 
 function stripHtml(text) {
   return String(text || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -3557,12 +3731,12 @@ function normalizeTitle(str) {
 
 async function fetchJsonWithRetry(url, { timeoutMs = 5000, retries = 1 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
       const r = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'Fubustreams/11.1', 'Accept': 'application/json' }
+        headers: { 'User-Agent': 'Fubustreams/21.2', 'Accept': 'application/json' }
       });
       clearTimeout(timer);
       if (r.status === 429 && attempt < retries) {
@@ -3572,6 +3746,7 @@ async function fetchJsonWithRetry(url, { timeoutMs = 5000, retries = 1 } = {}) {
       if (!r.ok) return null;
       return await r.json();
     } catch (_) {
+      clearTimeout(timer);
       if (attempt < retries) {
         await new Promise(resolve => setTimeout(resolve, 400));
         continue;
@@ -3608,53 +3783,57 @@ function formatTvmazeShow(show, seed = null) {
   };
 }
 
-// Rate-limit-safe batched hydration so ALL 25/25 TV shows load reliably with zero TVMaze 429 drops
+// Rate-limit-safe batched hydration so ALL 25/25 TV shows load reliably with zero TVMaze 429 drops (6h TTL + coalesced)
 app.get('/api/catalog', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=60, s-maxage=120, stale-while-revalidate=600', 60);
   const now = Date.now();
-  if (hydratedCatalogCache.items && (hydratedCatalogCache.complete || now - hydratedCatalogCache.updatedAt < 60 * 1000)) {
+  const maxAgeMs = hydratedCatalogCache.complete ? 6 * 60 * 60 * 1000 : 60 * 1000;
+  if (hydratedCatalogCache.items && now - hydratedCatalogCache.updatedAt < maxAgeMs) {
     return res.json({ items: hydratedCatalogCache.items });
   }
 
-  const hydratedShows = [];
-  let hydratedCount = 0;
-  const BATCH_SIZE = 5;
+  const allItems = await coalesceInFlight('catalog-hydrate', async () => {
+    const hydratedShows = [];
+    let hydratedCount = 0;
+    const BATCH_SIZE = 5;
 
-  for (let i = 0; i < SHOW_SEEDS.length; i += BATCH_SIZE) {
-    const batch = SHOW_SEEDS.slice(i, i + BATCH_SIZE);
-    const batchResults = await Promise.all(batch.map(async (seed) => {
-      let exact = null;
-      if (seed.mazeId) {
-        exact = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${seed.mazeId}`, { timeoutMs: 5000, retries: 2 });
-      }
-      if (!exact && seed.imdbId) {
-        exact = await fetchJsonWithRetry(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(seed.imdbId)}`, { timeoutMs: 5000, retries: 1 });
-      }
-      if (!exact) {
-        const results = await fetchJsonWithRetry(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(seed.query)}`, { timeoutMs: 5000, retries: 1 });
-        exact = (results || []).find(item => {
-          const s = item.show;
-          const nameMatch = normalizeTitle(s.name) === normalizeTitle(seed.query);
-          const yearMatch = s.premiered && Math.abs(Number(s.premiered.slice(0, 4)) - seed.year) <= 1;
-          return nameMatch && yearMatch;
-        })?.show || (results || []).find(item => item.show.externals?.imdb === seed.imdbId)?.show || results?.[0]?.show;
-      }
+    for (let i = 0; i < SHOW_SEEDS.length; i += BATCH_SIZE) {
+      const batch = SHOW_SEEDS.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.all(batch.map(async (seed) => {
+        let exact = null;
+        if (seed.mazeId) {
+          exact = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${seed.mazeId}`, { timeoutMs: 5000, retries: 2 });
+        }
+        if (!exact && seed.imdbId) {
+          exact = await fetchJsonWithRetry(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(seed.imdbId)}`, { timeoutMs: 5000, retries: 1 });
+        }
+        if (!exact) {
+          const results = await fetchJsonWithRetry(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(seed.query)}`, { timeoutMs: 5000, retries: 1 });
+          exact = (results || []).find(item => {
+            const s = item.show;
+            const nameMatch = normalizeTitle(s.name) === normalizeTitle(seed.query);
+            const yearMatch = s.premiered && Math.abs(Number(s.premiered.slice(0, 4)) - seed.year) <= 1;
+            return nameMatch && yearMatch;
+          })?.show || (results || []).find(item => item.show.externals?.imdb === seed.imdbId)?.show || results?.[0]?.show;
+        }
 
-      if (exact) hydratedCount++;
-      return formatTvmazeShow(exact, seed);
-    }));
-    hydratedShows.push(...batchResults);
-    if (i + BATCH_SIZE < SHOW_SEEDS.length) {
-      await new Promise(resolve => setTimeout(resolve, 160));
+        if (exact) hydratedCount++;
+        return formatTvmazeShow(exact, seed);
+      }));
+      hydratedShows.push(...batchResults);
+      if (i + BATCH_SIZE < SHOW_SEEDS.length) {
+        await new Promise(resolve => setTimeout(resolve, 160));
+      }
     }
-  }
 
-  const allItems = [...hydratedShows, ...VERIFIED_MOVIES];
-  hydratedCatalogCache = {
-    items: allItems,
-    updatedAt: now,
-    complete: hydratedCount === SHOW_SEEDS.length
-  };
+    const items = [...hydratedShows, ...VERIFIED_MOVIES];
+    hydratedCatalogCache = {
+      items,
+      updatedAt: Date.now(),
+      complete: hydratedCount === SHOW_SEEDS.length
+    };
+    return items;
+  });
   res.json({ items: allItems });
 });
 
@@ -3801,8 +3980,8 @@ app.get('/api/search-shows', async (req, res) => {
     byKey.set(titleKey, entry);
   };
 
-  // 1. Seed matches from our verified catalog (guarantees tmdbId + mazeId + imdbId)
-  const catalogItems = hydratedCatalogCache.items || VERIFIED_MOVIES;
+  // 1. Seed matches from our verified catalog (guarantees tmdbId + mazeId + imdbId even before catalog hydration completes)
+  const catalogItems = hydratedCatalogCache.items || [...SHOW_SEEDS.map(s => formatTvmazeShow(null, s)), ...VERIFIED_MOVIES];
   for (const item of catalogItems) {
     if (normalizeTitle(item.title).includes(qNorm)) {
       upsertResult({ ...item });
@@ -3862,7 +4041,7 @@ app.get('/api/search-shows', async (req, res) => {
   res.json({ results: list.slice(0, 24) });
 });
 
-const imdbToTmdbCache = new Map();
+const imdbToTmdbCache = new LRUCache({ max: 1000, ttl: 24 * 60 * 60 * 1000 });
 
 async function resolveTmdbFromCinemeta(imdbId, isTv) {
   if (!imdbId || !String(imdbId).startsWith('tt')) return '';
@@ -4290,11 +4469,11 @@ function getDateIsoInTimeZone(ms, timeZone = 'America/New_York') {
   }
 }
 
-// Hybrid Cloud Storage (Vercel Private Blob in Production + Local Disk Fallback on Localhost)
+// Hybrid Cloud Storage (Vercel Private Blob in Production + Async Atomic Local Disk Fallback)
 const localStorePath = process.env.VERCEL
   ? path.join(os.tmpdir(), 'fubustreams-store.json')
   : path.join(__dirname, '.fubustreams-store.json');
-const memKvStore = new Map();
+const memKvStore = new LRUCache({ max: 2000, ttl: 30 * 24 * 60 * 60 * 1000 });
 
 function loadLocalStoreMap() {
   try {
@@ -4306,12 +4485,34 @@ function loadLocalStoreMap() {
 }
 loadLocalStoreMap();
 
-function persistLocalStore() {
+let persistTimer = null;
+let persistInFlight = false;
+let persistPending = false;
+async function flushLocalStoreAsync() {
+  if (persistInFlight) { persistPending = true; return; }
+  persistInFlight = true;
   try {
     const obj = {};
     for (const [k, v] of memKvStore.entries()) obj[k] = v;
-    fs.writeFileSync(localStorePath, JSON.stringify(obj), 'utf8');
-  } catch (_) {}
+    const tmpPath = `${localStorePath}.${process.pid}.tmp`;
+    await fs.promises.writeFile(tmpPath, JSON.stringify(obj), 'utf8');
+    await fs.promises.rename(tmpPath, localStorePath);
+  } catch (_) {
+  } finally {
+    persistInFlight = false;
+    if (persistPending) {
+      persistPending = false;
+      flushLocalStoreAsync().catch(() => {});
+    }
+  }
+}
+
+function persistLocalStore() {
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    flushLocalStoreAsync().catch(() => {});
+  }, 250);
 }
 
 async function readStreamToString(stream) {
@@ -4395,7 +4596,14 @@ app.post('/api/cloud-sync', async (req, res) => {
   }
   let cleanPin = String(pin || '').replace(/\D/g, '');
   if (!/^\d{6}$/.test(cleanPin)) {
-    cleanPin = String(crypto.randomInt(100000, 999999));
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const candidate = String(crypto.randomInt(100000, 1000000));
+      if (!memKvStore.has(`sync-${candidate}`)) {
+        cleanPin = candidate;
+        break;
+      }
+    }
+    if (!/^\d{6}$/.test(cleanPin)) cleanPin = String(crypto.randomInt(100000, 1000000));
   }
   const record = {
     pin: cleanPin,
@@ -4457,6 +4665,9 @@ app.post('/api/tv-pair/:code/send', async (req, res) => {
   if (!/^\d{4}$/.test(code)) return res.status(400).json({ error: 'Enter a valid 4-digit TV Pairing Code' });
   const { type = '', payload = {}, senderName = 'Phone Remote' } = req.body || {};
   if (!type) return res.status(400).json({ error: 'Missing remote command type' });
+  if (JSON.stringify(payload || {}).length > 16384) {
+    return res.status(413).json({ error: 'Remote command payload too large' });
+  }
 
   const existing = (await kvGet(`tv-${code}`)) || { code, tvName: 'Paired TV', seq: 0 };
   const nextSeq = (Number(existing.seq) || 0) + 1;
@@ -4567,7 +4778,7 @@ const TVMAZE_NETWORK_TO_SLUG = {
 };
 
 let realEpgCache = { updatedAt: 0, bySlug: {}, sourceCount: 0 };
-const xmltvCache = new Map();
+const xmltvCache = new LRUCache({ max: 40, ttl: 30 * 60 * 1000 });
 
 async function syncRealBroadcastSchedule() {
   const nowMs = Date.now();
@@ -4579,52 +4790,54 @@ async function syncRealBroadcastSchedule() {
   ) {
     return realEpgCache.bySlug;
   }
-  // Fetch BOTH US/CA Eastern today AND tomorrow so late-night broadcasts (10 PM–1 AM ET) never drop at UTC midnight!
-  const easternTomorrow = getDateIsoInTimeZone(nowMs + 24 * 60 * 60 * 1000, 'America/New_York');
-  const [usToday, caToday, usNext, caNext] = await Promise.all([
-    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=US&date=${easternToday}`, { timeoutMs: 3500, retries: 0 }),
-    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=CA&date=${easternToday}`, { timeoutMs: 3500, retries: 0 }),
-    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=US&date=${easternTomorrow}`, { timeoutMs: 3500, retries: 0 }),
-    fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=CA&date=${easternTomorrow}`, { timeoutMs: 3500, retries: 0 })
-  ]);
-  const bySlug = {};
-  const seenKeys = new Set();
-  let count = 0;
-  for (const ep of [
-    ...(Array.isArray(usToday) ? usToday : []),
-    ...(Array.isArray(caToday) ? caToday : []),
-    ...(Array.isArray(usNext) ? usNext : []),
-    ...(Array.isArray(caNext) ? caNext : [])
-  ]) {
-    const netName = (ep.show?.network?.name || '').toLowerCase().trim();
-    const slug = TVMAZE_NETWORK_TO_SLUG[netName];
-    if (!slug) continue;
-    const startMs = ep.airstamp ? Date.parse(ep.airstamp) : NaN;
-    if (!Number.isFinite(startMs)) continue;
-    const durMins = Number(ep.runtime || ep.show?.averageRuntime || 60);
-    const endMs = startMs + durMins * 60000;
-    const showName = ep.show?.name || 'Live Broadcast';
-    const epTitle = ep.name && ep.name !== showName ? `${showName}: ${ep.name}` : showName;
-    const dedupKey = `${slug}|${startMs}|${epTitle}`;
-    if (seenKeys.has(dedupKey)) continue;
-    seenKeys.add(dedupKey);
-    if (!bySlug[slug]) bySlug[slug] = [];
-    bySlug[slug].push({
-      title: epTitle,
-      desc: stripHtml(ep.summary || ep.show?.summary || '').slice(0, 140),
-      startMs,
-      endMs,
-      source: 'live-tv-guide'
-    });
-    count++;
-  }
-  for (const slug of Object.keys(bySlug)) {
-    bySlug[slug].sort((a, b) => a.startMs - b.startMs);
-  }
-  if (count > 0) {
-    realEpgCache = { updatedAt: nowMs, dateKey: easternToday, bySlug, sourceCount: count };
-  }
-  return realEpgCache.bySlug;
+  return coalesceInFlight(`real-epg:${easternToday}`, async () => {
+    // Fetch BOTH US/CA Eastern today AND tomorrow so late-night broadcasts (10 PM–1 AM ET) never drop at UTC midnight!
+    const easternTomorrow = getDateIsoInTimeZone(nowMs + 24 * 60 * 60 * 1000, 'America/New_York');
+    const [usToday, caToday, usNext, caNext] = await Promise.all([
+      fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=US&date=${easternToday}`, { timeoutMs: 3500, retries: 0 }),
+      fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=CA&date=${easternToday}`, { timeoutMs: 3500, retries: 0 }),
+      fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=US&date=${easternTomorrow}`, { timeoutMs: 3500, retries: 0 }),
+      fetchJsonWithRetry(`https://api.tvmaze.com/schedule?country=CA&date=${easternTomorrow}`, { timeoutMs: 3500, retries: 0 })
+    ]);
+    const bySlug = {};
+    const seenKeys = new Set();
+    let count = 0;
+    for (const ep of [
+      ...(Array.isArray(usToday) ? usToday : []),
+      ...(Array.isArray(caToday) ? caToday : []),
+      ...(Array.isArray(usNext) ? usNext : []),
+      ...(Array.isArray(caNext) ? caNext : [])
+    ]) {
+      const netName = (ep.show?.network?.name || '').toLowerCase().trim();
+      const slug = TVMAZE_NETWORK_TO_SLUG[netName];
+      if (!slug) continue;
+      const startMs = ep.airstamp ? Date.parse(ep.airstamp) : NaN;
+      if (!Number.isFinite(startMs)) continue;
+      const durMins = Number(ep.runtime || ep.show?.averageRuntime || 60);
+      const endMs = startMs + durMins * 60000;
+      const showName = ep.show?.name || 'Live Broadcast';
+      const epTitle = ep.name && ep.name !== showName ? `${showName}: ${ep.name}` : showName;
+      const dedupKey = `${slug}|${startMs}|${epTitle}`;
+      if (seenKeys.has(dedupKey)) continue;
+      seenKeys.add(dedupKey);
+      if (!bySlug[slug]) bySlug[slug] = [];
+      bySlug[slug].push({
+        title: epTitle,
+        desc: stripHtml(ep.summary || ep.show?.summary || '').slice(0, 140),
+        startMs,
+        endMs,
+        source: 'live-tv-guide'
+      });
+      count++;
+    }
+    for (const slug of Object.keys(bySlug)) {
+      bySlug[slug].sort((a, b) => a.startMs - b.startMs);
+    }
+    if (count > 0) {
+      realEpgCache = { updatedAt: Date.now(), dateKey: easternToday, bySlug, sourceCount: count };
+    }
+    return realEpgCache.bySlug;
+  });
 }
 
 function parseXmltvDate(str) {
@@ -4643,63 +4856,69 @@ async function fetchXmltvGuide(xmltvUrl) {
   const cached = xmltvCache.get(cleanUrl);
   if (cached && Date.now() - cached.updatedAt < 30 * 60 * 1000) return cached.bySlug;
 
-  try {
+  return coalesceInFlight(`xmltv:${cleanUrl}`, async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 7000);
-    const r = await fetch(cleanUrl, { signal: controller.signal, headers: { 'User-Agent': 'Fubustreams/16.0' } });
-    clearTimeout(timer);
-    if (!r.ok) return {};
-    const buf = Buffer.from(await r.arrayBuffer());
-    const xml = (cleanUrl.endsWith('.gz') || (buf[0] === 0x1f && buf[1] === 0x8b))
-      ? zlib.gunzipSync(buf).toString('utf8')
-      : buf.toString('utf8');
+    try {
+      const r = await fetch(cleanUrl, { signal: controller.signal, redirect: 'follow', headers: { 'User-Agent': 'Fubustreams/21.2' } });
+      const finalHost = (() => { try { return new URL(r.url || cleanUrl).hostname; } catch (_) { return parsed.hostname; } })();
+      if (isBlockedPrivateHost(finalHost)) return {};
+      if (!r.ok) return {};
+      const buf = await readBoundedBuffer(r, 10 * 1024 * 1024);
+      const isGzip = cleanUrl.endsWith('.gz') || (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b);
+      const xml = isGzip
+        ? (await gunzipBounded(buf, 25 * 1024 * 1024)).toString('utf8')
+        : buf.toString('utf8');
 
-    // Parse cleanly with NaturalIntelligence/fast-xml-parser
-    const doc = xmltvParser.parse(xml);
-    const tvRoot = doc?.tv || {};
-    const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
-    const readText = (node) => {
-      if (!node) return '';
-      if (typeof node === 'string' || typeof node === 'number') return String(node);
-      if (Array.isArray(node)) return readText(node[0]);
-      return String(node['#text'] || '');
-    };
+      // Parse cleanly with NaturalIntelligence/fast-xml-parser
+      const doc = xmltvParser.parse(xml);
+      const tvRoot = doc?.tv || {};
+      const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+      const readText = (node) => {
+        if (!node) return '';
+        if (typeof node === 'string' || typeof node === 'number') return String(node);
+        if (Array.isArray(node)) return readText(node[0]);
+        return String(node['#text'] || '');
+      };
 
-    const chIdToSlug = new Map();
-    for (const ch of toArr(tvRoot.channel)) {
-      const chId = ch?.['@_id'];
-      if (!chId) continue;
-      const names = toArr(ch['display-name']).map(readText);
-      for (const rawDisp of names) {
-        const disp = rawDisp.toLowerCase().replace(/\b(us|usa|ca|hd|east|west)\b/g, '').replace(/\s+/g, ' ').trim();
-        const slug = TVMAZE_NETWORK_TO_SLUG[disp] || VERIFIED_CHANNELS.find(c => c.name.toLowerCase() === disp || (c.aliases || []).includes(disp))?.slug;
-        if (slug) {
-          chIdToSlug.set(String(chId), slug);
-          break;
+      const chIdToSlug = new Map();
+      for (const ch of toArr(tvRoot.channel)) {
+        const chId = ch?.['@_id'];
+        if (!chId) continue;
+        const names = toArr(ch['display-name']).map(readText);
+        for (const rawDisp of names) {
+          const disp = rawDisp.toLowerCase().replace(/\b(us|usa|ca|hd|east|west)\b/g, '').replace(/\s+/g, ' ').trim();
+          const slug = TVMAZE_NETWORK_TO_SLUG[disp] || VERIFIED_CHANNELS.find(c => c.name.toLowerCase() === disp || (c.aliases || []).includes(disp))?.slug;
+          if (slug) {
+            chIdToSlug.set(String(chId), slug);
+            break;
+          }
         }
       }
-    }
 
-    const nowMs = Date.now();
-    const bySlug = {};
-    for (const prog of toArr(tvRoot.programme)) {
-      const slug = chIdToSlug.get(String(prog?.['@_channel'] || ''));
-      if (!slug) continue;
-      const startMs = parseXmltvDate(prog?.['@_start']);
-      const endMs = parseXmltvDate(prog?.['@_stop']);
-      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < nowMs - 3600000 || startMs > nowMs + 12 * 3600000) continue;
-      const title = readText(prog.title).trim();
-      if (!title) continue;
-      const desc = readText(prog.desc).trim().slice(0, 140);
-      if (!bySlug[slug]) bySlug[slug] = [];
-      bySlug[slug].push({ title, desc, startMs, endMs, source: 'xmltv' });
+      const nowMs = Date.now();
+      const bySlug = {};
+      for (const prog of toArr(tvRoot.programme)) {
+        const slug = chIdToSlug.get(String(prog?.['@_channel'] || ''));
+        if (!slug) continue;
+        const startMs = parseXmltvDate(prog?.['@_start']);
+        const endMs = parseXmltvDate(prog?.['@_stop']);
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < nowMs - 3600000 || startMs > nowMs + 12 * 3600000) continue;
+        const title = readText(prog.title).trim();
+        if (!title) continue;
+        const desc = readText(prog.desc).trim().slice(0, 140);
+        if (!bySlug[slug]) bySlug[slug] = [];
+        bySlug[slug].push({ title, desc, startMs, endMs, source: 'xmltv' });
+      }
+      for (const slug of Object.keys(bySlug)) bySlug[slug].sort((a, b) => a.startMs - b.startMs);
+      xmltvCache.set(cleanUrl, { updatedAt: Date.now(), bySlug });
+      return bySlug;
+    } catch (_) {
+      return {};
+    } finally {
+      clearTimeout(timer);
     }
-    for (const slug of Object.keys(bySlug)) bySlug[slug].sort((a, b) => a.startMs - b.startMs);
-    xmltvCache.set(cleanUrl, { updatedAt: Date.now(), bySlug });
-    return bySlug;
-  } catch (_) {
-    return {};
-  }
+  });
 }
 
 app.get('/api/epg', async (req, res) => {
@@ -4721,45 +4940,36 @@ app.get('/api/epg', async (req, res) => {
   const nextLabel = formatClock(new Date(slotStartMs + slotMs), userTimeZone);
   const laterLabel = formatClock(new Date(slotStartMs + slotMs * 2), userTimeZone);
 
-  // Fetch Live ESPN games + Real TVMaze US/CA Broadcast Schedule (+ optional custom XMLTV) in parallel
+  // Fetch Live ESPN games (shared 30s cached scoreboard) + Real TVMaze US/CA Broadcast Schedule (+ optional custom XMLTV) in parallel
   const liveSportsBySlug = {};
   const customXmltvUrl = String(req.query.xmltv || '').trim();
-  const [realScheduleBySlug, xmltvBySlug] = await Promise.all([
+  const [realScheduleBySlug, xmltvBySlug, espnLeagues] = await Promise.all([
     syncRealBroadcastSchedule().catch(() => ({})),
     customXmltvUrl ? fetchXmltvGuide(customXmltvUrl).catch(() => ({})) : Promise.resolve({}),
-    (async () => {
-      try {
-        const leagues = [
-          { url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
-          { url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
-          { url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' }
-        ];
-        await Promise.all(leagues.map(async (lg) => {
-          const data = await fetchJsonWithRetry(lg.url, { timeoutMs: 2500, retries: 0 });
-          for (const ev of data?.events || []) {
-            const comp = ev.competitions?.[0];
-            if (!comp) continue;
-            const st = ev.status?.type?.state;
-            // ONLY stamp a game onto a channel's "ON NOW" EPG when it is genuinely LIVE right now (never Sunday/Monday 'pre' games!)
-            if (st !== 'in') continue;
-            const away = comp.competitors?.find(c => c.homeAway === 'away');
-            const home = comp.competitors?.find(c => c.homeAway === 'home');
-            const bNames = (comp.broadcasts || []).flatMap(b => b.names || []);
-            // Only populate channel EPG when the game explicitly airs on that linear channel (never overwrite ESPN with ESPN+ or NBA TV with League Pass!)
-            const targetCh = resolveBroadcastChannel(bNames.join(' '), null);
-            if (!targetCh) continue;
-            if (!liveSportsBySlug[targetCh.slug]) {
-              liveSportsBySlug[targetCh.slug] = {
-                title: `${away?.team?.shortDisplayName || 'Away'} @ ${home?.team?.shortDisplayName || 'Home'}`,
-                detail: ev.status?.type?.shortDetail || 'Live',
-                isLive: true
-              };
-            }
-          }
-        }));
-      } catch (_) {}
-    })()
+    fetchEspnScoreboards().catch(() => [])
   ]);
+  for (const lg of espnLeagues) {
+    for (const ev of lg.events || []) {
+      const comp = ev.competitions?.[0];
+      if (!comp) continue;
+      const st = ev.status?.type?.state;
+      // ONLY stamp a game onto a channel's "ON NOW" EPG when it is genuinely LIVE right now (never Sunday/Monday 'pre' games!)
+      if (st !== 'in') continue;
+      const away = comp.competitors?.find(c => c.homeAway === 'away');
+      const home = comp.competitors?.find(c => c.homeAway === 'home');
+      const bNames = (comp.broadcasts || []).flatMap(b => b.names || []);
+      // Only populate channel EPG when the game explicitly airs on that linear channel (never overwrite ESPN with ESPN+ or NBA TV with League Pass!)
+      const targetCh = resolveBroadcastChannel(bNames.join(' '), null);
+      if (!targetCh) continue;
+      if (!liveSportsBySlug[targetCh.slug]) {
+        liveSportsBySlug[targetCh.slug] = {
+          title: `${away?.team?.shortDisplayName || 'Away'} @ ${home?.team?.shortDisplayName || 'Home'}`,
+          detail: ev.status?.type?.shortDetail || 'Live',
+          isLive: true
+        };
+      }
+    }
+  }
 
   let realLiveMatchedCount = 0;
   const maxUpcomingWindowMs = 6 * 60 * 60 * 1000;
@@ -4890,6 +5100,20 @@ app.get('/api/similar', async (req, res) => {
 
 app.get('*', (req, res) => {
   res.sendFile(path.join(staticDir, 'index.html'));
+});
+
+// Global Express 4 error handler (catches forwarded async rejections & malformed JSON bodies cleanly)
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err?.status || err?.statusCode || (err?.type === 'entity.parse.failed' ? 400 : 500);
+  if (req.path.startsWith('/api/')) {
+    return res.status(status).json({ error: status >= 500 ? 'Internal server error' : (err?.message || 'Bad request') });
+  }
+  return res.status(status).send(status >= 500 ? 'Internal server error' : (err?.message || 'Bad request'));
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Fubustreams] Unhandled promise rejection:', reason?.message || reason);
 });
 
 if (require.main === module) {

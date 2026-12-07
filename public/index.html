@@ -20,8 +20,6 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/shaka-player@4.11.12/dist/shaka-player.compiled.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js" defer></script>
@@ -190,7 +188,7 @@
       </div>
 
       <form onsubmit="submitFullSearch(event)" class="flex-1 min-w-0 max-w-lg relative z-10">
-        <input id="globalSearch" type="text" autocomplete="off" placeholder="Search"
+        <input id="globalSearch" type="text" autocomplete="off" placeholder="Search" aria-label="Search channels, games, shows, and movies"
           class="w-full min-w-0 h-9 bg-[#19191b] border border-white/[0.08] rounded-lg pl-7 pr-2 sm:pl-9 sm:pr-20 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
         <svg class="ui-icon text-[#85858b] absolute left-2 sm:left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <div class="absolute right-1.5 sm:right-2 top-1.5 flex items-center gap-1 z-10">
@@ -297,7 +295,7 @@
 
   <!-- COLLAPSIBLE LEFT DRAWER -->
   <div id="drawerOverlay" class="fixed inset-0 bg-black/70 z-50 hidden" onclick="toggleDrawer(false)"></div>
-  <aside id="navDrawer" class="fixed top-0 left-0 bottom-0 w-64 bg-[#0f0f10] border-r border-white/[0.08] z-50 transform -translate-x-full transition-transform duration-200 p-4 flex flex-col justify-between">
+  <aside id="navDrawer" role="dialog" aria-modal="true" aria-label="Navigation menu" class="fixed top-0 left-0 bottom-0 w-64 bg-[#0f0f10] border-r border-white/[0.08] z-50 transform -translate-x-full transition-transform duration-200 p-4 flex flex-col justify-between">
     <div>
       <div class="flex items-center justify-between mb-6 px-2">
         <span class="flex items-center gap-2 font-semibold text-base text-[#ededed]">
@@ -311,13 +309,13 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.1</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.2</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
 
   <!-- PHONE-TO-TV COMPANION REMOTE & INSTANT CAST MODAL -->
-  <div id="tvCastModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)toggleTvCastModal(false)">
+  <div id="tvCastModal" role="dialog" aria-modal="true" aria-label="Phone-to-TV remote and cast" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)toggleTvCastModal(false)">
     <div class="w-full max-w-lg rounded-2xl bg-[#19191b] border border-white/[0.10] p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between gap-2">
         <div>
@@ -337,11 +335,11 @@
   </div>
 
   <!-- SMART GLOBAL COMMAND & VOICE SEARCH PALETTE (Cmd/Ctrl+K) -->
-  <div id="commandPaletteModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-start justify-center p-4 sm:p-6 pt-12 sm:pt-20" onclick="if(event.target===this)toggleCommandPalette(false)">
+  <div id="commandPaletteModal" role="dialog" aria-modal="true" aria-label="Command search palette" class="hidden fixed inset-0 z-50 bg-black/75 flex items-start justify-center p-4 sm:p-6 pt-12 sm:pt-20" onclick="if(event.target===this)toggleCommandPalette(false)">
     <div class="w-full max-w-2xl rounded-2xl bg-[#19191b] border border-white/[0.10] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
       <div class="px-4 h-12 border-b border-white/[0.08] flex items-center gap-3">
         <svg class="ui-icon text-[#85858b]" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="cmdPaletteInput" type="text" autocomplete="off"
+        <input id="cmdPaletteInput" type="text" autocomplete="off" aria-label="Search channels, games, shows, and movies"
           placeholder="Search channels, games, shows, movies"
           oninput="onCmdPaletteInput(this.value)" onkeydown="handleCmdPaletteKey(event)"
           class="flex-1 min-w-0 bg-transparent text-sm text-[#ededed] placeholder-[#85858b] focus:outline-none" />
@@ -396,7 +394,7 @@
   </div>
 
   <!-- KEYBOARD & TV REMOTE SHORTCUTS MODAL -->
-  <div id="shortcutsModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)toggleShortcutsModal(false)">
+  <div id="shortcutsModal" role="dialog" aria-modal="true" aria-label="Keyboard and TV remote shortcuts" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)toggleShortcutsModal(false)">
     <div class="w-full max-w-lg rounded-2xl bg-[#19191b] border border-white/[0.10] p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <div>
@@ -440,7 +438,7 @@
             <video id="hlsVideoPlayer" class="hidden w-full h-full bg-black object-contain" controls playsinline webkit-playsinline crossorigin="anonymous"></video>
             <div id="streamStatusPill" class="hidden absolute top-3 left-3 z-20 px-2.5 py-1 rounded-md bg-[#0f0f10]/90 border border-white/[0.10] text-[11px] font-mono text-[#ededed] pointer-events-none">Connecting</div>
             <!-- STATS-FOR-NERDS TELEMETRY HUD (Toggle with I or Stats) -->
-            <div id="playerStatsHud" style="background: rgba(15, 15, 16, 0.90);" class="hidden absolute top-11 left-3 z-25 px-3 py-2.5 rounded-lg border border-white/[0.10] text-[11px] font-mono tabular-nums text-[#ededed] space-y-1 min-w-[216px] pointer-events-none">
+            <div id="playerStatsHud" style="background: rgba(15, 15, 16, 0.90);" class="hidden absolute top-11 left-3 z-[25] px-3 py-2.5 rounded-lg border border-white/[0.10] text-[11px] font-mono tabular-nums text-[#ededed] space-y-1 min-w-[216px] pointer-events-none">
               <div class="flex items-center justify-between gap-3"><span class="text-[#85858b]">Engine</span><span id="statEngine" class="font-medium text-[#ededed]">hls.js</span></div>
               <div class="flex items-center justify-between gap-3"><span class="text-[#85858b]">Resolution</span><span id="statRes" class="font-medium text-[#ededed]">Auto</span></div>
               <div class="flex items-center justify-between gap-3"><span class="text-[#85858b]">Bitrate</span><span id="statBitrate" class="font-medium text-[#4cc38a]">--</span></div>
@@ -455,7 +453,7 @@
             </div>
 
             <!-- AUTO-PLAY NEXT EPISODE COUNTDOWN OVERLAY -->
-            <div id="nextEpCountdownOverlay" class="hidden absolute bottom-3 right-3 z-30 w-72 sm:w-80 rounded-xl bg-[#19191b]/95 border border-white/[0.12] p-4 shadow-2xl space-y-3">
+            <div id="nextEpCountdownOverlay" class="hidden absolute bottom-3 right-3 z-30 w-64 sm:w-80 rounded-xl bg-[#19191b]/95 border border-white/[0.12] p-3 sm:p-4 shadow-2xl space-y-2.5 sm:space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-medium text-[#a1a1a6]">Up next</span>
                 <span id="nextEpTimerText" class="text-xs font-mono tabular-nums text-[#ededed]">10s</span>
@@ -623,7 +621,7 @@
   <main id="mainContent" class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-6 pb-16 space-y-8"></main>
 
   <!-- PRIVATE BETA INVITE ACCESS GATE OVERLAY -->
-  <div id="inviteGateOverlay" class="hidden fixed inset-0 z-[120] bg-[#141415] flex items-center justify-center p-4">
+  <div id="inviteGateOverlay" role="dialog" aria-modal="true" aria-label="Private beta access" class="hidden fixed inset-0 z-[120] bg-[#141415] flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl bg-[#19191b] border border-white/[0.08] p-6 sm:p-8 space-y-6">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2 text-base font-semibold text-[#ededed]">
@@ -789,16 +787,19 @@
     function updateCastIndicators() {
       const hdr = document.getElementById('castHeaderBtn');
       const playerBtn = document.getElementById('castToTvPlayerBtn');
+      const castIcon = '<svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg>';
       if (hdr) {
         if (state.tvRemoteTargetCode) {
-          hdr.classList.add('btn-primary', 'text-white', 'border-transparent');
-          hdr.innerHTML = `<span></span><span class="hidden md:inline">TV ${state.tvRemoteTargetCode}</span>`;
+          hdr.classList.add('nav-active');
+          hdr.classList.remove('bg-emerald-600/30', 'border-emerald-400/50', 'text-emerald-200');
+          hdr.innerHTML = `${castIcon}<span class="hidden xl:inline font-mono">TV ${escapeHtml(state.tvRemoteTargetCode)}</span>`;
         } else if (state.tvReceiverActive && state.tvReceiverCode) {
+          hdr.classList.remove('nav-active');
           hdr.classList.add('bg-emerald-600/30', 'border-emerald-400/50', 'text-emerald-200');
-          hdr.innerHTML = `<span></span><span class="hidden md:inline">Code ${state.tvReceiverCode}</span>`;
+          hdr.innerHTML = `${castIcon}<span class="hidden xl:inline font-mono">Code ${escapeHtml(state.tvReceiverCode)}</span>`;
         } else {
-          hdr.classList.remove('btn-primary', 'text-white', 'border-transparent', 'bg-emerald-600/30', 'border-emerald-400/50', 'text-emerald-200');
-          hdr.innerHTML = `<span></span><span class="hidden md:inline">TV Cast</span>`;
+          hdr.classList.remove('nav-active', 'btn-primary', 'text-white', 'border-transparent', 'bg-emerald-600/30', 'border-emerald-400/50', 'text-emerald-200');
+          hdr.innerHTML = `${castIcon}<span class="hidden xl:inline">Cast</span>`;
         }
       }
       if (playerBtn) {
@@ -1294,15 +1295,15 @@
     // Custom Live TV Channel Reordering & Pinned Lineup + Custom M3U / Direct Channels
     function buildCustomChannelObj(raw) {
       const url = String(raw.streamUrl || '').trim();
-      const name = escapeHtml(String(raw.name || 'Custom Channel').trim().slice(0, 64));
+      const name = String(raw.name || 'Custom Channel').trim().slice(0, 64);
       const slug = String(raw.slug || `custom-${Date.now()}`).replace(/[^a-z0-9_-]/gi, '').slice(0, 48) || `custom-${Date.now()}`;
-      const safeCategory = escapeHtml(String(raw.category || 'Custom').trim().slice(0, 32));
+      const safeCategory = String(raw.category || 'Custom').trim().slice(0, 32);
       const safeLogo = typeof raw.logo === 'string' && /^https?:\/\//i.test(raw.logo.trim()) ? raw.logo.trim() : '';
       const isDash = /\.mpd(\?|$)/i.test(url);
       const isMpegTs = /\.ts(\?|$)/i.test(url) && !/\.m3u8/i.test(url);
       const isHls = !isDash && !isMpegTs && (/\.m3u8?(\?|$)/i.test(url) || /\/live\/|hls|manifest/i.test(url) || !/embed|player/i.test(url));
       const proxiedUrl = `/api/hls-proxy?${isMpegTs ? 'live=1&' : ''}url=${encodeURIComponent(url)}`;
-      const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="44" viewBox="0 0 120 44"><rect width="120" height="44" rx="10" fill="#1e1b4b"/><text x="60" y="27" fill="#22d3ee" font-family="sans-serif" font-weight="900" font-size="14" text-anchor="middle">${name.slice(0, 10).toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text></svg>`)}`;
+      const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="44" viewBox="0 0 120 44"><rect width="120" height="44" rx="10" fill="#1e1b4b"/><text x="60" y="27" fill="#22d3ee" font-family="sans-serif" font-weight="900" font-size="14" text-anchor="middle">${escapeHtml(name.slice(0, 10).toUpperCase())}</text></svg>`)}`;
       const links = isDash
         ? [{ label: 'Custom DASH (Shaka)', url: proxiedUrl, rawUrl: url, iframeUrl: url, directUrl: url, isDash: true }]
         : isMpegTs
@@ -1542,12 +1543,16 @@
         document.getElementById('miniPlayerTitle').textContent = state.currentStream.title || 'Stream';
         bar.classList.remove('hidden');
       }
-      showToast('⌄ Player minimized — tap Expand to return');
+      document.getElementById('scrollTopBtn')?.classList.remove('bottom-4');
+      document.getElementById('scrollTopBtn')?.classList.add('bottom-20');
+      showToast('Player minimized — tap Expand to return');
     }
 
     function expandMiniPlayer() {
       state.playerMinimized = false;
       document.getElementById('miniPlayerBar')?.classList.add('hidden');
+      document.getElementById('scrollTopBtn')?.classList.remove('bottom-20');
+      document.getElementById('scrollTopBtn')?.classList.add('bottom-4');
       const sec = document.getElementById('playerSection');
       if (sec) {
         sec.classList.remove('hidden');
@@ -2181,8 +2186,8 @@
       rec.lang = 'en-US';
       rec.interimResults = false;
       rec.maxAlternatives = 1;
-      if (btn) btn.classList.add('', 'bg-rose-600', 'text-white');
-      showToast(' Listening... Say a channel, team, or show name', 4000);
+      if (btn) btn.classList.add('bg-rose-600', 'text-white');
+      showToast('Listening... Say a channel, team, or show name', 4000);
 
       rec.onresult = (event) => {
         const spoken = (event.results?.[0]?.[0]?.transcript || '').trim();
@@ -2203,13 +2208,13 @@
       };
       rec.onerror = () =>showToast('Voice recognition unavailable or blocked by microphone permission', 3200);
       rec.onend = () => {
-        if (btn) btn.classList.remove('', 'bg-rose-600', 'text-white');
+        if (btn) btn.classList.remove('bg-rose-600', 'text-white');
         activeVoiceRec = null;
       };
       try {
         rec.start();
       } catch (_) {
-        if (btn) btn.classList.remove('', 'bg-rose-600', 'text-white');
+        if (btn) btn.classList.remove('bg-rose-600', 'text-white');
       }
     }
 
@@ -2219,8 +2224,11 @@
     }
 
     function posterImg(item) {
-      const svgFallback = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="100%" height="100%" fill="#0f1221"/><text x="50%" y="48%" fill="#06b6d4" font-family="sans-serif" font-weight="900" font-size="22" text-anchor="middle">${item.network || 'FUBU'}</text><text x="50%" y="56%" fill="#ffffff" font-family="sans-serif" font-weight="700" font-size="16" text-anchor="middle">${(item.title || '').slice(0, 22)}</text></svg>`)}`;
-      return `<img src="${item.poster || item.backdrop || svgFallback}" onerror="this.onerror=null;this.src='${svgFallback}'" alt="${(item.title || '').replace(/"/g, '&quot;')}" class="w-full h-full object-cover" loading="lazy" />`;
+      const safeNet = escapeHtml(String(item.network || 'FUBU').slice(0, 16));
+      const safeTitle = escapeHtml(String(item.title || '').slice(0, 22));
+      const svgFallback = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="100%" height="100%" fill="#0f1221"/><text x="50%" y="48%" fill="#06b6d4" font-family="sans-serif" font-weight="900" font-size="22" text-anchor="middle">${safeNet}</text><text x="50%" y="56%" fill="#ffffff" font-family="sans-serif" font-weight="700" font-size="16" text-anchor="middle">${safeTitle}</text></svg>`)}`;
+      const srcUrl = escapeHtml(item.poster || item.backdrop || svgFallback);
+      return `<img src="${srcUrl}" onerror="this.onerror=null;this.src='${svgFallback.replace(/'/g, '%27')}'" alt="${escapeHtml(item.title || '')}" class="w-full h-full object-cover" loading="lazy" />`;
     }
 
     // Multi-Layer Anti-Popup, Ad & Redirect Guard (AdGuard / streaming-anti-hijack + Browser Kernel Iframe Sandbox)
@@ -2248,7 +2256,9 @@
       return nativeOpen.apply(window, arguments);
     };
     window.addEventListener('message', (ev) => {
-      if (ev?.data?.type === 'fubu_ad_blocked') recordBlockedAdPopup(ev.data.count || 1);
+      const mainFrame = document.getElementById('mainIframe');
+      const fromActivePlayer = ev.origin === window.location.origin || (mainFrame && ev.source === mainFrame.contentWindow);
+      if (fromActivePlayer && ev?.data?.type === 'fubu_ad_blocked') recordBlockedAdPopup(ev.data.count || 1);
     });
     document.addEventListener('click', (e) => {
       const anchor = e.target.closest('a[target="_blank"]');
@@ -2425,15 +2435,22 @@
         return;
       }
 
-      if (isTyping || state.cmdPaletteOpen) return;
+      const modalOpen = Boolean(
+        state.cmdPaletteOpen ||
+        !document.getElementById('tvCastModal')?.classList.contains('hidden') ||
+        !document.getElementById('shortcutsModal')?.classList.contains('hidden') ||
+        !document.getElementById('drawerOverlay')?.classList.contains('hidden') ||
+        !document.getElementById('inviteGateOverlay')?.classList.contains('hidden')
+      );
+      if (isTyping || modalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
 
-      // TCL Google TV Remote / D-Pad directional navigation
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      // TCL Google TV Remote / D-Pad directional navigation (only intercept page arrows in TV Leanback mode so desktop scrolling stays native)
+      if (state.leanbackMode && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
         e.preventDefault();
         moveSpatialFocus(e.key);
         return;
       }
-      if (e.key === 'Enter' && document.activeElement?.getAttribute('tabindex') === '0') {
+      if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.getAttribute('tabindex') === '0' && document.activeElement.tagName !== 'BUTTON' && document.activeElement.tagName !== 'A') {
         e.preventDefault();
         document.activeElement.click();
         return;
@@ -2597,8 +2614,8 @@
       const btn = document.getElementById('autoFailoverBtn');
       btn.textContent = state.autoFailover ? 'Failover: On' : 'Failover: Off';
       btn.className = state.autoFailover
-        ? 'px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-medium'
-        : 'px-2.5 py-1 rounded bg-[#232325] text-[#85858b] font-medium';
+        ? 'px-2.5 h-7 rounded-md bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-medium'
+        : 'px-2.5 h-7 rounded-md bg-[#232325] border border-white/[0.08] text-[#85858b] font-medium';
     }
 
     function absorbAdClick() {
@@ -2607,12 +2624,17 @@
 
     let compressorNode = null;
     function toggleAudioBoost() {
+      const video = document.getElementById('hlsVideoPlayer');
+      if (!video || video.classList.contains('hidden')) {
+        showToast('+6dB Audio Boost works on Direct HLS streams');
+        return;
+      }
       state.boostOn = !state.boostOn;
       const btn = document.getElementById('boostBtn');
-      btn.classList.toggle('btn-primary', state.boostOn);
+      btn.classList.toggle('nav-active', state.boostOn);
+      btn.classList.remove('btn-primary');
       btn.textContent = state.boostOn ? '+6dB On' : '+6dB';
 
-      const video = document.getElementById('hlsVideoPlayer');
       try {
         if (!audioCtx && video) {
           const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -2840,21 +2862,18 @@
 
       if (item.type === 'tv') {
         try {
-          const [data, similarItems] = await Promise.all([fetchShowEpisodes(item), similarPromise]);
+          const data = await fetchShowEpisodes(item);
           if (reqId !== detailRequestSeq) return;
           if (data.show) {
             state.detailItem = mergeEnrichedShow(state.detailItem, data.show);
           }
           state.detailEpisodes = data.episodes || [];
           state.detailEpisodesForId = String(state.detailItem.id);
-          // Re-score similar shows if enriched genres/network arrived
-          state.detailSimilar = similarItems.length
-            ? similarItems
-            : await fetchSimilarShows(state.detailItem).catch(() => []);
-          if (data.show && (data.show.genres?.length || data.show.network)) {
-            const refined = await fetchSimilarShows(state.detailItem).catch(() => []);
-            if (reqId === detailRequestSeq && refined.length) state.detailSimilar = refined;
-          }
+          const hasEnrichedMeta = Boolean(data.show && (data.show.genres?.length || data.show.network));
+          state.detailSimilar = hasEnrichedMeta
+            ? await fetchSimilarShows(state.detailItem).catch(() => [])
+            : await similarPromise;
+          if (reqId !== detailRequestSeq) return;
           const validSeasons = [...new Set(state.detailEpisodes.map(e =>e.season))].sort((a, b) =>a - b);
           if (validSeasons.length >0 && !validSeasons.includes(state.detailSeason)) {
             state.detailSeason = validSeasons[0];
@@ -2944,11 +2963,12 @@
       try {
         const ch = cur.slug ? state.channels.find(c =>c.slug === cur.slug) : null;
         const artSrc = cur.item?.poster || cur.item?.backdrop || (ch?.logo ? new URL(ch.logo, window.location.origin).href : `${window.location.origin}/icon-192.png`);
+        const artType = /\.svg(\?|$)/i.test(artSrc) ? 'image/svg+xml' : /\.jpe?g(\?|$)/i.test(artSrc) ? 'image/jpeg' : 'image/png';
         navigator.mediaSession.metadata = new MediaMetadata({
           title: cur.title || 'Fubustreams',
           artist: cur.badge || 'Fubustreams HD',
           album: cur.kind === 'live' ? 'Live TV' : 'On Demand',
-          artwork: artSrc ? [{ src: artSrc, sizes: '512x512', type: 'image/png' }] : []
+          artwork: artSrc ? [{ src: artSrc, sizes: '512x512', type: artType }] : []
         });
         const video = document.getElementById('hlsVideoPlayer');
         navigator.mediaSession.setActionHandler('play', () =>video?.play?.().catch(() => {}));
@@ -3218,19 +3238,38 @@
 
     function prevChannel() {
       if (!state.channels.length) return;
-      const curIdx = state.currentStream?.channelIndex ?? 0;
+      const rawIdx = state.currentStream?.channelIndex;
+      const curIdx = (typeof rawIdx === 'number' && rawIdx >= 0) ? rawIdx : 0;
       const prevIdx = (curIdx - 1 + state.channels.length) % state.channels.length;
       playChannelByIndex(prevIdx);
+    }
+
+    let vodPlaySeq = 0;
+    const loadedExtScripts = new Map();
+    function loadExternalScript(src) {
+      if (loadedExtScripts.has(src)) return loadedExtScripts.get(src);
+      const p = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error(`Failed to load ${src}`));
+        document.head.appendChild(s);
+      });
+      loadedExtScripts.set(src, p);
+      return p;
     }
 
     async function playVodById(id, season = 1, episode = 1) {
       let item = itemRegistry[String(id)];
       if (!item) return;
+      const reqId = ++vodPlaySeq;
 
       // Ensure episodes for this show are loaded so the player sidebar & Next Episode work cleanly
       if (item.type === 'tv' && (state.detailEpisodesForId !== String(item.id) || state.detailEpisodes.length === 0)) {
         try {
           const epData = await fetchShowEpisodes(item);
+          if (reqId !== vodPlaySeq) return;
           if (epData.show) item = mergeEnrichedShow(item, epData.show);
           if (epData.episodes?.length) {
             state.detailEpisodes = epData.episodes;
@@ -3254,7 +3293,9 @@
         episode: String(episode)
       });
       const res = await fetch(`/api/vod-links?${qs.toString()}`);
+      if (reqId !== vodPlaySeq) return;
       const data = await res.json().catch(() => ({ links: [] }));
+      if (reqId !== vodPlaySeq) return;
       if (!res.ok || !data.links?.length) {
         setStreamStatus('No VOD sources found for this title yet.', false);
         showToast('No VOD sources found for this title yet.');
@@ -3568,10 +3609,15 @@
       video.onerror = null;
       video.onplaying = null;
       video.onloadeddata = null;
+      video.onwaiting = null;
       video.onended = null;
+      clearTimeout(window._hlsRetryTimer);
+      clearTimeout(window._hlsStallTimer);
+      clearTimeout(window._hlsStableTimer);
 
       if (linkObj.isHls || linkObj.isMpegTs || linkObj.isDash) {
         iframe.classList.add('hidden');
+        iframe.onerror = null;
         iframe.src = 'about:blank';
         video.classList.remove('hidden');
         pipBtn.classList.remove('hidden');
@@ -3588,16 +3634,34 @@
         const markPlaying = () => {
           playbackStarted = true;
           clearTimeout(failoverTimer);
+          clearTimeout(window._hlsStallTimer);
           const bootMs = Date.now() - startTs;
           if (linkObj.rawUrl) reportStreamHealth(linkObj.rawUrl, true, bootMs);
           setStreamStatus(`● LIVE • ${linkObj.label} (${bootMs}ms)`, true);
           acquireWakeLock();
           updateMediaSession(cur);
           updateStatsHud();
+          // Reset transient error counters after 15s of clean continuous playback
+          clearTimeout(window._hlsStableTimer);
+          window._hlsStableTimer = setTimeout(() => {
+            networkRetries = 0;
+            mediaRetries = 0;
+          }, 15000);
         };
         video.onplaying = markPlaying;
-        video.onloadeddata = () => {
-          if (!playbackStarted) clearTimeout(failoverTimer);
+        video.onwaiting = () => {
+          if (!playbackStarted) return;
+          clearTimeout(window._hlsStallTimer);
+          window._hlsStallTimer = setTimeout(() => {
+            if (state.currentStream === cur && cur.activeIdx === idx && !video.paused && video.readyState < 3) {
+              if (hlsInstance) {
+                setStreamStatus('Re-syncing live edge...', false);
+                try { hlsInstance.startLoad(); } catch (_) {}
+              } else {
+                triggerFailover(cur, idx, 'Stream stalled');
+              }
+            }
+          }, 12000);
         };
         video.onended = () => {
           if (state.autoPlayNext && cur.kind === 'vod' && cur.item?.type === 'tv') {
@@ -3605,22 +3669,40 @@
           }
         };
 
-        // 7.5-second self-healing startup watchdog: auto-failover quickly if stream stalls
+        // 8-second self-healing startup watchdog: auto-failover if playback hasn't actually started
         failoverTimer = setTimeout(() => {
-          if (!playbackStarted && video.readyState < 2 && state.currentStream === cur && cur.activeIdx === idx) {
+          if (!playbackStarted && state.currentStream === cur && cur.activeIdx === idx) {
             triggerFailover(cur, idx, 'Stream timed out');
           }
-        }, 7500);
+        }, 8000);
 
-        if (linkObj.isMpegTs && window.mpegts && mpegts.isSupported()) {
-          mpegtsPlayer = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: finalUrl }, { enableWorker: true, liveBufferLatencyChasing: true });
-          mpegtsPlayer.attachMediaElement(video);
-          mpegtsPlayer.load();
-          mpegtsPlayer.on(mpegts.Events.ERROR, () =>triggerFailover(cur, idx, 'MPEG-TS stream error'));
-          attemptAutoplay(video);
-        } else if (linkObj.isDash && window.shaka && shaka.Player && shaka.Player.isBrowserSupported()) {
-          shakaPlayer = new shaka.Player();
-          shakaPlayer.attach(video).then(() =>shakaPlayer.load(finalUrl)).then(() =>attemptAutoplay(video)).catch(() =>triggerFailover(cur, idx, 'DASH stream error'));
+        if (linkObj.isMpegTs) {
+          const bootMpegTs = () => {
+            if (state.currentStream !== cur || cur.activeIdx !== idx) return;
+            if (window.mpegts && mpegts.isSupported()) {
+              mpegtsPlayer = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: finalUrl }, { enableWorker: true, liveBufferLatencyChasing: true });
+              mpegtsPlayer.attachMediaElement(video);
+              mpegtsPlayer.load();
+              mpegtsPlayer.on(mpegts.Events.ERROR, () =>triggerFailover(cur, idx, 'MPEG-TS stream error'));
+              attemptAutoplay(video);
+            } else {
+              triggerFailover(cur, idx, 'MPEG-TS unsupported');
+            }
+          };
+          if (window.mpegts) bootMpegTs();
+          else loadExternalScript('https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js').then(bootMpegTs).catch(() => triggerFailover(cur, idx, 'MPEG-TS loader failed'));
+        } else if (linkObj.isDash) {
+          const bootShaka = () => {
+            if (state.currentStream !== cur || cur.activeIdx !== idx) return;
+            if (window.shaka && shaka.Player && shaka.Player.isBrowserSupported()) {
+              shakaPlayer = new shaka.Player();
+              shakaPlayer.attach(video).then(() =>shakaPlayer.load(finalUrl)).then(() =>attemptAutoplay(video)).catch(() =>triggerFailover(cur, idx, 'DASH stream error'));
+            } else {
+              triggerFailover(cur, idx, 'DASH unsupported');
+            }
+          };
+          if (window.shaka) bootShaka();
+          else loadExternalScript('https://cdn.jsdelivr.net/npm/shaka-player@4.11.12/dist/shaka-player.compiled.min.js').then(bootShaka).catch(() => triggerFailover(cur, idx, 'DASH loader failed'));
         } else if (window.Hls && Hls.isSupported()) {
           hlsInstance = new Hls({
             enableWorker: true,
@@ -3656,7 +3738,8 @@
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
               networkRetries++;
               setStreamStatus(`Recovering network (${networkRetries}/2)...`, false);
-              setTimeout(() => {
+              clearTimeout(window._hlsRetryTimer);
+              window._hlsRetryTimer = setTimeout(() => {
                 if (hlsInstance && state.currentStream === cur && cur.activeIdx === idx) {
                   hlsInstance.startLoad();
                 }
@@ -3722,19 +3805,33 @@
 
     function restartCurrentStream() { if (state.currentStream) loadServerIndex(state.currentStream.activeIdx); }
     function fullscreenPlayer() {
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+        return;
+      }
       const video = document.getElementById('hlsVideoPlayer');
-      const iframe = document.getElementById('mainIframe');
-      const el = !video.classList.contains('hidden') ? video : iframe;
-      if (el.requestFullscreen) el.requestFullscreen();
+      const box = document.getElementById('playerMediaBox');
+      if (box && box.requestFullscreen) {
+        box.requestFullscreen().catch(() => {
+          if (video && !video.classList.contains('hidden') && video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+        });
+      } else if (video && !video.classList.contains('hidden') && video.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
+      }
     }
     function closePlayer() {
       clearTimeout(failoverTimer);
       clearTimeout(hlsStatusHideTimer);
+      clearTimeout(numericChTimer);
+      clearTimeout(window._hlsRetryTimer);
+      clearTimeout(window._hlsStallTimer);
+      clearTimeout(window._hlsStableTimer);
       cancelNextEpisodeCountdown();
       stopVodAutoNextTimer();
       toggleStatsHud(false);
       clearSleepTimer(true);
       releaseWakeLock();
+      state.currentStream = null;
       state.strictSandbox = true;
       playbackRateIdx = 0;
       const speedBtn = document.getElementById('speedBtn');
@@ -3742,6 +3839,17 @@
       document.getElementById('playerQualitySelect')?.classList.add('hidden');
       state.playerMinimized = false;
       document.getElementById('miniPlayerBar')?.classList.add('hidden');
+      document.getElementById('scrollTopBtn')?.classList.remove('bottom-20');
+      document.getElementById('scrollTopBtn')?.classList.add('bottom-4');
+      if (document.pictureInPictureElement) {
+        document.exitPictureInPicture?.().catch(() => {});
+      }
+      if ('mediaSession' in navigator) {
+        try { navigator.mediaSession.metadata = null; } catch (_) {}
+      }
+      if (audioCtx && audioCtx.state === 'running') {
+        audioCtx.suspend().catch(() => {});
+      }
       if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
       if (mpegtsPlayer) {
         try { mpegtsPlayer.pause(); mpegtsPlayer.unload(); mpegtsPlayer.detachMediaElement(); mpegtsPlayer.destroy(); } catch (_) {}
@@ -3752,6 +3860,11 @@
         shakaPlayer = null;
       }
       const video = document.getElementById('hlsVideoPlayer');
+      video.onerror = null;
+      video.onplaying = null;
+      video.onloadeddata = null;
+      video.onwaiting = null;
+      video.onended = null;
       video.playbackRate = 1;
       video.pause();
       video.removeAttribute('src');
@@ -3759,7 +3872,9 @@
       toggleMiniGuide(false);
       document.getElementById('unmutePill').classList.add('hidden');
       setStreamStatus('');
-      document.getElementById('mainIframe').src = 'about:blank';
+      const mainIframe = document.getElementById('mainIframe');
+      mainIframe.onerror = null;
+      mainIframe.src = 'about:blank';
       document.getElementById('playerSection').classList.add('hidden');
     }
 
@@ -3769,13 +3884,15 @@
 
     function addToMultiViewFromCurrent() {
       if (!state.currentStream) return;
+      const cur = state.currentStream;
       const emptyIdx = state.multiViewSlots.findIndex(s =>s === null);
       const slot = emptyIdx >= 0 ? emptyIdx : 0;
-      const chMatch = state.channels.find(c =>c.name === state.currentStream.title);
+      const chMatch = state.channels.find(c => (cur.slug && c.slug === cur.slug) || c.name === cur.title);
       state.multiViewSlots[slot] = chMatch
-        ? { title: chMatch.name, links: chMatch.links, linkIdx: state.currentStream.activeIdx }
-        : { title: state.currentStream.title, links: state.currentStream.links, linkIdx: state.currentStream.activeIdx };
+        ? { slug: chMatch.slug, title: chMatch.name, links: chMatch.links, linkIdx: cur.activeIdx }
+        : { title: cur.title, links: cur.links, linkIdx: cur.activeIdx };
       saveMultiView();
+      closePlayer();
       switchView('multiview');
     }
 
@@ -4214,7 +4331,8 @@
               <div class="flex flex-wrap gap-1.5">
                 ${[...new Set([...PRESET_FAV_TEAMS, ...state.favoriteTeams])].map(team => {
                   const active = state.favoriteTeams.some(t =>t.toLowerCase() === team.toLowerCase());
-                  return `<button onclick="toggleFavoriteTeam('${team.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full text-xs font-medium transition ${active ? 'bg-amber-400 text-black shadow' : 'bg-[#232325] hover:bg-[#232325] text-[#a1a1a6]'}">${active ? ' ' : '+ '}${team}</button>`;
+                  const safeAttr = escapeHtml(team).replace(/'/g, '&#39;');
+                  return `<button onclick="toggleFavoriteTeam(this.dataset.team)" data-team="${safeAttr}" class="px-2.5 py-1 rounded-full text-xs font-medium transition ${active ? 'bg-amber-400 text-black shadow' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}">${active ? '✓ ' : '+ '}${escapeHtml(team)}</button>`;
                 }).join('')}
               </div>
               <div class="flex gap-2">
@@ -4253,7 +4371,7 @@
                 <div class="text-xs font-medium text-[#ededed]">Import .M3U / .M3U8 / Xtream Playlist URL or Text</div>
                 <div class="flex flex-wrap gap-2">
                   <input id="setM3uUrlInput" type="url" placeholder="https://example.com/playlist.m3u" class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                  <button onclick="importM3uPlaylist('set')" class="px-4 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-black text-[#a1a1a6] text-xs font-semibold shrink-0">Import M3U</button>
+                  <button onclick="importM3uPlaylist('set')" class="px-4 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold shrink-0">Import M3U</button>
                 </div>
                 <textarea id="setM3uTextInput" rows="2" placeholder="Or paste raw #EXTM3U playlist text here..." class="w-full bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500"></textarea>
                 <div id="setM3uStatus" class="text-[11px] text-emerald-300 font-semibold"></div>
@@ -4262,8 +4380,8 @@
                 <div class="flex flex-wrap gap-1.5 pt-1 max-h-28 overflow-y-auto no-scrollbar">
                   ${state.customChannels.map(c => `
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#232325] border border-white/[0.08] text-[11px] font-semibold text-[#a1a1a6]">
-                      <span>${c.name}</span>
-                      <button onclick="removeCustomChannel('${c.slug}', event)" class="text-[#85858b] hover:text-rose-400 font-medium" title="Remove ${c.name}">${uiIcon('x')}</button>
+                      <span>${escapeHtml(c.name)}</span>
+                      <button onclick="removeCustomChannel('${escapeHtml(c.slug)}', event)" class="text-[#85858b] hover:text-rose-400 font-medium" aria-label="Remove ${escapeHtml(c.name)}" title="Remove ${escapeHtml(c.name)}">${uiIcon('x')}</button>
                     </span>
                   `).join('')}
                 </div>
@@ -4273,10 +4391,10 @@
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/10 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="font-medium text-sm">Custom Live TV Channel Order</div>
-                <div class="text-xs text-[#85858b]">${state.channelOrder.length ? `Custom lineup active (${state.channels.slice(0, 3).map(c =>c.name).join(', ')}...)` : 'Using default channel lineup.'}</div>
+                <div class="text-xs text-[#85858b]">${state.channelOrder.length ? `Custom lineup active (${state.channels.slice(0, 3).map(c => escapeHtml(c.name)).join(', ')}...)` : 'Using default channel lineup.'}</div>
               </div>
               <div class="flex items-center gap-2">
-                <button onclick="state.reorderMode=true;switchView('livetv')" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">⇅ Reorder in Live TV</button>
+                <button onclick="state.reorderMode=true;switchView('livetv')" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">⇅ Reorder in Live TV</button>
                 <button onclick="resetChannelOrder()" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium">↺ Reset Order</button>
               </div>
             </div>
@@ -4288,7 +4406,7 @@
               </div>
               <div class="flex items-center gap-2">
                 <button onclick="toggleTvCastModal(true, 'receiver')" class="px-3.5 py-2 rounded-lg btn-primary text-xs font-semibold">Pair This TV</button>
-                <button onclick="toggleTvCastModal(true, 'remote')" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">Open Remote</button>
+                <button onclick="toggleTvCastModal(true, 'remote')" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Open Remote</button>
               </div>
             </div>
 
@@ -4296,21 +4414,21 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div class="font-medium text-sm text-[#a1a1a6]">6-Digit Cloud Sync PIN (Friends &amp; Family Multi-Device Sync)</div>
-                  <p class="text-xs text-[#85858b] mt-0.5">Save your personal Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Saved Channels (${state.savedChannels.length}), Custom M3U (${state.customChannels.length}), Game Alerts (${state.gameAlerts.length}), and Channel Lineup to a private 6-digit PIN (${state.healthInfo.storageBackend || 'Cloud'}).</p>
+                  <p class="text-xs text-[#85858b] mt-0.5">Save your personal Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Saved Channels (${state.savedChannels.length}), Custom M3U (${state.customChannels.length}), Game Alerts (${state.gameAlerts.length}), and Channel Lineup to a private 6-digit PIN (${escapeHtml(state.healthInfo.storageBackend || 'Cloud')}).</p>
                 </div>
-                ${state.cloudPin ? `<span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono font-semibold text-xs" id="activeCloudPinBadge">PIN: ${state.cloudPin.slice(0,3)}-${state.cloudPin.slice(3)}</span>` : ''}
+                ${state.cloudPin ? `<span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono font-semibold text-xs" id="activeCloudPinBadge">PIN: ${escapeHtml(state.cloudPin.slice(0,3))}-${escapeHtml(state.cloudPin.slice(3))}</span>` : ''}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="profileNameInput" type="text" value="${(state.profileName || '').replace(/"/g, '&quot;')}" placeholder="Profile Name (e.g. Living Room, Alex)"
+                <input id="profileNameInput" type="text" value="${escapeHtml(state.profileName || '')}" placeholder="Profile Name (e.g. Living Room, Alex)"
                   class="bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white sm:col-span-2" />
-                <button id="saveCloudPinBtn" onclick="saveCloudSyncPin()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold shadow"> ${state.cloudPin ? 'Update Cloud PIN' : 'Save to Cloud PIN'}</button>
+                <button id="saveCloudPinBtn" onclick="saveCloudSyncPin()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold shadow">${state.cloudPin ? 'Update Cloud PIN' : 'Save to Cloud PIN'}</button>
               </div>
               <div class="flex flex-wrap gap-2 items-center">
                 <input id="cloudPinInput" type="text" maxlength="7" placeholder="Enter 6-digit PIN (e.g. 849-201)"
                   class="flex-1 min-w-[160px] bg-[#232325] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono text-[#a1a1a6] placeholder-slate-500" />
-                <button id="loadCloudPinBtn" onclick="loadCloudSyncPin()" class="px-4 py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-black text-[#a1a1a6] text-xs font-semibold">Load from PIN</button>
+                <button id="loadCloudPinBtn" onclick="loadCloudSyncPin()" class="px-4 py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold">Load from PIN</button>
               </div>
-              <div id="cloudSyncStatus" class="text-[11px] text-emerald-300 font-semibold">${state.cloudSyncMsg || ''}</div>
+              <div id="cloudSyncStatus" class="text-[11px] text-emerald-300 font-semibold">${escapeHtml(state.cloudSyncMsg || '')}</div>
               <details class="pt-2 border-t border-white/10">
                 <summary class="text-xs font-medium text-[#a1a1a6] cursor-pointer hover:text-[#a1a1a6]">Manual Offline Backup (Sync Code / Sync URL / JSON)</summary>
                 <div class="pt-3 space-y-2.5">
@@ -4392,7 +4510,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.1)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.2)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -4489,37 +4607,37 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <h1 class="text-2xl font-semibold text-[#ededed]">TV Guide</h1>
               <div class="flex flex-wrap gap-1.5">
-                ${cats.map(c => `<button onclick="state.epgCategory='${c}';renderView()" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.epgCategory===c?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${c}</button>`).join('')}
+                ${cats.map(c => `<button data-cat="${escapeHtml(c)}" onclick="state.epgCategory=this.dataset.cat;renderView()" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.epgCategory===c?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${escapeHtml(c)}</button>`).join('')}
               </div>
             </div>
 
             <!-- Mobile stacked schedule cards (< 768px) -->
             <div class="md:hidden space-y-2.5">
               ${filteredCh.map(ch => {
-                const globalIdx = state.channels.findIndex(x =>x.name === ch.name);
+                const globalIdx = state.channels.findIndex(x => x.slug === ch.slug);
                 const epgInfo = state.epg[ch.slug] || { now: `Live ${ch.category} Broadcast`, next: `${ch.name} Prime Coverage`, later: `${ch.name} Late Edition`, progressPct: 45, remainingMins: 33 };
                 return `
                 <button tabindex="0" onclick="playChannelByIndex(${globalIdx})" class="w-full text-left p-3.5 rounded-xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
-                      <span class="text-[#85858b] font-mono text-xs tabular-nums shrink-0">${ch.id}</span>
-                      <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="h-5 w-10 object-contain shrink-0" />
-                      <span class="font-medium text-sm text-[#ededed] truncate">${ch.name}</span>
+                      <span class="text-[#85858b] font-mono text-xs tabular-nums shrink-0">${escapeHtml(ch.id)}</span>
+                      <img src="${escapeHtml(ch.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(ch.name)}" class="h-5 w-10 object-contain shrink-0" />
+                      <span class="font-medium text-sm text-[#ededed] truncate">${escapeHtml(ch.name)}</span>
                     </div>
-                    <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${epgInfo.remainingMins}m left</span>
+                    <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${Number(epgInfo.remainingMins) || 0}m left</span>
                   </div>
                   <div>
                     <div class="flex items-center gap-2">
                       ${epgInfo.source && epgInfo.source !== 'lineup' ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] text-[10px] font-mono shrink-0">${epgInfo.source === 'espn' ? 'Live' : 'Guide'}</span>` : ''}
-                      <span class="text-sm font-medium text-[#ededed] truncate">${epgInfo.now}</span>
+                      <span class="text-sm font-medium text-[#ededed] truncate">${escapeHtml(epgInfo.now)}</span>
                     </div>
                     <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden mt-2">
-                      <div class="h-full bg-[#ededed]" style="width:${epgInfo.progressPct}%"></div>
+                      <div class="h-full bg-[#ededed]" style="width:${Math.max(0, Math.min(100, Number(epgInfo.progressPct) || 0))}%"></div>
                     </div>
                   </div>
                   <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/[0.06] text-[11px]">
-                    <div class="min-w-0"><span class="text-[#85858b] font-mono">${slots[1]}</span><div class="text-[#a1a1a6] truncate mt-0.5">${epgInfo.next}</div></div>
-                    <div class="min-w-0"><span class="text-[#85858b] font-mono">${slots[2]}</span><div class="text-[#85858b] truncate mt-0.5">${epgInfo.later}</div></div>
+                    <div class="min-w-0"><span class="text-[#85858b] font-mono">${escapeHtml(slots[1])}</span><div class="text-[#a1a1a6] truncate mt-0.5">${escapeHtml(epgInfo.next)}</div></div>
+                    <div class="min-w-0"><span class="text-[#85858b] font-mono">${escapeHtml(slots[2])}</span><div class="text-[#85858b] truncate mt-0.5">${escapeHtml(epgInfo.later)}</div></div>
                   </div>
                 </button>`;
               }).join('')}
@@ -4531,41 +4649,41 @@
                 <thead class="bg-[#141415] border-b border-white/[0.08] text-[#85858b] font-medium">
                   <tr>
                     <th class="p-3.5 min-w-[210px]">Channel</th>
-                    <th class="p-3.5">On now (${slots[0]})</th>
-                    <th class="p-3.5">Up next (${slots[1]})</th>
-                    <th class="p-3.5">Later (${slots[2]})</th>
+                    <th class="p-3.5">On now (${escapeHtml(slots[0])})</th>
+                    <th class="p-3.5">Up next (${escapeHtml(slots[1])})</th>
+                    <th class="p-3.5">Later (${escapeHtml(slots[2])})</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-white/[0.06]">
                   ${filteredCh.map(ch => {
-                    const globalIdx = state.channels.findIndex(x =>x.name === ch.name);
+                    const globalIdx = state.channels.findIndex(x => x.slug === ch.slug);
                     const epgInfo = state.epg[ch.slug] || { now: `Live ${ch.category} Broadcast`, next: `${ch.name} Prime Coverage`, later: `${ch.name} Late Edition`, progressPct: 45, remainingMins: 33 };
                     return `
-                    <tr tabindex="0" onclick="playChannelByIndex(${globalIdx})" class="group hover:bg-[#232325] cursor-pointer">
+                    <tr tabindex="0" role="button" onclick="playChannelByIndex(${globalIdx})" class="group hover:bg-[#232325] cursor-pointer">
                       <td class="p-3.5 align-middle">
                         <div class="flex items-center gap-3">
-                          <span class="text-[#85858b] font-mono tabular-nums w-8 shrink-0">${ch.id}</span>
-                          <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="h-6 w-12 object-contain shrink-0" />
-                          <span class="font-medium text-[#ededed] whitespace-nowrap">${ch.name}</span>
+                          <span class="text-[#85858b] font-mono tabular-nums w-8 shrink-0">${escapeHtml(ch.id)}</span>
+                          <img src="${escapeHtml(ch.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(ch.name)}" class="h-6 w-12 object-contain shrink-0" />
+                          <span class="font-medium text-[#ededed] whitespace-nowrap">${escapeHtml(ch.name)}</span>
                         </div>
                       </td>
                       <td class="p-3.5 min-w-[260px] max-w-[380px] align-middle">
                         <div class="flex items-center justify-between gap-2">
                           <div class="flex items-center gap-2 min-w-0">
                             ${epgInfo.source && epgInfo.source !== 'lineup' ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] border border-white/[0.08] text-[#a1a1a6] text-[10px] font-mono shrink-0">${epgInfo.source === 'espn' ? 'Live' : 'Guide'}</span>` : ''}
-                            <span class="font-medium text-[#ededed] truncate">${epgInfo.now}</span>
+                            <span class="font-medium text-[#ededed] truncate">${escapeHtml(epgInfo.now)}</span>
                           </div>
-                          <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${epgInfo.remainingMins}m left</span>
+                          <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${Number(epgInfo.remainingMins) || 0}m left</span>
                         </div>
-                        ${epgInfo.desc ? `<div class="text-[11px] text-[#85858b] line-clamp-1 mt-0.5">${epgInfo.desc}</div>` : ''}
+                        ${epgInfo.desc ? `<div class="text-[11px] text-[#85858b] line-clamp-1 mt-0.5">${escapeHtml(epgInfo.desc)}</div>` : ''}
                         <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden mt-1.5">
-                          <div class="h-full bg-[#ededed]" style="width:${epgInfo.progressPct}%"></div>
+                          <div class="h-full bg-[#ededed]" style="width:${Math.max(0, Math.min(100, Number(epgInfo.progressPct) || 0))}%"></div>
                         </div>
                       </td>
-                      <td class="p-3.5 text-[#a1a1a6] align-middle max-w-[220px] truncate">${epgInfo.next}</td>
+                      <td class="p-3.5 text-[#a1a1a6] align-middle max-w-[220px] truncate">${escapeHtml(epgInfo.next)}</td>
                       <td class="p-3.5 text-[#85858b] align-middle">
                         <div class="flex items-center justify-between gap-2">
-                          <span class="truncate max-w-[180px]">${epgInfo.later}</span>
+                          <span class="truncate max-w-[180px]">${escapeHtml(epgInfo.later)}</span>
                           <span class="opacity-0 group-hover:opacity-100 text-[11px] font-medium text-[#ededed] shrink-0">Watch</span>
                         </div>
                       </td>
@@ -4894,57 +5012,18 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h1 class="text-2xl font-semibold">4-Screen MultiView</h1>
-                <p class="text-xs text-[#85858b]">Watch up to 4 live channels side-by-side • Tap  on any screen for solo audio.</p>
+                <p class="text-xs text-[#85858b]">Watch up to 4 live channels side-by-side • Tap the speaker icon on any screen for solo audio.</p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 <button onclick="launchSportsQuad('ALL')" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-semibold shadow">⊞ Top 4 Sports Quad</button>
-                <button onclick="launchSportsQuad('NBA BASKETBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">NBA</button>
-                <button onclick="launchSportsQuad('NFL FOOTBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">NFL</button>
-                <button onclick="launchSportsQuad('NHL HOCKEY')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">NHL</button>
+                <button onclick="launchSportsQuad('NBA BASKETBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NBA</button>
+                <button onclick="launchSportsQuad('NFL FOOTBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NFL</button>
+                <button onclick="launchSportsQuad('NHL HOCKEY')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NHL</button>
                 <button onclick="state.multiViewSlots=[null,null,null,null];state.soloAudioSlot=-1;saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#232325] text-xs font-medium hover:bg-rose-600">Clear All</button>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              ${state.multiViewSlots.map((slot, idx) => {
-                const matchedCh = slot ? state.channels.find(c =>c.name.toLowerCase() === String(slot.title || '').toLowerCase()) : null;
-                const activeLink = slot?.links ? slot.links[slot.linkIdx || 0] : null;
-                let frameSrc = activeLink ? (activeLink.iframeUrl || resolveStreamUrl(activeLink)) : (slot?.url || '');
-                const isSolo = state.soloAudioSlot === idx;
-                const shouldMute = state.soloAudioSlot >= 0 ? !isSolo : idx >0;
-                if (frameSrc && frameSrc.startsWith('/api/hls-player')) {
-                  if (shouldMute && !frameSrc.includes('muted=')) frameSrc += '&muted=1';
-                  if (state.maxQuality && state.maxQuality !== 'auto' && !frameSrc.includes('maxQuality=')) {
-                    frameSrc += `&maxQuality=${encodeURIComponent(state.maxQuality)}`;
-                  }
-                } else if (frameSrc && frameSrc.includes('zlive.st/embed/') && shouldMute && !frameSrc.includes('muted=')) {
-                  frameSrc += (frameSrc.includes('?') ? '&' : '?') + 'muted=1';
-                }
-                return `
-                <div class="aspect-video bg-[#19191b] rounded-xl border ${isSolo ? 'border-white/[0.08] shadow-lg ' : 'border-white/[0.08]'} overflow-hidden flex flex-col">
-                  <div class="px-2.5 py-2 bg-black/80 flex flex-wrap items-center justify-between gap-1.5 text-xs">
-                    <div class="flex items-center gap-2 min-w-0">
-                      ${matchedCh ? `<img src="${matchedCh.logo}" onerror="this.style.display='none'" alt="${matchedCh.name}" class="h-4 w-8 object-contain shrink-0" />` : ''}
-                      <span class="font-medium truncate">Screen ${idx + 1}: ${slot ? slot.title : 'Empty'}</span>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      ${slot ? `<button onclick="state.soloAudioSlot=${isSolo ? -1 : idx};renderView()" aria-label="Solo audio screen ${idx + 1}" class="px-2 py-1 rounded text-[11px] font-medium ${isSolo ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6]'}" title="${isSolo ? 'Un-solo audio' : 'Solo audio on this screen'}">${isSolo ? 'Solo' : (shouldMute ? uiIcon('volumeOff') : uiIcon('volume'))}</button>` : ''}
-                      ${slot?.links ? `
-                        <select aria-label="Source screen ${idx + 1}" onchange="switchMultiViewLink(${idx}, this.value)" class="max-w-[125px] bg-[#232325] border border-white/[0.08] rounded px-1.5 py-1 text-[11px] text-[#a1a1a6] font-medium">
-                          ${slot.links.map((l, li) => `<option value="${li}" ${li === (slot.linkIdx || 0) ? 'selected' : ''}>${l.label}</option>`).join('')}
-                        </select>
-                      ` : ''}
-                      <select aria-label="Channel screen ${idx + 1}" onchange="assignChannelToSlot(${idx}, this.value)" class="max-w-[115px] bg-[#232325] border border-white/15 rounded px-1.5 py-1 text-[11px]">
-                        <option value="">+ Channel</option>
-                        ${state.channels.map((c, ci) => `<option value="${ci}">${c.name}</option>`).join('')}
-                      </select>
-                      ${slot ? `<button onclick="clearMultiViewSlot(${idx})" aria-label="Clear screen ${idx + 1}" class="px-1.5 py-1 rounded bg-[#232325] hover:bg-rose-600 text-[11px] font-medium text-[#a1a1a6] hover:text-white" title="Clear Screen ${idx + 1}">${uiIcon('x')}</button>` : ''}
-                    </div>
-                  </div>
-                  ${slot
-                    ? `<iframe src="${frameSrc}" ${!frameSrc.startsWith('/api/hls-player') ? `sandbox="${STRICT_SANDBOX_ATTR}"` : ''} class="w-full flex-1 border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
-                    : `<div class="flex-1 flex items-center justify-center text-[#85858b] text-xs">Select a channel above to start streaming</div>`}
-                </div>`;
-              }).join('')}
+              ${state.multiViewSlots.map((slot, idx) => renderMultiViewSlotCard(slot, idx)).join('')}
             </div>
           </div>`;
         return;
@@ -5172,61 +5251,7 @@
       const seriesShelf = state.catalog.filter(c => c.type === 'tv').slice(0, 12);
 
       main.innerHTML = `
-        <section id="spotlightHero" class="relative rounded-2xl overflow-hidden border border-white/[0.08] min-h-[300px] sm:min-h-[400px] flex items-end p-5 sm:p-10 bg-[#0f0f10]">
-          ${state.spotlightPreviewActive && hero?.trailerId ? `
-            <iframe id="spotlightTrailerFrame"
-              src="https://www.youtube-nocookie.com/embed/${hero.trailerId}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${hero.trailerId}"
-              class="absolute inset-0 w-full h-full border-0 scale-105"
-              allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-            <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/45 to-transparent pointer-events-none"></div>
-          ` : `
-            <img src="${hero?.backdrop || hero?.poster || ''}" onerror="this.style.display='none'" alt="${(hero?.title || 'Spotlight').replace(/"/g, '&quot;')}" class="absolute inset-0 w-full h-full object-cover object-[50%_20%] opacity-55" />
-            <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/60 to-transparent"></div>
-          `}
-
-          <div class="relative z-10 w-full flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div class="max-w-2xl space-y-2.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0f0f10]/85 border border-white/[0.12] text-[#ededed] text-xs font-medium">
-                  ${!hero?.isVod ? '<span class="on-air-dot"></span>' : ''}
-                  <span>${String(hero?.badge || 'Featured').replace(/^[●\s]+/, '')}</span>
-                </span>
-                ${hero?.rating ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#4cc38a] text-xs font-mono tabular-nums">${hero.rating}</span>` : ''}
-                ${hero?.year ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#ededed] text-xs font-mono tabular-nums">${hero.year}</span>` : ''}
-                ${hero?.network ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#a1a1a6] text-xs font-medium">${hero.network}</span>` : ''}
-              </div>
-              <h1 class="text-2xl sm:text-5xl font-semibold tracking-tight text-[#ededed]">${hero?.title || 'Fubustreams'}</h1>
-              <p class="text-xs sm:text-sm text-[#a1a1a6] line-clamp-2 max-w-xl ${state.spoilerMode ? 'spoiler-blur' : ''}">${hero?.desc || ''}</p>
-              <div class="flex flex-wrap items-center gap-2 pt-1">
-                <button id="heroWatchBtn" class="px-4 h-10 rounded-lg btn-primary font-medium text-xs sm:text-sm flex items-center gap-2">${uiIcon('play')}<span>Quick play</span></button>
-                ${hero?.trailerId ? `
-                  <button onclick="toggleSpotlightPreview()" class="px-4 h-10 rounded-lg border border-white/[0.12] ${state.spotlightPreviewActive ? 'bg-[#e5484d] text-white border-transparent' : 'bg-[#19191b]/90 hover:bg-[#232325] text-[#ededed]'} font-medium text-xs sm:text-sm flex items-center gap-1.5">
-                    ${state.spotlightPreviewActive ? 'Stop trailer' : 'Trailer'}
-                  </button>
-                ` : ''}
-                ${hero?.isVod ? `
-                  <button onclick="openDetailsById('${hero.id}')" class="px-4 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] font-medium text-xs sm:text-sm flex items-center gap-1.5">${uiIcon('info')}<span>Details</span></button>
-                  <button onclick="toggleFavoriteById('${hero.id}')" class="w-10 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center" aria-label="Favorite">${uiIcon(isFavorited(hero.id) ? 'heartFilled' : 'heart')}</button>
-                ` : `<button onclick="switchView('livetv')" class="px-4 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] font-medium text-xs sm:text-sm">All Live TV</button>`}
-              </div>
-            </div>
-
-            ${spotlightSlides.length > 1 ? `
-              <div class="flex items-center gap-3 shrink-0 self-end">
-                <div class="flex items-center gap-1.5">
-                  ${spotlightSlides.map((_, si) => `
-                    <button onclick="setSpotlightSlide(${si})" aria-label="Spotlight slide ${si + 1}"
-                      class="h-1.5 rounded-full transition-colors ${si === state.spotlightIdx ? 'w-6 bg-[#ededed]' : 'w-1.5 bg-white/30 hover:bg-white/60'}"></button>
-                  `).join('')}
-                </div>
-                <div class="flex items-center gap-1">
-                  <button onclick="stepSpotlight(-1)" aria-label="Previous spotlight" class="w-8 h-8 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
-                  <button onclick="stepSpotlight(1)" aria-label="Next spotlight" class="w-8 h-8 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
-                </div>
-              </div>
-            ` : ''}
-          </div>
-        </section>
+        ${renderSpotlightSectionHtml(hero, spotlightSlides)}
 
         ${(() => {
           const liveTrending = [];
@@ -5405,11 +5430,88 @@
         </section>
       `;
 
-      document.getElementById('heroWatchBtn').onclick = () => {
+      bindSpotlightHeroButton(hero);
+    }
+
+    function renderSpotlightSectionHtml(hero, spotlightSlides) {
+      return `
+        <section id="spotlightHero" class="relative rounded-2xl overflow-hidden border border-white/[0.08] min-h-[300px] sm:min-h-[400px] flex items-end p-5 sm:p-10 bg-[#0f0f10]">
+          ${state.spotlightPreviewActive && hero?.trailerId ? `
+            <iframe id="spotlightTrailerFrame"
+              src="https://www.youtube-nocookie.com/embed/${escapeHtml(hero.trailerId)}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&playsinline=1&loop=1&playlist=${escapeHtml(hero.trailerId)}"
+              class="absolute inset-0 w-full h-full border-0 scale-105"
+              allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/45 to-transparent pointer-events-none"></div>
+          ` : `
+            <img src="${escapeHtml(hero?.backdrop || hero?.poster || '')}" onerror="this.style.display='none'" alt="${escapeHtml(hero?.title || 'Spotlight')}" class="absolute inset-0 w-full h-full object-cover object-[50%_20%] opacity-55" />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/60 to-transparent"></div>
+          `}
+
+          <div class="relative z-10 w-full flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div class="max-w-2xl space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0f0f10]/85 border border-white/[0.12] text-[#ededed] text-xs font-medium">
+                  ${!hero?.isVod ? '<span class="on-air-dot"></span>' : ''}
+                  <span>${escapeHtml(String(hero?.badge || 'Featured').replace(/^[●\s]+/, ''))}</span>
+                </span>
+                ${hero?.rating ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#4cc38a] text-xs font-mono tabular-nums">${escapeHtml(hero.rating)}</span>` : ''}
+                ${hero?.year ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#ededed] text-xs font-mono tabular-nums">${escapeHtml(hero.year)}</span>` : ''}
+                ${hero?.network ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#a1a1a6] text-xs font-medium">${escapeHtml(hero.network)}</span>` : ''}
+              </div>
+              <h1 class="text-2xl sm:text-5xl font-semibold tracking-tight text-[#ededed]">${escapeHtml(hero?.title || 'Fubustreams')}</h1>
+              <p class="text-xs sm:text-sm text-[#a1a1a6] line-clamp-2 max-w-xl ${state.spoilerMode ? 'spoiler-blur' : ''}">${escapeHtml(hero?.desc || '')}</p>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button id="heroWatchBtn" class="px-4 h-10 rounded-lg btn-primary font-medium text-xs sm:text-sm flex items-center gap-2">${uiIcon('play')}<span>Quick play</span></button>
+                ${hero?.trailerId ? `
+                  <button onclick="toggleSpotlightPreview()" class="px-4 h-10 rounded-lg border border-white/[0.12] ${state.spotlightPreviewActive ? 'bg-[#e5484d] text-white border-transparent' : 'bg-[#19191b]/90 hover:bg-[#232325] text-[#ededed]'} font-medium text-xs sm:text-sm flex items-center gap-1.5">
+                    ${state.spotlightPreviewActive ? 'Stop trailer' : 'Trailer'}
+                  </button>
+                ` : ''}
+                ${hero?.isVod ? `
+                  <button onclick="openDetailsById('${escapeHtml(hero.id)}')" class="px-4 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] font-medium text-xs sm:text-sm flex items-center gap-1.5">${uiIcon('info')}<span>Details</span></button>
+                  <button onclick="toggleFavoriteById('${escapeHtml(hero.id)}')" class="w-10 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center" aria-label="Favorite">${uiIcon(isFavorited(hero.id) ? 'heartFilled' : 'heart')}</button>
+                ` : `<button onclick="switchView('livetv')" class="px-4 h-10 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] font-medium text-xs sm:text-sm">All Live TV</button>`}
+              </div>
+            </div>
+
+            ${spotlightSlides.length > 1 ? `
+              <div class="flex items-center gap-3 shrink-0 self-end">
+                <div class="flex items-center gap-1.5">
+                  ${spotlightSlides.map((_, si) => `
+                    <button onclick="setSpotlightSlide(${si})" aria-label="Spotlight slide ${si + 1}"
+                      class="h-1.5 rounded-full transition-colors ${si === state.spotlightIdx ? 'w-6 bg-[#ededed]' : 'w-1.5 bg-white/30 hover:bg-white/60'}"></button>
+                  `).join('')}
+                </div>
+                <div class="flex items-center gap-1">
+                  <button onclick="stepSpotlight(-1)" aria-label="Previous spotlight" class="w-8 h-8 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
+                  <button onclick="stepSpotlight(1)" aria-label="Next spotlight" class="w-8 h-8 rounded-lg bg-[#19191b]/90 hover:bg-[#232325] border border-white/[0.12] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </section>`;
+    }
+
+    function bindSpotlightHeroButton(hero) {
+      const btn = document.getElementById('heroWatchBtn');
+      if (!btn) return;
+      btn.onclick = () => {
         state.spotlightPreviewActive = false;
         if (typeof hero?.sportsIdx === 'number') playSportsByIndex(hero.sportsIdx);
         else if (hero) playVodById(hero.id, hero.lastSeason || 1, hero.lastEpisode || 1);
       };
+    }
+
+    function updateSpotlightInPlace() {
+      const el = document.getElementById('spotlightHero');
+      if (!el || state.view !== 'home') { renderView(); return; }
+      const slides = getSpotlightSlides();
+      if (!slides.length) return;
+      if (state.spotlightIdx >= slides.length) state.spotlightIdx = 0;
+      const hero = slides[state.spotlightIdx] || state.catalog[0];
+      if (hero?.id) registerItem(hero);
+      el.outerHTML = renderSpotlightSectionHtml(hero, slides);
+      bindSpotlightHeroButton(hero);
     }
 
     function getSpotlightSlides() {
@@ -5444,18 +5546,18 @@
       if (!slides.length) return;
       state.spotlightPreviewActive = false;
       state.spotlightIdx = (state.spotlightIdx + delta + slides.length) % slides.length;
-      renderView();
+      updateSpotlightInPlace();
     }
 
     function setSpotlightSlide(idx) {
       state.spotlightPreviewActive = false;
       state.spotlightIdx = idx;
-      renderView();
+      updateSpotlightInPlace();
     }
 
     function toggleSpotlightPreview() {
       state.spotlightPreviewActive = !state.spotlightPreviewActive;
-      renderView();
+      updateSpotlightInPlace();
     }
 
     function scrollCarousel(id, delta) {
@@ -5473,18 +5575,18 @@
       const thumb = item.backdrop || item.poster;
       const fallbackSvg = episodeThumbSvg(item.title, season, episode);
       return `
-        <div tabindex="0" onclick="playVodById('${itemId}', ${season}, ${episode})"
-          class="group rounded-xl overflow-hidden bg-[#19191b] border border-white/[0.08] hover:border-white/[0.08] transition flex flex-col cursor-pointer">
+        <div tabindex="0" role="button" onclick="playVodById('${escapeHtml(itemId)}', ${season}, ${episode})"
+          class="group rounded-xl overflow-hidden bg-[#19191b] border border-white/[0.08] hover:border-white/20 transition flex flex-col cursor-pointer">
           <div class="aspect-video relative bg-[#232325] overflow-hidden">
-            <img src="${thumb || fallbackSvg}" onerror="this.onerror=null;this.src='${fallbackSvg}'" alt="${(item.title || '').replace(/"/g, '&quot;')}" class="w-full h-full object-cover group- transition" loading="lazy" />
+            <img src="${escapeHtml(thumb || fallbackSvg)}" onerror="this.onerror=null;this.src='${fallbackSvg.replace(/'/g, '%27')}'" alt="${escapeHtml(item.title || '')}" class="w-full h-full object-cover transition" loading="lazy" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
-            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border border-white/[0.08] text-[10px] font-semibold text-[#a1a1a6]">${badgeLabel}</span>
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border border-white/[0.08] text-[10px] font-semibold text-[#a1a1a6]">${escapeHtml(badgeLabel)}</span>
             <div class="absolute top-2 right-2 flex items-center gap-1">
-              <button onclick="event.stopPropagation(); openDetailsById('${itemId}', true)" class="w-7 h-7 rounded-md bg-[#0f0f10]/85 hover:bg-[#232325] text-[#ededed] flex items-center justify-center" title="Details" aria-label="Details">${uiIcon('info')}</button>
-              <button onclick="removeFromContinueWatching('${itemId}', event)" class="w-7 h-7 rounded-md bg-[#0f0f10]/85 hover:bg-[#e5484d] text-[#ededed] flex items-center justify-center" title="Remove from Continue Watching" aria-label="Remove">${uiIcon('x')}</button>
+              <button onclick="event.stopPropagation(); openDetailsById('${escapeHtml(itemId)}', true)" class="w-7 h-7 rounded-md bg-[#0f0f10]/85 hover:bg-[#232325] text-[#ededed] flex items-center justify-center" title="Details" aria-label="Details">${uiIcon('info')}</button>
+              <button onclick="removeFromContinueWatching('${escapeHtml(itemId)}', event)" class="w-7 h-7 rounded-md bg-[#0f0f10]/85 hover:bg-[#e5484d] text-[#ededed] flex items-center justify-center" title="Remove from Continue Watching" aria-label="Remove">${uiIcon('x')}</button>
             </div>
             <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-              <span class="px-2.5 h-7 rounded-md btn-primary text-xs font-medium inline-flex items-center gap-1.5">${uiIcon('play')}<span>${resumeLabel}</span></span>
+              <span class="px-2.5 h-7 rounded-md btn-primary text-xs font-medium inline-flex items-center gap-1.5">${uiIcon('play')}<span>${escapeHtml(resumeLabel)}</span></span>
               <span class="text-[11px] font-mono tabular-nums text-[#ededed] bg-[#0f0f10]/85 px-1.5 py-0.5 rounded">${pct}%</span>
             </div>
             <div class="absolute bottom-0 left-0 right-0 h-1.5 bg-[#232325]/90">
@@ -5493,8 +5595,8 @@
           </div>
           <div class="p-2.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-xs font-medium text-white truncate group-hover:text-[#a1a1a6]">${item.title}</div>
-              <div class="text-[11px] text-[#85858b] truncate">${item.lastEpisodeName ? item.lastEpisodeName : `${item.network || 'VOD'} • ${item.year}`}</div>
+              <div class="text-xs font-medium text-white truncate group-hover:text-[#a1a1a6]">${escapeHtml(item.title)}</div>
+              <div class="text-[11px] text-[#85858b] truncate">${escapeHtml(item.lastEpisodeName ? item.lastEpisodeName : `${item.network || 'VOD'} • ${item.year}`)}</div>
             </div>
           </div>
         </div>`;
@@ -5505,19 +5607,19 @@
       const fav = isFavorited(itemId);
       const matchTag = item.matchReason || `${item.matchPct || 90}% Match`;
       return `
-        <div tabindex="0" onclick="openDetailsById('${itemId}')" class="group rounded-xl overflow-hidden bg-[#19191b] border border-white/10 hover:border-white/[0.08] transition flex flex-col cursor-pointer">
+        <div tabindex="0" role="button" onclick="openDetailsById('${escapeHtml(itemId)}')" class="group rounded-xl overflow-hidden bg-[#19191b] border border-white/10 hover:border-white/20 transition flex flex-col cursor-pointer">
           <div class="aspect-[2/3] relative overflow-hidden">
             ${posterImg(item)}
-            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border border-emerald-400/35 text-[9px] font-semibold text-emerald-300 max-w-[90%] truncate">${matchTag}</span>
-            <button onclick="event.stopPropagation(); playVodById('${itemId}', 1, 1)" title="Quick Play ${item.title}"
-              class="absolute bottom-2 right-2 px-2 py-1 rounded-lg btn-primary text-[10px] font-semibold shadow opacity-95 group- transition">▶</button>
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border border-emerald-400/35 text-[9px] font-semibold text-emerald-300 max-w-[90%] truncate">${escapeHtml(matchTag)}</span>
+            <button onclick="event.stopPropagation(); playVodById('${escapeHtml(itemId)}', 1, 1)" aria-label="Quick Play ${escapeHtml(item.title)}" title="Quick Play ${escapeHtml(item.title)}"
+              class="absolute bottom-2 right-2 px-2 py-1 rounded-lg btn-primary text-[10px] font-semibold shadow opacity-95 transition">▶</button>
           </div>
           <div class="p-2.5 flex items-center justify-between gap-2">
             <div class="truncate">
-              <div class="text-xs font-medium truncate group-hover:text-[#a1a1a6]">${item.title}</div>
-              <div class="text-[11px] text-[#85858b]">${item.year} • ${item.network || item.rating}</div>
+              <div class="text-xs font-medium truncate group-hover:text-[#a1a1a6]">${escapeHtml(item.title)}</div>
+              <div class="text-[11px] text-[#85858b]">${escapeHtml(item.year)} • ${escapeHtml(item.network || item.rating)}</div>
             </div>
-            <button onclick="event.stopPropagation(); toggleFavoriteById('${itemId}')" class="p-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs shrink-0" title="Favorite">
+            <button onclick="event.stopPropagation(); toggleFavoriteById('${escapeHtml(itemId)}')" aria-label="Favorite ${escapeHtml(item.title)}" class="p-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs shrink-0" title="Favorite">
               ${uiIcon(fav ? 'heartFilled' : 'heart')}
             </button>
           </div>
@@ -5528,20 +5630,20 @@
       const itemId = registerItem(item);
       const fav = isFavorited(itemId);
       const clickHandler = isContinue
-        ? `playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})`
-        : `openDetailsById('${itemId}')`;
+        ? `playVodById('${escapeHtml(itemId)}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})`
+        : `openDetailsById('${escapeHtml(itemId)}')`;
       return `
-        <div tabindex="0" onclick="${clickHandler}" class="group rounded-xl overflow-hidden bg-[#19191b] border border-white/10 hover:border-white/[0.08] transition flex flex-col cursor-pointer">
+        <div tabindex="0" role="button" onclick="${clickHandler}" class="group rounded-xl overflow-hidden bg-[#19191b] border border-white/10 hover:border-white/20 transition flex flex-col cursor-pointer">
           <div class="aspect-[2/3] relative overflow-hidden">
             ${posterImg(item)}
-            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-semibold  text-[#a1a1a6]">${isContinue && item.type === 'tv' ? `S${item.lastSeason || 1}E${item.lastEpisode || 1}` : item.network}</span>
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-semibold text-[#a1a1a6]">${escapeHtml(isContinue && item.type === 'tv' ? `S${item.lastSeason || 1}E${item.lastEpisode || 1}` : (item.network || ''))}</span>
           </div>
           <div class="p-2.5 flex items-center justify-between gap-2">
             <div class="truncate">
-              <div class="text-xs font-medium truncate group-hover:text-[#a1a1a6]">${item.title}</div>
-              <div class="text-[11px] text-[#85858b]">${item.year} • ${item.rating}</div>
+              <div class="text-xs font-medium truncate group-hover:text-[#a1a1a6]">${escapeHtml(item.title)}</div>
+              <div class="text-[11px] text-[#85858b]">${escapeHtml(item.year)} • ${escapeHtml(item.rating)}</div>
             </div>
-            <button onclick="event.stopPropagation(); toggleFavoriteById('${itemId}')" class="p-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs shrink-0" title="Favorite">
+            <button onclick="event.stopPropagation(); toggleFavoriteById('${escapeHtml(itemId)}')" aria-label="Favorite ${escapeHtml(item.title)}" class="p-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs shrink-0" title="Favorite">
               ${uiIcon(fav ? 'heartFilled' : 'heart')}
             </button>
           </div>
@@ -5557,33 +5659,32 @@
         const isLast = globalIdx === state.channels.length - 1;
         const isPinned = state.channelOrder[0] === ch.slug;
         const isSaved = isChannelSaved(ch.slug);
-        const dragAttrs = allowReorder
-          ? `draggable="true" ondragstart="onChannelDragStart('${ch.slug}', event)" ondragover="onChannelDragOver(event)" ondrop="onChannelDrop('${ch.slug}', event)"`
-          : '';
+        const safeSlug = escapeHtml(ch.slug);
+        const safeName = escapeHtml(ch.name);
         return `
-        <div tabindex="0" data-ch-slug="${ch.slug}" ${dragAttrs} onclick="playChannelByIndex(${globalIdx})"
-          class="relative cursor-pointer p-3 rounded-xl bg-[#19191b] border ${isPinned ? 'border-white/[0.08]' : ch.isCustom ? 'border-emerald-500/35' : 'border-white/10'} hover:border-white/[0.08] transition flex flex-col items-center text-center gap-1.5 group">
+        <div tabindex="0" role="button" data-ch-slug="${safeSlug}" onclick="playChannelByIndex(${globalIdx})"
+          class="relative cursor-pointer p-3 rounded-xl bg-[#19191b] border ${isPinned ? 'border-white/20' : ch.isCustom ? 'border-emerald-500/35' : 'border-white/10'} hover:border-white/20 transition flex flex-col items-center text-center gap-1.5 group">
           ${allowReorder ? `
             <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[9px] font-mono ${ch.isCustom ? 'text-emerald-300' : 'text-[#85858b]'}">${ch.isCustom ? 'M3U' : `#${globalIdx + 1}`}</span>
             <div class="absolute top-1.5 right-1.5 flex items-center gap-1">
-              <button onclick="toggleSavedChannel('${ch.slug}', event)" title="${isSaved ? 'Remove from Saved Channels' : 'Save to My Stuff'}" aria-label="Save ${ch.name}"
-                class="w-6 h-6 rounded-md flex items-center justify-center text-[11px] bg-[#232325]/90 hover:bg-[#232325]">${uiIcon(isSaved ? 'heartFilled' : 'heart')}</button>
-              <button onclick="pinChannelToTop('${ch.slug}', event)" title="Pin ${ch.name} to top" aria-label="Pin ${ch.name} to top" class="w-6 h-6 rounded-md flex items-center justify-center ${isPinned ? 'btn-primary' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}">${uiIcon('pin')}</button>
+              <button onclick="toggleSavedChannel('${safeSlug}', event)" title="${isSaved ? 'Remove from Saved Channels' : 'Save to My Stuff'}" aria-label="Save ${safeName}"
+                class="w-6 h-6 rounded-md flex items-center justify-center text-[11px] bg-[#232325]/90 hover:bg-[#2d2d30]">${uiIcon(isSaved ? 'heartFilled' : 'heart')}</button>
+              <button onclick="pinChannelToTop('${safeSlug}', event)" title="Pin ${safeName} to top" aria-label="Pin ${safeName} to top" class="w-6 h-6 rounded-md flex items-center justify-center ${isPinned ? 'btn-primary' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}">${uiIcon('pin')}</button>
             </div>
           ` : ''}
           <div class="h-8 flex items-center justify-center ${allowReorder ? 'mt-3' : ''}">
-            <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="max-h-8 max-w-[85px] object-contain brightness-110" />
+            <img src="${escapeHtml(ch.logo)}" onerror="this.style.display='none'" alt="${safeName}" class="max-h-8 max-w-[85px] object-contain brightness-110" />
           </div>
-          <div class="text-xs font-medium truncate w-full">${ch.name}</div>
+          <div class="text-xs font-medium truncate w-full">${safeName}</div>
           ${epgInfo ? `
             <div class="w-full text-left space-y-1 pt-0.5">
-              <div class="text-[10px] font-semibold text-[#a1a1a6] truncate" title="${epgInfo.now}">${epgInfo.now}</div>
+              <div class="text-[10px] font-semibold text-[#a1a1a6] truncate" title="${escapeHtml(epgInfo.now)}">${escapeHtml(epgInfo.now)}</div>
               <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden">
-                <div class="h-full btn-primary" style="width:${epgInfo.progressPct}%"></div>
+                <div class="h-full btn-primary" style="width:${Math.max(0, Math.min(100, Number(epgInfo.progressPct) || 0))}%"></div>
               </div>
               <div class="flex items-center justify-between text-[9px] text-[#85858b]">
-                <span class="truncate max-w-[68%]">Next: ${epgInfo.next}</span>
-                <span class="font-mono text-emerald-400 shrink-0">${epgInfo.remainingMins}m</span>
+                <span class="truncate max-w-[68%]">Next: ${escapeHtml(epgInfo.next)}</span>
+                <span class="font-mono text-emerald-400 shrink-0">${Number(epgInfo.remainingMins) || 0}m</span>
               </div>
             </div>
           ` : `
@@ -5593,10 +5694,10 @@
           `}
           ${allowReorder && state.reorderMode ? `
             <div class="w-full pt-1.5 mt-0.5 border-t border-white/10 grid ${ch.isCustom ? 'grid-cols-4' : 'grid-cols-3'} gap-1">
-              <button onclick="pinChannelToTop('${ch.slug}', event)" title="Pin to #1" class="py-1 rounded bg-[#232325] hover:bg-[#2d2d30] hover:text-black text-[#a1a1a6] text-[10px] font-semibold">Top</button>
-              <button onclick="moveChannelBy('${ch.slug}', -1, event)" ${isFirst ? 'disabled' : ''} title="Move Up" class="py-1 rounded bg-[#232325] hover:bg-[#232325] text-white text-[10px] font-semibold ${isFirst ? 'opacity-30 cursor-not-allowed' : ''}">↑</button>
-              <button onclick="moveChannelBy('${ch.slug}', 1, event)" ${isLast ? 'disabled' : ''} title="Move Down" class="py-1 rounded bg-[#232325] hover:bg-[#232325] text-white text-[10px] font-semibold ${isLast ? 'opacity-30 cursor-not-allowed' : ''}">↓</button>
-              ${ch.isCustom ? `<button onclick="removeCustomChannel('${ch.slug}', event)" title="Remove custom channel" class="py-1 rounded bg-[#e5484d]/15 hover:bg-[#e5484d] text-[#e5484d] hover:text-white text-xs font-medium flex items-center justify-center">${uiIcon('trash')}</button>` : ''}
+              <button onclick="pinChannelToTop('${safeSlug}', event)" title="Pin to #1" class="py-1 rounded bg-[#232325] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-[10px] font-semibold">Top</button>
+              <button onclick="moveChannelBy('${safeSlug}', -1, event)" ${isFirst ? 'disabled' : ''} title="Move Up" class="py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-white text-[10px] font-semibold ${isFirst ? 'opacity-30 cursor-not-allowed' : ''}">↑</button>
+              <button onclick="moveChannelBy('${safeSlug}', 1, event)" ${isLast ? 'disabled' : ''} title="Move Down" class="py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-white text-[10px] font-semibold ${isLast ? 'opacity-30 cursor-not-allowed' : ''}">↓</button>
+              ${ch.isCustom ? `<button onclick="removeCustomChannel('${safeSlug}', event)" aria-label="Remove ${safeName}" title="Remove custom channel" class="py-1 rounded bg-[#e5484d]/15 hover:bg-[#e5484d] text-[#e5484d] hover:text-white text-xs font-medium flex items-center justify-center">${uiIcon('trash')}</button>` : ''}
             </div>
           ` : ''}
         </div>`;
@@ -5608,26 +5709,107 @@
       renderView();
     }
 
+    function renderMultiViewSlotCard(slot, idx) {
+      const matchedCh = slot ? state.channels.find(c => (slot.slug && c.slug === slot.slug) || c.name.toLowerCase() === String(slot.title || '').toLowerCase()) : null;
+      const activeLink = slot?.links ? slot.links[slot.linkIdx || 0] : null;
+      let frameSrc = activeLink ? (activeLink.iframeUrl || resolveStreamUrl(activeLink)) : (slot?.url || '');
+      const isSolo = state.soloAudioSlot === idx;
+      const shouldMute = state.soloAudioSlot >= 0 ? !isSolo : idx > 0;
+      if (frameSrc && frameSrc.startsWith('/api/hls-player')) {
+        if (shouldMute && !frameSrc.includes('muted=')) frameSrc += '&muted=1';
+        if (state.maxQuality && state.maxQuality !== 'auto' && !frameSrc.includes('maxQuality=')) {
+          frameSrc += `&maxQuality=${encodeURIComponent(state.maxQuality)}`;
+        }
+      } else if (frameSrc && frameSrc.includes('zlive.st/embed/') && shouldMute && !frameSrc.includes('muted=')) {
+        frameSrc += (frameSrc.includes('?') ? '&' : '?') + 'muted=1';
+      }
+      return `
+      <div id="mvSlotCard-${idx}" class="bg-[#19191b] rounded-xl border ${isSolo ? 'border-white/25 shadow-lg' : 'border-white/[0.08]'} overflow-hidden flex flex-col">
+        <div class="px-2.5 py-2 bg-black/80 flex flex-wrap items-center justify-between gap-1.5 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            ${matchedCh ? `<img src="${escapeHtml(matchedCh.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(matchedCh.name)}" class="h-4 w-8 object-contain shrink-0" />` : ''}
+            <span class="font-medium truncate">Screen ${idx + 1}: ${escapeHtml(slot ? slot.title : 'Empty')}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            ${slot ? `<button id="mvSoloBtn-${idx}" onclick="toggleMultiViewSolo(${idx})" aria-label="Solo audio screen ${idx + 1}" class="px-2 py-1 rounded text-[11px] font-medium ${isSolo ? 'btn-primary' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}" title="${isSolo ? 'Un-solo audio' : 'Solo audio on this screen'}">${isSolo ? 'Solo' : (shouldMute ? uiIcon('volumeOff') : uiIcon('volume'))}</button>` : ''}
+            ${slot?.links ? `
+              <select aria-label="Source screen ${idx + 1}" onchange="switchMultiViewLink(${idx}, this.value)" class="max-w-[125px] bg-[#232325] border border-white/[0.08] rounded px-1.5 py-1 text-[11px] text-[#a1a1a6] font-medium">
+                ${slot.links.map((l, li) => `<option value="${li}" ${li === (slot.linkIdx || 0) ? 'selected' : ''}>${escapeHtml(l.label)}</option>`).join('')}
+              </select>
+            ` : ''}
+            <select aria-label="Channel screen ${idx + 1}" onchange="assignChannelToSlot(${idx}, this.value)" class="max-w-[115px] bg-[#232325] border border-white/15 rounded px-1.5 py-1 text-[11px]">
+              <option value="">+ Channel</option>
+              ${state.channels.map((c, ci) => `<option value="${ci}">${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+            ${slot ? `<button onclick="clearMultiViewSlot(${idx})" aria-label="Clear screen ${idx + 1}" class="px-1.5 py-1 rounded bg-[#232325] hover:bg-rose-600 text-[11px] font-medium text-[#a1a1a6] hover:text-white" title="Clear Screen ${idx + 1}">${uiIcon('x')}</button>` : ''}
+          </div>
+        </div>
+        <div class="relative aspect-video w-full bg-black">
+          ${slot
+            ? `<iframe id="mvFrame-${idx}" data-hls-frame="${frameSrc.startsWith('/api/hls-player') ? '1' : '0'}" src="${escapeHtml(frameSrc)}" ${!frameSrc.startsWith('/api/hls-player') ? `sandbox="${STRICT_SANDBOX_ATTR}"` : ''} class="w-full h-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+            : `<div class="w-full h-full flex items-center justify-center text-[#85858b] text-xs px-4 text-center">Select a channel above to start streaming</div>`}
+        </div>
+      </div>`;
+    }
+
+    function updateMultiViewSlotInPlace(slotIdx) {
+      const card = document.getElementById(`mvSlotCard-${slotIdx}`);
+      if (card && state.view === 'multiview') {
+        card.outerHTML = renderMultiViewSlotCard(state.multiViewSlots[slotIdx], slotIdx);
+      } else {
+        renderView();
+      }
+    }
+
+    function toggleMultiViewSolo(slotIdx) {
+      state.soloAudioSlot = state.soloAudioSlot === slotIdx ? -1 : slotIdx;
+      for (let i = 0; i < state.multiViewSlots.length; i++) {
+        const slot = state.multiViewSlots[i];
+        if (!slot) continue;
+        const isSolo = state.soloAudioSlot === i;
+        const shouldMute = state.soloAudioSlot >= 0 ? !isSolo : i > 0;
+        const btn = document.getElementById(`mvSoloBtn-${i}`);
+        const card = document.getElementById(`mvSlotCard-${i}`);
+        const frame = document.getElementById(`mvFrame-${i}`);
+        if (card) {
+          card.classList.toggle('border-white/25', isSolo);
+          card.classList.toggle('shadow-lg', isSolo);
+          card.classList.toggle('border-white/[0.08]', !isSolo);
+        }
+        if (btn) {
+          btn.className = `px-2 py-1 rounded text-[11px] font-medium ${isSolo ? 'btn-primary' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}`;
+          btn.title = isSolo ? 'Un-solo audio' : 'Solo audio on this screen';
+          btn.innerHTML = isSolo ? 'Solo' : (shouldMute ? uiIcon('volumeOff') : uiIcon('volume'));
+        }
+        if (frame && frame.dataset.hlsFrame === '1' && frame.contentWindow) {
+          try { frame.contentWindow.postMessage({ type: 'fubu_mv_mute', muted: shouldMute }, window.location.origin); } catch (_) {}
+        } else if (frame && frame.src && frame.src.includes('zlive.st/embed/')) {
+          updateMultiViewSlotInPlace(i);
+        }
+      }
+    }
+
     function assignChannelToSlot(slotIdx, chIdx) {
       if (chIdx === '') return;
       const ch = state.channels[Number(chIdx)];
-      state.multiViewSlots[slotIdx] = { title: ch.name, links: ch.links, linkIdx: 0 };
+      if (!ch) return;
+      state.multiViewSlots[slotIdx] = { slug: ch.slug, title: ch.name, links: ch.links, linkIdx: 0 };
       saveMultiView();
-      renderView();
+      updateMultiViewSlotInPlace(slotIdx);
     }
 
     function switchMultiViewLink(slotIdx, linkIdx) {
       if (!state.multiViewSlots[slotIdx]) return;
       state.multiViewSlots[slotIdx].linkIdx = Number(linkIdx);
       saveMultiView();
-      renderView();
+      updateMultiViewSlotInPlace(slotIdx);
     }
 
     function clearMultiViewSlot(slotIdx) {
       state.multiViewSlots[slotIdx] = null;
       if (state.soloAudioSlot === slotIdx) state.soloAudioSlot = -1;
       saveMultiView();
-      renderView();
+      updateMultiViewSlotInPlace(slotIdx);
     }
 
     let searchTimer;
@@ -6044,11 +6226,11 @@
       } catch (_) {}
 
       const [healthRes, chRes, spRes, catRes, epgRes] = await Promise.all([
-        fetch('/api/health').then(r =>r.json()).catch(() => ({ mode: 'Cloud' })),
-        fetch('/api/channels').then(r =>r.json()),
-        fetch('/api/sports').then(r =>r.json()),
-        fetch('/api/catalog').then(r =>r.json()),
-        fetch(`/api/epg?${new URLSearchParams({ ...(Intl.DateTimeFormat().resolvedOptions().timeZone ? { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(state.xmltvUrl ? { xmltv: state.xmltvUrl } : {}) }).toString()}`).then(r =>r.json()).catch(() => ({ epg: {} }))
+        fetch('/api/health').then(r => r.ok ? r.json() : {}).catch(() => ({ mode: 'Cloud' })),
+        fetch('/api/channels').then(r => r.ok ? r.json() : {}).catch(() => ({ channels: [] })),
+        fetch('/api/sports').then(r => r.ok ? r.json() : {}).catch(() => ({ events: [] })),
+        fetch('/api/catalog').then(r => r.ok ? r.json() : {}).catch(() => ({ items: [] })),
+        fetch(`/api/epg?${new URLSearchParams({ ...(Intl.DateTimeFormat().resolvedOptions().timeZone ? { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(state.xmltvUrl ? { xmltv: state.xmltvUrl } : {}) }).toString()}`).then(r => r.ok ? r.json() : {}).catch(() => ({ epg: {} }))
       ]);
       if (state.auth.canAdmin) loadAdminInvites(false);
 
@@ -6205,11 +6387,13 @@
         if (btn) btn.classList.toggle('hidden', window.scrollY < 420);
       }, { passive: true });
 
-      // Refresh live EPG progress bars every 90 seconds (paused while hidden)
+      // Refresh live EPG progress bars every 90 seconds (paused while hidden or while typing inside mainContent)
       setInterval(() => {
         if (document.hidden) return;
         refreshEpg().then(() => {
-          if (state.view === 'livetv' || state.view === 'tvguide') renderView();
+          const activeEl = document.activeElement;
+          const typingInMain = activeEl && document.getElementById('mainContent')?.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+          if (!typingInMain && (state.view === 'livetv' || state.view === 'tvguide')) renderView();
         });
       }, 90000);
 
