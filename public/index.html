@@ -309,7 +309,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.2</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.3</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -1292,6 +1292,20 @@
         .replace(/'/g, '&#39;');
     }
 
+    function encodeCustomHeaderParam(headersObj) {
+      if (!headersObj || typeof headersObj !== 'object') return '';
+      const keys = Object.keys(headersObj).filter(k => headersObj[k]);
+      if (!keys.length) return '';
+      try {
+        const clean = {};
+        keys.forEach(k => { clean[k] = String(headersObj[k]).trim(); });
+        return btoa(unescape(encodeURIComponent(JSON.stringify(clean))))
+          .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      } catch (_) {
+        return '';
+      }
+    }
+
     // Custom Live TV Channel Reordering & Pinned Lineup + Custom M3U / Direct Channels
     function buildCustomChannelObj(raw) {
       const url = String(raw.streamUrl || '').trim();
@@ -1299,10 +1313,12 @@
       const slug = String(raw.slug || `custom-${Date.now()}`).replace(/[^a-z0-9_-]/gi, '').slice(0, 48) || `custom-${Date.now()}`;
       const safeCategory = String(raw.category || 'Custom').trim().slice(0, 32);
       const safeLogo = typeof raw.logo === 'string' && /^https?:\/\//i.test(raw.logo.trim()) ? raw.logo.trim() : '';
-      const isDash = /\.mpd(\?|$)/i.test(url);
-      const isMpegTs = /\.ts(\?|$)/i.test(url) && !/\.m3u8/i.test(url);
-      const isHls = !isDash && !isMpegTs && (/\.m3u8?(\?|$)/i.test(url) || /\/live\/|hls|manifest/i.test(url) || !/embed|player/i.test(url));
-      const proxiedUrl = `/api/hls-proxy?${isMpegTs ? 'live=1&' : ''}url=${encodeURIComponent(url)}`;
+      const headerParam = encodeCustomHeaderParam(raw.headers);
+      const cleanBaseUrl = url.split('|')[0].trim();
+      const isDash = /\.mpd(\?|$)/i.test(cleanBaseUrl);
+      const isMpegTs = /\.ts(\?|$)/i.test(cleanBaseUrl) && !/\.m3u8/i.test(cleanBaseUrl);
+      const isHls = !isDash && !isMpegTs && (/\.m3u8?(\?|$)/i.test(cleanBaseUrl) || /\/live\/|hls|manifest/i.test(cleanBaseUrl) || !/embed|player/i.test(cleanBaseUrl));
+      const proxiedUrl = `/api/hls-proxy?${isMpegTs ? 'live=1&' : ''}url=${encodeURIComponent(url)}${headerParam ? `&h=${encodeURIComponent(headerParam)}` : ''}`;
       const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="44" viewBox="0 0 120 44"><rect width="120" height="44" rx="10" fill="#1e1b4b"/><text x="60" y="27" fill="#22d3ee" font-family="sans-serif" font-weight="900" font-size="14" text-anchor="middle">${escapeHtml(name.slice(0, 10).toUpperCase())}</text></svg>`)}`;
       const links = isDash
         ? [{ label: 'Custom DASH (Shaka)', url: proxiedUrl, rawUrl: url, iframeUrl: url, directUrl: url, isDash: true }]
@@ -4510,7 +4526,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.2)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.3)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">

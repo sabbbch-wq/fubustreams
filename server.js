@@ -12,6 +12,7 @@ const { LRUCache } = require('lru-cache');
 const { rateLimit } = require('express-rate-limit');
 const { XMLParser } = require('fast-xml-parser');
 const m3uPlaylistParser = require('iptv-playlist-parser');
+const extractors = require('./lib/extractors');
 let vercelBlob = null;
 try { vercelBlob = require('@vercel/blob'); } catch (_) {}
 let QRCode = null;
@@ -36,7 +37,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.2';
+const APP_VERSION = '21.3';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || crypto.randomBytes(32).toString('hex')).trim();
@@ -168,6 +169,7 @@ const healthReportLimiter = rateLimit({
 });
 app.use('/api/cloud-sync', syncLimiter);
 app.use('/api/parse-m3u', syncLimiter);
+app.use('/api/resolve-stream', syncLimiter);
 app.use('/api/tv-pair', castLimiter);
 app.use('/api/hls-proxy', proxyLimiter);
 app.use('/api/stream-frame', apiReadLimiter);
@@ -1784,6 +1786,7 @@ app.get('/api/health', (req, res) => {
       rateLimit: true,
       xmltvParser: 'fast-xml-parser',
       m3uParser: 'iptv-playlist-parser',
+      streamExtractors: 'lib/extractors.js',
       lruCache: {
         items: hlsSegmentCache.size,
         hits: hlsCacheStats.hits,
@@ -1959,7 +1962,8 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
 
 // Zero-Bandwidth Manifest-Only HLS Rewriter (NEVER pipes heavy .ts/.m4s/.aac video bytes through Vercel!)
 app.get('/api/hls-proxy', async (req, res) => {
-  const targetUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  const rawUrlParam = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  const { url: targetUrl, headers: pipeHeaders } = extractors.parseStreamInput(rawUrlParam);
   const isLivePipe = req.query.live === '1';
   let extProxy = '';
   if (typeof req.query.extProxy === 'string' && /^https?:\/\//i.test(req.query.extProxy.trim())) {
@@ -1982,6 +1986,20 @@ app.get('/api/hls-proxy', async (req, res) => {
   if (isBlockedPrivateHost(parsed.hostname)) {
     return res.status(403).send('Forbidden host');
   }
+
+  // Merge allowlisted custom upstream headers (pipe suffix, base64url ?h=, or explicit ?referer=/origin=/ua=)
+  const decodedParamHeaders = extractors.decodeHeaderParam(req.query.h, targetUrl, isBlockedPrivateHost);
+  const queryHeaderOverrides = {};
+  if (typeof req.query.referer === 'string' && req.query.referer.trim()) queryHeaderOverrides.Referer = req.query.referer.trim();
+  if (typeof req.query.origin === 'string' && req.query.origin.trim()) queryHeaderOverrides.Origin = req.query.origin.trim();
+  if (typeof req.query.ua === 'string' && req.query.ua.trim()) queryHeaderOverrides['User-Agent'] = req.query.ua.trim();
+  const { headers: upstreamHeaders, customHeaders } = extractors.sanitizeCustomHeaders(
+    { ...pipeHeaders, ...decodedParamHeaders, ...queryHeaderOverrides },
+    targetUrl,
+    isBlockedPrivateHost
+  );
+  const encodedHeaderStr = extractors.encodeHeaderParam(customHeaders);
+  const headerParam = encodedHeaderStr ? `&h=${encodeURIComponent(encodedHeaderStr)}` : '';
 
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
@@ -2007,10 +2025,7 @@ app.get('/api/hls-proxy', async (req, res) => {
       const mcRes = await fetch(targetUrl, {
         signal: mcCtrl.signal,
         redirect: 'follow',
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
-          'Accept': '*/*'
-        }
+        headers: upstreamHeaders
       });
       if (!mcRes.ok) {
         return res.status(mcRes.status).send(`Upstream HTTP ${mcRes.status}`);
@@ -2039,7 +2054,7 @@ app.get('/api/hls-proxy', async (req, res) => {
     return;
   }
 
-  const cacheKey = `${targetUrl}::${extProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}`;
+  const cacheKey = `${targetUrl}::${encodedHeaderStr}::${extProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}`;
   // Serve tiny rewritten manifests from shared LRU cache (cuts repeated upstream manifest fetches)
   if (!isLivePipe) {
     const cached = hlsSegmentCache.get(cacheKey);
@@ -2060,10 +2075,7 @@ app.get('/api/hls-proxy', async (req, res) => {
     const upstream = await fetch(targetUrl, {
       signal: controller.signal,
       redirect: 'follow',
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
-        'Accept': '*/*'
-      }
+      headers: upstreamHeaders
     });
 
     if (!upstream.ok) {
@@ -2106,7 +2118,7 @@ app.get('/api/hls-proxy', async (req, res) => {
           // HTTPS pages block plain http:// XHR segments as Mixed Content -> offload to FUBU_EXTERNAL_PROXY (Cloudflare Worker) if set, else HTTPS bridge
           if (isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
             if (SERVER_EXTERNAL_PROXY) return formatExternalProxyUrl(SERVER_EXTERNAL_PROXY, absUrl);
-            return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}`;
+            return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}`;
           }
           return absUrl;
         };
@@ -2151,7 +2163,7 @@ app.get('/api/hls-proxy', async (req, res) => {
                 const abs = new URL(uri, base).href;
                 const isSubPlaylist = /\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs);
                 if (isSubPlaylist) {
-                  return `URI="/api/hls-proxy?url=${encodeURIComponent(abs)}${extParam}"`;
+                  return `URI="/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}"`;
                 }
                 const directDest = mapMediaSegmentUrl(abs);
                 return `URI="${directDest}"`;
@@ -2178,7 +2190,7 @@ app.get('/api/hls-proxy', async (req, res) => {
             const isSubPlaylist = wasVariant || (/\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs));
             if (isSubPlaylist) {
               // Lightweight text sub-playlist (1-4 KB) stays on manifest rewriter
-              outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${extParam}`);
+              outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}`);
             } else {
               // HTTPS media segments -> DIRECT client-to-CDN (0 Vercel bytes); plain http:// on HTTPS -> Mixed-Content HTTPS bridge
               outLines.push(mapMediaSegmentUrl(abs));
@@ -2851,19 +2863,24 @@ function parseM3uText(rawText, limit = 100) {
       const parsed = [];
       const seenUrls = new Set();
       for (const item of result.items) {
-        const streamUrl = String(item.url || '').trim();
+        const extracted = extractors.extractM3uEntryHeaders(item, isBlockedPrivateHost);
+        const streamUrl = extracted.url;
         if (!/^https?:\/\//i.test(streamUrl) || seenUrls.has(streamUrl)) continue;
         seenUrls.add(streamUrl);
         const entryName = (item.name || item.tvg?.name || `Custom Channel ${parsed.length + 1}`).trim();
         const logo = (item.tvg?.logo && /^https?:\/\//i.test(item.tvg.logo.trim())) ? item.tvg.logo.trim() : '';
-        parsed.push({
+        const entryObj = {
           slug: slugify(entryName, parsed.length + 1),
           name: entryName.slice(0, 48),
           category: (item.group?.title || 'Custom').trim().slice(0, 24) || 'Custom',
           logo,
           streamUrl,
           isCustom: true
-        });
+        };
+        if (Object.keys(extracted.headers).length > 0) {
+          entryObj.headers = extracted.headers;
+        }
+        parsed.push(entryObj);
         if (parsed.length >= limit) break;
       }
       if (parsed.length > 0) return parsed;
@@ -2890,23 +2907,42 @@ function parseM3uText(rawText, limit = 100) {
         logo: (logoMatch && /^https?:\/\//i.test(logoMatch[1].trim())) ? logoMatch[1].trim() : ''
       };
     } else if (/^https?:\/\//i.test(line)) {
-      if (seenUrls.has(line)) { meta = null; continue; }
-      seenUrls.add(line);
+      const parsedLine = extractors.parseStreamInput(line);
+      const cleanLineUrl = parsedLine.url;
+      if (!/^https?:\/\//i.test(cleanLineUrl) || seenUrls.has(cleanLineUrl)) { meta = null; continue; }
+      seenUrls.add(cleanLineUrl);
+      const { customHeaders } = extractors.sanitizeCustomHeaders(parsedLine.headers, cleanLineUrl, isBlockedPrivateHost);
       const entryName = meta?.name || `Custom Stream ${parsed.length + 1}`;
-      parsed.push({
+      const entryObj = {
         slug: slugify(entryName, parsed.length + 1),
         name: entryName.slice(0, 48),
         category: (meta?.category || 'Custom').slice(0, 24),
         logo: meta?.logo || '',
-        streamUrl: line,
+        streamUrl: cleanLineUrl,
         isCustom: true
-      });
+      };
+      if (Object.keys(customHeaders).length > 0) entryObj.headers = customHeaders;
+      parsed.push(entryObj);
       meta = null;
       if (parsed.length >= limit) break;
     }
   }
   return parsed;
 }
+
+// Modular Stream & Custom Header Resolver (powered by lib/extractors.js)
+app.post('/api/resolve-stream', async (req, res) => {
+  const { url = '', headers = {}, probe = true } = req.body || {};
+  if (typeof url !== 'string' || !url.trim()) {
+    return res.status(400).json({ ok: false, error: 'Provide a stream URL' });
+  }
+  const result = await extractors.resolveStreamSource(url, {
+    headers: headers && typeof headers === 'object' ? headers : {},
+    probe: probe !== false,
+    isBlockedPrivateHost
+  });
+  return res.status(result.status || (result.ok ? 200 : 400)).json(result);
+});
 
 app.post('/api/parse-m3u', async (req, res) => {
   const { url = '', text = '', limit = 80 } = req.body || {};
@@ -3505,6 +3541,9 @@ app.get('/api/sports', async (req, res) => {
   ]);
 
   const espnCh = getChannelBySlug('espn');
+  const tntCh = getChannelBySlug('tnt');
+  const nbaCh = getChannelBySlug('nbatv');
+  const tsnCh = getChannelBySlug('tsn1');
   const redzoneCh = getChannelBySlug('nflredzone') || espnCh;
   const liveEvents = [];
 

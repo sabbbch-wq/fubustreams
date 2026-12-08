@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.2', `/api/health version is v21.2 (got ${h.version})`);
+assert(h.version === '21.3', `/api/health version is v21.3 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -163,7 +163,61 @@ const tsn4Ch = channels.find(c => c.slug === 'tsn4');
 const tsn4First = tsn4Ch?.links?.[0];
 assert(Boolean(tsn4First && !/ocho|nhl network/i.test(tsn4First.label || '')), `TSN 4 Source #1 is authentic TSN 4 (not TSN The Ocho/NHL FAST): "${tsn4First?.label || 'none'}"`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v34') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v34 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v35') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v35 & skips query-param caching`);
+assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
+
+// 7c. lib/extractors.js integration tests (/api/resolve-stream, M3U custom headers, ?h= propagation)
+const resolveBad = await apiFetch(`${base}/api/resolve-stream`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ url: 'http://127.0.0.1/live.m3u8' })
+});
+assert(resolveBad.status === 403, `/api/resolve-stream blocks private SSRF host (HTTP ${resolveBad.status})`);
+
+const resolveOk = await apiFetch(`${base}/api/resolve-stream`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    url: 'https://www.bloomberg.com/media-manifest/streams/us.m3u8|Referer=https://www.bloomberg.com/&Cookie=secret=1&User-Agent=FubuTest/1.0',
+    headers: { Authorization: 'Bearer nope', Origin: 'https://www.bloomberg.com' },
+    probe: false
+  })
+});
+const resolveData = await resolveOk.json();
+assert(
+  resolveOk.status === 200 &&
+  resolveData.ok === true &&
+  resolveData.format === 'hls' &&
+  resolveData.headers?.Referer === 'https://www.bloomberg.com/' &&
+  resolveData.headers?.Origin === 'https://www.bloomberg.com' &&
+  !resolveData.headers?.Cookie &&
+  !resolveData.headers?.Authorization &&
+  String(resolveData.proxyUrl || '').includes('&h='),
+  `/api/resolve-stream parses pipe headers, allows Referer/Origin, strips Cookie/Authorization & builds ?h= proxyUrl`
+);
+
+const m3uHeaderRes = await apiFetch(`${base}/api/parse-m3u`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    text: '#EXTM3U\n#EXTINF:-1 tvg-name="Test HLS",Test HLS\n#EXTVLCOPT:http-referrer=https://example.com/\nhttps://cdn.example.com/live/stream.m3u8|User-Agent=TestPlayer/1.0&Cookie=evil=1'
+  })
+});
+const m3uHeaderData = await m3uHeaderRes.json();
+const m3uFirst = m3uHeaderData?.channels?.[0];
+assert(
+  m3uHeaderRes.status === 200 &&
+  m3uFirst?.streamUrl === 'https://cdn.example.com/live/stream.m3u8' &&
+  m3uFirst?.headers?.Referer === 'https://example.com/' &&
+  m3uFirst?.headers?.['User-Agent'] === 'TestPlayer/1.0' &&
+  !m3uFirst?.headers?.Cookie,
+  `/api/parse-m3u extracts safe #EXTVLCOPT + pipe headers via lib/extractors.js (stripping Cookie)`
+);
+
+const hPropRes = await apiFetch(`${base}${resolveData.proxyUrl}`);
+const hPropTxt = await hPropRes.text();
+const hPropSub = hPropTxt.split('\n').find(l => l.startsWith('/api/hls-proxy?url=') && l.includes('&h='));
+assert(hPropRes.status === 200 && Boolean(hPropSub), `/api/hls-proxy propagates sanitized ?h= headers onto rewritten HLS sub-playlists`);
 assert(String(h.adShieldEngine || '').includes('EasyList'), `/api/health reports active Multi-Layer Ad-Shield engine`);
 const sfHead = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://nonexistent.invalid/')}`);
 assert(sfHead.headers.get('x-fubu-shield-version') === '2.0', `/api/stream-frame emits X-Fubu-Shield-Version: 2.0`);
