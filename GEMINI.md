@@ -5,6 +5,7 @@
 - **NEVER create duplicate folders** (e.g., nested `Fubustreams-fixed/`, `fubustreams-new/`, `src-copy/`, `backup/`, etc.) or duplicate copies of `server.js`, `index.html`, `package.json`, or `vercel.json`.
 - **Canonical File Layout**:
   - `server.js` — Express API server, live channel/sports/VOD resolvers, HLS player & stream proxy.
+  - `lib/extractors.js` — First-party stream resolver, DNS-pinned SSRF guard (`safeFetch`), and allowlisted header sanitizer.
   - `public/index.html` — Single-page frontend UI (Tailwind CSS + `hls.js`).
   - `package.json` — Dependencies and `start` script (`node server.js`).
   - `vercel.json` — Vercel routing (`/api/*`, `/stream/*` → `server.js`; `/` → `public/index.html`).
@@ -38,6 +39,13 @@ Every edit must preserve the behavior, UI controls, API contracts, and `localSto
 - **Verification Before Completion**:
   - Test both **desktop** and **mobile** viewports in a real browser.
   - Verify live playback, sports scoreboard, 4-stream grid, favorites, and VOD flows run with **zero console errors and zero broken streams**.
+- **Mandatory Multi-Channel, Multi-Source & All-Shield-Level Testing Rule**:
+  - Whenever modifying playback, ad-blocking, sandboxing, proxies, or stream resolvers, ALWAYS test **multiple Live TV channels** (at least 3–4 channels spanning both Direct HLS and embed-first networks like ESPN, Sportsnet 360, TNT/NBA TV, BET/CNN) AND **multiple VOD titles** (at least 1 Movie + 1 TV Series), testing **multiple sources per item** (`Source #1`, `#2`, `#3`) across **every Shield level**:
+    1. **`Shield: Strict`** (default browser-kernel sandbox)
+    2. **`Shield: Adblock Proxy`** (partially relaxed / routed through `@ghostery/adblocker` + Aetherly Guard `/api/stream-frame`)
+    3. **`Direct (Click-Trap)`** (sandbox disabled with click-trap active)
+    4. **Popup Shield OFF** (shield completely disabled — verify popup/ad exposure and confirm re-enabling restores zero-popup protection)
+  - Record real playback status, broken/blank frames, exact popup tab counts, and blocked ad counts honestly before shipping or claiming an upgrade works.
 
 ## 4. Installed Skills (`.agents/skills/`)
 Read and follow the matching local `SKILL.md` under `.agents/skills/` automatically based on the task:
