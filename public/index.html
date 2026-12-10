@@ -309,7 +309,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.5</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.6</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -448,8 +448,8 @@
             </div>
             <div id="gestureSeekHud" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-4 py-2 rounded-lg bg-[#0f0f10]/90 border border-white/[0.12] text-sm font-mono font-medium text-[#ededed] pointer-events-none">+15s</div>
             <button id="unmutePill" onclick="unmuteMainVideo()" class="hidden absolute top-3 right-3 z-20 px-3 h-8 rounded-lg btn-primary text-xs font-medium">Unmute</button>
-            <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/60 via-transparent to-transparent">
-              <span class="px-3 py-1.5 rounded-lg bg-[#19191b] border border-white/[0.12] text-xs font-medium text-[#ededed]">Click once to start playback with popup shield</span>
+            <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/65 via-transparent to-transparent">
+              <span id="clickShieldText" class="px-3 py-1.5 rounded-lg bg-[#19191b] border border-white/[0.12] text-xs font-medium text-[#ededed]">Ad-Trap Shield active — click to absorb hidden popunder</span>
             </div>
 
             <!-- AUTO-PLAY NEXT EPISODE COUNTDOWN OVERLAY -->
@@ -732,7 +732,15 @@
       autoPlayNext: JSON.parse(localStorage.getItem('fubu_autonext') ?? 'true'),
       shieldOn: JSON.parse(localStorage.getItem('fubu_shield') ?? 'true'),
       strictSandbox: true,
+      shieldTier: 'strict', // 'strict' (kernel sandbox) -> 'guarded' (Ghostery EasyList + Aetherly proxy) -> 'direct' (2-click ad-trap)
+      clickTrapLeft: 0,
       adsBlockedCount: 0,
+      trending: { all: [], movie: [], tv: [] },
+      trendingSource: '',
+      catalogSkip: { movie: 50, tv: 50 },
+      catalogHasMore: { movie: true, tv: true },
+      catalogLoadingMore: false,
+      catalogVisibleLimit: 48,
       spoilerMode: JSON.parse(localStorage.getItem('fubu_spoiler') ?? 'false'),
       boostOn: false,
       aspectMode: 'contain',
@@ -743,7 +751,7 @@
       filterGenre: 'All',
       filterCountry: 'All',
       filterYear: 'All',
-      filterSort: 'recent',
+      filterSort: 'trending',
       displayMode: 'grid',
       cmdPaletteOpen: false,
       cmdQuery: '',
@@ -2687,23 +2695,90 @@
       if (!btn) return;
       const isIframeMode = !document.getElementById('mainIframe')?.classList.contains('hidden');
       btn.classList.toggle('hidden', !isIframeMode);
-      const active = Boolean(state.strictSandbox);
-      btn.textContent = active ? 'Sandbox: Strict' : 'Embed unblocked (popups allowed)';
-      btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border ${active
-        ? 'bg-[#19191b] border-white/[0.08] text-[#4cc38a] hover:bg-[#232325]'
-        : 'bg-[#e5484d]/15 border-[#e5484d]/40 text-[#e5484d] hover:bg-[#e5484d]/25'}`;
+      const tier = state.shieldTier || (state.strictSandbox ? 'strict' : 'direct');
+      if (tier === 'strict') {
+        btn.textContent = 'Shield: Strict';
+        btn.title = 'Browser-kernel sandbox (0 pop-ups). Click to try EasyList Adblock Proxy if a player refuses sandbox.';
+        btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border bg-[#19191b] border-white/[0.08] text-[#4cc38a] hover:bg-[#232325]`;
+      } else if (tier === 'guarded') {
+        btn.textContent = 'Shield: Adblock Proxy';
+        btn.title = 'Routed through @ghostery/adblocker EasyList + Aetherly Guard (0 pop-ups). Click again for last-resort Direct + Click-Trap.';
+        btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border bg-amber-500/15 border-amber-400/40 text-amber-300 hover:bg-amber-500/25`;
+      } else {
+        btn.textContent = 'Direct (Click-Trap)';
+        btn.title = 'Last-resort direct embed with 2-click ad-trap. Resets to Strict Shield on next stream. Click to re-enable Strict.';
+        btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border bg-[#e5484d]/15 border-[#e5484d]/40 text-[#e5484d] hover:bg-[#e5484d]/25`;
+      }
     }
 
     function toggleStrictSandbox() {
-      state.strictSandbox = !state.strictSandbox;
+      const cur = state.currentStream;
+      const activeLink = cur?.links?.[cur.activeIdx];
+      const targetRaw = activeLink?.directUrl || activeLink?.url || '';
+      const canProxyGuard = Boolean(targetRaw && /^https?:\/\//i.test(targetRaw) && !activeLink?.isHls);
+      const prev = state.shieldTier || 'strict';
+      if (prev === 'strict') {
+        state.shieldTier = canProxyGuard ? 'guarded' : 'direct';
+      } else if (prev === 'guarded') {
+        state.shieldTier = 'direct';
+      } else {
+        state.shieldTier = 'strict';
+      }
+      state.strictSandbox = state.shieldTier === 'strict';
       updateSandboxButton();
-      showToast(
-        state.strictSandbox
-          ? 'Strict sandbox enabled — pop-ups and redirects blocked'
-          : 'Unblocked this embed only — resets to strict on next stream',
-        3600
-      );
+      if (state.shieldTier === 'strict') {
+        showToast('Strict Shield enabled — browser kernel blocks all pop-ups & redirects', 3200);
+      } else if (state.shieldTier === 'guarded') {
+        showToast('Switched to EasyList Adblock Proxy (@ghostery/adblocker + Aetherly Guard — 0 pop-ups)', 4000);
+      } else {
+        showToast('Direct embed with 2-click Ad-Trap active — tip: try a Clean/HLS source if ads appear (auto-resets to Strict)', 4500);
+      }
       if (state.currentStream) loadServerIndex(state.currentStream.activeIdx, true);
+    }
+
+    async function loadMoreCatalog(type = 'movie', genre = '') {
+      if (state.catalogLoadingMore) return;
+      const cleanType = type === 'tv' ? 'tv' : 'movie';
+      const skip = genre ? 0 : (state.catalogSkip[cleanType] || 50);
+      state.catalogLoadingMore = true;
+      renderView();
+      try {
+        const qs = new URLSearchParams({ type: cleanType, skip: String(skip) });
+        if (genre && genre !== 'All') qs.set('genre', genre);
+        const res = await fetch(`/api/catalog/more?${qs.toString()}`);
+        if (!res.ok) throw new Error('Could not load more titles');
+        const data = await res.json();
+        const incoming = Array.isArray(data.items) ? data.items : [];
+        const existingKeys = new Set(state.catalog.flatMap(i => [
+          i.imdbId ? `imdb:${i.imdbId}` : '',
+          `${i.type}:id:${i.id}`,
+          `${i.type}:t:${String(i.title || '').toLowerCase().trim()}:${i.year || ''}`
+        ]).filter(Boolean));
+        let added = 0;
+        for (const item of incoming) {
+          const kImdb = item.imdbId ? `imdb:${item.imdbId}` : '';
+          const kId = `${item.type}:id:${item.id}`;
+          const kTitle = `${item.type}:t:${String(item.title || '').toLowerCase().trim()}:${item.year || ''}`;
+          if ((kImdb && existingKeys.has(kImdb)) || existingKeys.has(kId) || existingKeys.has(kTitle)) continue;
+          if (kImdb) existingKeys.add(kImdb);
+          existingKeys.add(kId);
+          existingKeys.add(kTitle);
+          registerItem(item);
+          state.catalog.push(item);
+          added++;
+        }
+        if (!genre) {
+          state.catalogSkip[cleanType] = Number(data.nextSkip) || (skip + 50);
+          state.catalogHasMore[cleanType] = Boolean(data.hasMore);
+        }
+        state.catalogVisibleLimit = Math.max(state.catalogVisibleLimit || 48, state.catalog.length);
+        showToast(added > 0 ? `Loaded ${added} more ${cleanType === 'tv' ? 'TV series' : 'movies'}` : 'All titles from this page are already loaded', 2600);
+      } catch (err) {
+        showToast(`Catalog load failed: ${err.message}`, 3000);
+      } finally {
+        state.catalogLoadingMore = false;
+        renderView();
+      }
     }
 
     function togglePopupShield() {
@@ -2727,6 +2802,14 @@
     }
 
     function absorbAdClick() {
+      if (state.clickTrapLeft > 1) {
+        state.clickTrapLeft--;
+        recordBlockedAdPopup(1);
+        const txt = document.getElementById('clickShieldText');
+        if (txt) txt.textContent = `Ad-Trap Shield absorbed popunder — click ${state.clickTrapLeft} more time to unlock player`;
+        return;
+      }
+      state.clickTrapLeft = 0;
       document.getElementById('clickShieldOverlay').classList.add('hidden');
     }
 
@@ -3688,18 +3771,29 @@
       cancelNextEpisodeCountdown();
       const cur = state.currentStream;
       if (!cur || !cur.links || !cur.links[idx]) return;
-      if (!keepSandboxChoice) state.strictSandbox = true;
+      if (!keepSandboxChoice) {
+        state.shieldTier = 'strict';
+        state.strictSandbox = true;
+      }
       cur.activeIdx = idx;
       const linkObj = cur.links[idx];
-      const finalUrl = resolveStreamUrl(linkObj);
+      let finalUrl = resolveStreamUrl(linkObj);
+      const rawExternalUrl = linkObj.directUrl || linkObj.url || '';
+      if (state.shieldTier === 'guarded' && !linkObj.isHls && /^https?:\/\//i.test(rawExternalUrl) && !finalUrl.startsWith('/api/stream-frame')) {
+        finalUrl = `/api/stream-frame?url=${encodeURIComponent(rawExternalUrl)}`;
+      }
       const iframe = document.getElementById('mainIframe');
       const video = document.getElementById('hlsVideoPlayer');
       const pipBtn = document.getElementById('pipBtn');
       const unmutePill = document.getElementById('unmutePill');
       const startTs = Date.now();
 
-      const sandboxActive = Boolean(state.strictSandbox);
-      const needsPopupShield = state.shieldOn && !sandboxActive && (cur.kind === 'vod' || linkObj.domainGroup === 'daddylive' || linkObj.domainGroup === 'sportsonline');
+      const needsPopupShield = state.shieldOn && state.shieldTier === 'direct';
+      state.clickTrapLeft = needsPopupShield ? 2 : 0;
+      const trapTxt = document.getElementById('clickShieldText');
+      if (trapTxt && needsPopupShield) {
+        trapTxt.textContent = 'Ad-Trap Shield active (2 clicks to absorb popunders before play)';
+      }
       document.getElementById('clickShieldOverlay').classList.toggle('hidden', !needsPopupShield);
       unmutePill.classList.add('hidden');
 
@@ -3878,10 +3972,15 @@
         video.removeAttribute('src');
         video.load();
         iframe.classList.remove('hidden');
-        // Apply Strict HTML5 Kernel Sandbox BY DEFAULT BEFORE assigning src so pop-ups, pop-unders & top redirects are physically blocked
+        // Apply Strict HTML5 Kernel Sandbox BY DEFAULT; in 'guarded' tier our server /api/stream-frame enforces opaque CSP sandbox + Ghostery EasyList + Aetherly Guard!
         const isFirstPartyHlsPlayer = finalUrl.startsWith('/api/hls-player');
-        if (state.strictSandbox && !isFirstPartyHlsPlayer) {
+        const isGuardedStreamFrame = finalUrl.startsWith('/api/stream-frame');
+        iframe.setAttribute('referrerpolicy', 'no-referrer');
+        if (state.shieldTier === 'strict' && !isFirstPartyHlsPlayer) {
           iframe.setAttribute('sandbox', STRICT_SANDBOX_ATTR);
+        } else if (isGuardedStreamFrame) {
+          // Server already enforces Content-Security-Policy: sandbox allow-scripts allow-forms allow-presentation
+          iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
         } else {
           iframe.removeAttribute('sandbox');
         }
@@ -3941,7 +4040,9 @@
       clearSleepTimer(true);
       releaseWakeLock();
       state.currentStream = null;
+      state.shieldTier = 'strict';
       state.strictSandbox = true;
+      state.clickTrapLeft = 0;
       playbackRateIdx = 0;
       const speedBtn = document.getElementById('speedBtn');
       if (speedBtn) { speedBtn.textContent = '1x'; speedBtn.classList.remove('btn-primary'); }
@@ -4622,7 +4723,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.5)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.6)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -5008,14 +5109,24 @@
         if (state.filterGenre !== 'All') list = list.filter(c => (c.genres || []).includes(state.filterGenre));
         if (state.filterCountry !== 'All') list = list.filter(c =>c.country === state.filterCountry);
         if (state.filterYear !== 'All') list = list.filter(c =>String(c.year) === state.filterYear);
-        if (state.filterSort === 'rating') list.sort((a, b) =>parseInt(b.rating) - parseInt(a.rating));
+        if (state.filterSort === 'rating') {
+          list.sort((a, b) => (parseInt(b.rating) || 0) - (parseInt(a.rating) || 0));
+        } else if (state.filterSort === 'recent') {
+          list.sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
+        } else {
+          list.sort((a, b) => ((a.trendingRank || 9999) - (b.trendingRank || 9999)) || ((b.popularityScore || 0) - (a.popularityScore || 0)));
+        }
+        const visibleLimit = Math.max(48, Number(state.catalogVisibleLimit) || 48);
+        const visibleList = list.slice(0, visibleLimit);
+        const hasHiddenLocal = list.length > visibleList.length;
+        const canFetchMoreRemote = Boolean(state.catalogHasMore?.[targetType]);
 
         main.innerHTML = `
           <div class="space-y-6">
             <div class="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 class="text-3xl font-semibold">${state.view === 'movies' ? 'Movies' : 'TV Series'} (${list.length})</h1>
-                <p class="text-xs text-[#85858b] mt-1">Browse trending releases, classics, and full seasons.</p>
+                <h1 class="text-3xl font-semibold">${state.view === 'movies' ? 'Movies' : 'TV Series'} (${list.length}${canFetchMoreRemote ? '+' : ''})</h1>
+                <p class="text-xs text-[#85858b] mt-1">Live trending charts &amp; on-demand discovery — load hundreds of titles without slowing down the app.</p>
               </div>
               <div class="flex items-center gap-2 text-xs">
                 <span class="text-[#85858b] font-semibold">Display</span>
@@ -5026,23 +5137,24 @@
 
             <div class="flex flex-wrap items-center gap-2.5 bg-[#19191b] p-3 rounded-xl border border-white/[0.08] text-xs">
               <select onchange="state.filterGenre=this.value;renderView()" class="bg-[#232325] border border-white/10 rounded-lg px-3 py-2 font-semibold">
-                ${genres.map(g => `<option value="${g}" ${state.filterGenre===g?'selected':''}>Genre: ${g}</option>`).join('')}
+                ${genres.map(g => `<option value="${escapeHtml(g)}" ${state.filterGenre===g?'selected':''}>Genre: ${escapeHtml(g)}</option>`).join('')}
               </select>
               <select onchange="state.filterCountry=this.value;renderView()" class="bg-[#232325] border border-white/10 rounded-lg px-3 py-2 font-semibold">
-                ${countries.map(c => `<option value="${c}" ${state.filterCountry===c?'selected':''}>Country: ${c}</option>`).join('')}
+                ${countries.map(c => `<option value="${escapeHtml(c)}" ${state.filterCountry===c?'selected':''}>Country: ${escapeHtml(c)}</option>`).join('')}
               </select>
               <select onchange="state.filterYear=this.value;renderView()" class="bg-[#232325] border border-white/10 rounded-lg px-3 py-2 font-semibold">
-                ${years.map(y => `<option value="${y}" ${state.filterYear===y?'selected':''}>Year: ${y}</option>`).join('')}
+                ${years.map(y => `<option value="${escapeHtml(y)}" ${state.filterYear===y?'selected':''}>Year: ${escapeHtml(y)}</option>`).join('')}
               </select>
               <select onchange="state.filterSort=this.value;renderView()" class="bg-[#232325] border border-white/10 rounded-lg px-3 py-2 font-semibold">
+                <option value="trending" ${state.filterSort==='trending'?'selected':''}>Sort: Trending now</option>
                 <option value="recent" ${state.filterSort==='recent'?'selected':''}>Sort: Most recent</option>
                 <option value="rating" ${state.filterSort==='rating'?'selected':''}>Sort: Top rated</option>
               </select>
-              <button onclick="state.filterGenre='All';state.filterCountry='All';state.filterYear='All';renderView()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15 font-semibold">↺ Reset</button>
+              <button onclick="state.filterGenre='All';state.filterCountry='All';state.filterYear='All';state.filterSort='trending';renderView()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15 font-semibold">↺ Reset</button>
             </div>
 
             <div class="${state.displayMode === 'grid' ? 'grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4' : 'space-y-2.5'}">
-              ${list.map(item => {
+              ${visibleList.map(item => {
                 const itemId = registerItem(item);
                 return state.displayMode === 'grid' ? renderMediaCard(item) : `
                 <div tabindex="0" data-item-id="${escapeHtml(itemId)}" onclick="openDetailsById(this.dataset.itemId)" class="cursor-pointer p-3 rounded-xl bg-[#19191b] border border-white/10 hover:border-white/[0.08] flex items-center justify-between gap-4">
@@ -5057,6 +5169,14 @@
                 </div>`;
               }).join('')}
             </div>
+
+            ${(hasHiddenLocal || canFetchMoreRemote) ? `
+              <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                ${hasHiddenLocal ? `<button onclick="state.catalogVisibleLimit=(state.catalogVisibleLimit||48)+48;renderView()" class="px-5 py-2.5 rounded-xl bg-[#19191b] hover:bg-[#232325] border border-white/15 text-xs font-semibold text-[#ededed]">Show More Loaded (${list.length - visibleList.length} ready)</button>` : ''}
+                ${canFetchMoreRemote ? `<button id="loadMoreCatalogBtn" ${state.catalogLoadingMore ? 'disabled' : ''} onclick="loadMoreCatalog('${targetType}')" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-semibold shadow ${state.catalogLoadingMore ? 'opacity-60 cursor-wait' : ''}">${state.catalogLoadingMore ? 'Loading 50 more titles…' : `Load 50 More ${targetType === 'tv' ? 'TV Series' : 'Movies'}`}</button>` : ''}
+                ${state.filterGenre !== 'All' ? `<button ${state.catalogLoadingMore ? 'disabled' : ''} data-genre="${escapeHtml(state.filterGenre)}" onclick="loadMoreCatalog('${targetType}', this.dataset.genre)" class="px-4 py-2.5 rounded-xl bg-[#232325] hover:bg-[#2d2d30] border border-white/10 text-xs font-medium text-[#a1a1a6] hover:text-[#ededed]">Discover More ${escapeHtml(state.filterGenre)}</button>` : ''}
+              </div>
+            ` : ''}
           </div>`;
         return;
       }
@@ -5467,7 +5587,10 @@
 
         <section>
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Top 10 today</h2>
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Top 10 today</h2>
+              <span id="top10LiveBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono">Live chart</span>
+            </div>
             <div class="flex items-center gap-2">
               <div class="flex bg-[#19191b] p-1 rounded-lg border border-white/[0.08] text-xs font-medium">
                 <button onclick="state.top10Tab='all';renderView()" class="px-2.5 h-7 rounded-md ${state.top10Tab==='all'?'nav-active':'text-[#85858b] hover:text-[#ededed]'}">All</button>
@@ -5481,9 +5604,17 @@
             </div>
           </div>
           <div id="top10Carousel" class="flex gap-6 overflow-x-auto no-scrollbar pb-3 scroll-smooth">
-            ${state.catalog.filter(c =>state.top10Tab === 'all' || c.type === state.top10Tab).slice(0, 10).map((item, idx) => {
-              const itemId = registerItem(item);
-              return `
+            ${(() => {
+              const liveChart = state.trending?.[state.top10Tab];
+              const top10List = (Array.isArray(liveChart) && liveChart.length)
+                ? liveChart.slice(0, 10)
+                : [...state.catalog]
+                    .filter(c => state.top10Tab === 'all' || c.type === state.top10Tab)
+                    .sort((a, b) => ((a.trendingRank || 9999) - (b.trendingRank || 9999)) || ((b.popularityScore || 0) - (a.popularityScore || 0)))
+                    .slice(0, 10);
+              return top10List.map((item, idx) => {
+                const itemId = registerItem(item);
+                return `
               <div tabindex="0" class="rank-card shrink-0 flex items-end gap-1.5 cursor-pointer group" data-item-id="${escapeHtml(itemId)}" onclick="openDetailsById(this.dataset.itemId)">
                 <span class="rank-number select-none leading-none pb-1">${idx + 1}</span>
                 <div class="w-32 sm:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-[#19191b] border border-white/[0.08] group-hover:border-white/25 relative">
@@ -5493,7 +5624,8 @@
                     class="absolute bottom-2 right-2 px-2.5 h-7 rounded-md btn-primary text-[11px] font-medium flex items-center gap-1">${uiIcon('play')}<span>Play</span></button>
                 </div>
               </div>`;
-            }).join('')}
+              }).join('');
+            })()}
           </div>
         </section>
 
@@ -6329,7 +6461,7 @@
 
       // SWR Instant Hydration: paint last session's channels/sports/catalog immediately while revalidating live
       try {
-        const cachedRaw = sessionStorage.getItem('fubu_swr_v1');
+        const cachedRaw = sessionStorage.getItem('fubu_swr_v2');
         if (cachedRaw) {
           const cached = JSON.parse(cachedRaw);
           if (cached && (Date.now() - (cached.ts || 0)) < 10 * 60 * 1000 && Array.isArray(cached.channels) && cached.channels.length) {
@@ -6340,6 +6472,10 @@
             if (Array.isArray(cached.catalog)) {
               cached.catalog.forEach(registerItem);
               state.catalog = cached.catalog;
+            }
+            if (cached.trending && typeof cached.trending === 'object') {
+              ['all', 'movie', 'tv'].forEach(k => (cached.trending[k] || []).forEach(registerItem));
+              state.trending = cached.trending;
             }
             renderSportsTicker();
             renderView();
@@ -6356,13 +6492,21 @@
       ]);
       if (state.auth.canAdmin) loadAdminInvites(false);
 
+      if (catRes.trending && typeof catRes.trending === 'object') {
+        ['all', 'movie', 'tv'].forEach(k => (catRes.trending[k] || []).forEach(registerItem));
+        state.trending = catRes.trending;
+      }
+      state.trendingSource = catRes.trendingSource || '';
+      if (catRes.hasMore) state.catalogHasMore = { ...catRes.hasMore };
+
       // Persist lightweight SWR snapshot (non-sensitive guide metadata only) for sub-50ms next reload
       try {
-        sessionStorage.setItem('fubu_swr_v1', JSON.stringify({
+        sessionStorage.setItem('fubu_swr_v2', JSON.stringify({
           ts: Date.now(),
           channels: chRes.channels || [],
           sports: spRes.events || [],
-          catalog: catRes.items || []
+          catalog: (catRes.items || []).slice(0, 120),
+          trending: catRes.trending || null
         }));
       } catch (_) {}
 

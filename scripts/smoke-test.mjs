@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.5', `/api/health version is v21.5 (got ${h.version})`);
+assert(h.version === '21.6', `/api/health version is v21.6 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -163,8 +163,9 @@ const tsn4Ch = channels.find(c => c.slug === 'tsn4');
 const tsn4First = tsn4Ch?.links?.[0];
 assert(Boolean(tsn4First && !/ocho|nhl network/i.test(tsn4First.label || '')), `TSN 4 Source #1 is authentic TSN 4 (not TSN The Ocho/NHL FAST): "${tsn4First?.label || 'none'}"`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v37') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v37 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v38') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v38 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
+assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
 // 7c. lib/extractors.js integration tests (/api/resolve-stream, M3U custom headers, ?h= propagation)
 const resolveBad = await apiFetch(`${base}/api/resolve-stream`, {
@@ -242,12 +243,39 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v21.5') &&
+  indexHtmlTxt.includes('Fubustreams v21.6') &&
+  indexHtmlTxt.includes('function loadMoreCatalog(') &&
+  indexHtmlTxt.includes('Shield: Adblock Proxy') &&
+  indexHtmlTxt.includes('top10LiveBadge') &&
   !indexHtmlTxt.includes('>${ev.title}<') &&
   !indexHtmlTxt.includes('>${item.title}<') &&
   !indexHtmlTxt.includes('>${ep.number}. ${ep.name}<') &&
   !indexHtmlTxt.includes('>${link.label}<'),
-  `index.html includes v21.5 XSS escaping, Clear PIN UI & expired TV room cleanup`
+  `index.html includes v21.6 live Top 10, Load More catalog, 3-tier Adblock Proxy Shield & XSS escaping`
+);
+
+// 7f. v21.6 Live Top 10 charts & zero-bloat paginated catalog checks
+const catRes = await apiFetch(`${base}/api/catalog`);
+const catData = await catRes.json();
+const topAll = catData?.trending?.all || [];
+const topMovies = catData?.trending?.movie || [];
+const topSeries = catData?.trending?.tv || [];
+const hasTheGameInCat = (catData?.items || []).some(i => i.imdbId === 'tt0772137' || /^the game$/i.test(i.title || ''));
+assert(
+  catRes.status === 200 && (catData?.items?.length || 0) >= 100 && topAll.length === 10 && topMovies.length === 10 && topSeries.length === 10,
+  `/api/catalog returns ${catData?.items?.length || 0} titles with live 10/10/10 trending charts (${catData?.trendingSource || 'unknown'})`
+);
+assert(
+  topAll[0]?.title !== 'The Game' && topSeries[0]?.title !== 'The Game' && hasTheGameInCat,
+  `Live Top 10 #1 is current trending ("${topAll[0]?.title}" / TV #1 "${topSeries[0]?.title}"), NOT hardcoded "The Game" (still in catalog)`
+);
+const moreMovRes = await apiFetch(`${base}/api/catalog/more?type=movie&skip=50`);
+const moreMovData = await moreMovRes.json();
+const moreTvRes = await apiFetch(`${base}/api/catalog/more?type=tv&skip=50`);
+const moreTvData = await moreTvRes.json();
+assert(
+  moreMovRes.status === 200 && (moreMovData?.count || 0) >= 25 && moreTvRes.status === 200 && (moreTvData?.count || 0) >= 25,
+  `/api/catalog/more dynamically loads +${moreMovData?.count || 0} movies & +${moreTvData?.count || 0} series on demand`
 );
 
 // 7e. v21.5 Security Audit regression checks (expanded SSRF IPv4/IPv6, CSRF Origin: null & cross-origin block)
@@ -373,6 +401,7 @@ const scrubHtml = await daddyScrub.text();
 const scrubBody = scrubHtml.split(/<\/head>/i)[1] || scrubHtml;
 assert(daddyScrub.status === 200 && strippedHdr >= 2 && !/profitableratecpmnetwork|cogwayskerb|livenswhacked|llvpn\.com/i.test(scrubBody), `/api/stream-frame strips ${strippedHdr} DaddyLive ad scripts cleanly (0 ad scripts left in body)`);
 assert(scrubCsp.includes('sandbox') && !scrubCsp.includes('allow-same-origin'), `/api/stream-frame isolates fetched HTML in opaque sandbox CSP ("${scrubCsp}")`);
+assert(scrubHtml.includes('makeMemStorage') && scrubHtml.includes('neutralizeOverlays') && scrubHtml.includes('closed: false'), `/api/stream-frame injects Aetherly in-memory Storage shim, fake window.open & overlay neutralizer`);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);
