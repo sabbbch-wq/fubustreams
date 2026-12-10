@@ -309,7 +309,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.4</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.5</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -841,9 +841,9 @@
               <div class="flex justify-center">
                 <img src="/api/qr.svg?data=${encodeURIComponent(pairUrl)}" alt="Scan to Pair TV" class="w-36 h-36 rounded-xl bg-white p-2 shadow-lg" />
               </div>
-              <p class="text-xs text-[#a1a1a6]">Scan with your Pixel camera or open Fubustreams on any phone → <b>TV Cast</b> → enter <b>${escapeHtml(state.tvReceiverCode)}</b>.</p>
+              <p class="text-xs text-[#a1a1a6]">Scan with your phone camera, copy the pair link, or on another device using the same beta account open <b>TV Cast</b> → enter <b>${escapeHtml(state.tvReceiverCode)}</b>.</p>
               <div class="flex flex-wrap justify-center gap-2 pt-1">
-                <button onclick="navigator.clipboard?.writeText('${escapeHtml(pairUrl)}');showToast('TV Pairing link copied')" class="px-3 py-1.5 rounded-lg bg-[#19191b] hover:bg-[#232325] text-xs font-medium">Copy Pair Link</button>
+                <button data-pair-url="${escapeHtml(pairUrl)}" onclick="navigator.clipboard?.writeText(this.dataset.pairUrl||'');showToast('TV Pairing link copied')" class="px-3 py-1.5 rounded-lg bg-[#19191b] hover:bg-[#232325] text-xs font-medium">Copy Pair Link</button>
                 <button onclick="stopTvReceiverMode()" class="px-3 py-1.5 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-medium">Stop Receiver</button>
               </div>
             ` : `
@@ -923,8 +923,27 @@
       try {
         const tokenQs = state.tvReceiverToken ? `&token=${encodeURIComponent(state.tvReceiverToken)}` : '';
         const r = await fetch(`/api/tv-pair/${state.tvReceiverCode}/poll?since=${state.tvReceiverSeq}${tokenQs}`);
+        if (r.status === 403 || r.status === 404) {
+          stopTvReceiverMode();
+          showToast('TV Pairing room expired — generate a new code when ready', 3800);
+          return;
+        }
         if (!r.ok) return;
         const d = await r.json();
+        if (d.expired) {
+          clearInterval(tvPollTimer);
+          tvPollTimer = null;
+          state.tvReceiverActive = false;
+          state.tvReceiverCode = '';
+          state.tvReceiverToken = '';
+          localStorage.removeItem('fubu_tv_receiver_code');
+          localStorage.removeItem('fubu_tv_receiver_token');
+          updateCastIndicators();
+          const modal = document.getElementById('tvCastModal');
+          if (modal && !modal.classList.contains('hidden')) renderTvCastModal();
+          showToast('TV Pairing code expired after 2h — generate a fresh code to pair again', 4000);
+          return;
+        }
         if (d.command && Number(d.seq) >state.tvReceiverSeq) {
           state.tvReceiverSeq = Number(d.seq);
           executeTvCastCommand(d.command);
@@ -974,11 +993,16 @@
       const inp = document.getElementById('remoteTvCodeInput');
       const code = String(explicitCode || inp?.value || '').replace(/\D/g, '');
       if (!/^\d{4}$/.test(code)) return showToast('Enter a 4-digit TV Pairing Code');
+      const prevCode = state.tvRemoteTargetCode;
       state.tvRemoteTargetCode = code;
       localStorage.setItem('fubu_tv_remote_code', code);
       if (explicitToken) {
         state.tvRemoteTargetToken = String(explicitToken).trim();
         localStorage.setItem('fubu_tv_remote_token', state.tvRemoteTargetToken);
+      } else if (code !== prevCode) {
+        // Clear any stale room token from a previously paired TV room
+        state.tvRemoteTargetToken = '';
+        localStorage.removeItem('fubu_tv_remote_token');
       }
       updateCastIndicators();
       renderTvCastModal();
@@ -1080,6 +1104,16 @@
       }
     }
 
+    function clearCloudSyncPin() {
+      state.cloudPin = '';
+      state.cloudWriteToken = '';
+      state.cloudSyncMsg = 'Cleared active Cloud PIN. Click "Save to Cloud PIN" to create your own.';
+      localStorage.removeItem('fubu_cloud_pin');
+      localStorage.removeItem('fubu_cloud_write_token');
+      showToast('Cloud PIN cleared — ready to create a new PIN', 3000);
+      renderView();
+    }
+
     async function loadCloudSyncPin() {
       const inp = document.getElementById('cloudPinInput');
       const st = document.getElementById('cloudSyncStatus');
@@ -1092,6 +1126,11 @@
         const res = await fetch(`/api/cloud-sync/${rawPin}`);
         const data = await res.json();
         if (!res.ok || !data.profile) throw new Error(data.error || 'PIN not found');
+        if (state.cloudPin !== data.pin) {
+          // Clear any write token belonging to a different previous PIN
+          state.cloudWriteToken = '';
+          localStorage.removeItem('fubu_cloud_write_token');
+        }
         state.cloudPin = data.pin;
         localStorage.setItem('fubu_cloud_pin', data.pin);
         if (data.label) {
@@ -1279,8 +1318,8 @@
           class="shrink-0 px-2.5 py-0.5 rounded ${isFavTeam ? 'bg-amber-500/20 border border-amber-400/50' : 'bg-[#232325]'} hover:bg-[#232325] transition flex items-center gap-1.5">
           ${isFavTeam ? '<span class="text-amber-300"></span>' : ''}
           ${alerted ? '<span class="text-[#a1a1a6]"></span>' : ''}
-          <span class="font-semibold">${ev.title}</span>
-          <span class="${ev.isLive ? 'text-emerald-400 font-medium' : 'text-[#a1a1a6]'} font-mono">${ev.score || ev.time}</span>
+          <span class="font-semibold">${escapeHtml(ev.title || '')}</span>
+          <span class="${ev.isLive ? 'text-emerald-400 font-medium' : 'text-[#a1a1a6]'} font-mono">${escapeHtml(ev.score || ev.time || '')}</span>
         </button>`;
       }).join('');
     }
@@ -2378,7 +2417,7 @@
       if (!catsEl || !listEl) return;
       const cats = ['All', ...new Set(state.channels.map(c =>c.category))];
       catsEl.innerHTML = cats.map(c => `
-        <button onclick="state.miniGuideCat='${escapeHtml(c).replace(/'/g, '&#39;')}';renderMiniGuide()"
+        <button data-cat="${escapeHtml(c)}" onclick="state.miniGuideCat=this.dataset.cat||'All';renderMiniGuide()"
           class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${state.miniGuideCat === c ? 'btn-primary' : 'bg-[#232325] hover:bg-[#232325] text-[#a1a1a6]'}">${escapeHtml(c)}</button>
       `).join('');
 
@@ -3540,11 +3579,12 @@
 
     function renderPlayerEpisodeList(seasonNum) {
       const eps = state.detailEpisodes.filter(e =>e.season == seasonNum);
+      const curItemId = escapeHtml(String(state.currentStream?.item?.id || ''));
       document.getElementById('playerEpisodesList').innerHTML = eps.map(ep => `
-        <button onclick="playVodById('${state.currentStream.item.id}', ${ep.season}, ${ep.number})"
+        <button data-item-id="${curItemId}" onclick="playVodById(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1})"
           class="w-full text-left p-2 rounded-lg text-xs flex items-center justify-between gap-2 ${ep.number == state.currentStream.episode && ep.season == state.currentStream.season ? 'btn-primary font-medium' : 'bg-[#232325] hover:bg-[#232325] text-[#ededed]'}">
-          <span class="truncate">${ep.number}. ${ep.name}</span>
-          <span class="text-[10px] opacity-80 shrink-0">${ep.runtime}m</span>
+          <span class="truncate">${Number(ep.number) || 1}. ${escapeHtml(ep.name || '')}</span>
+          <span class="text-[10px] opacity-80 shrink-0">${Number(ep.runtime) || 45}m</span>
         </button>
       `).join('');
     }
@@ -3568,7 +3608,7 @@
         <button onclick="loadServerIndex(${i})"
           class="px-3 h-9 rounded-lg text-xs font-medium flex items-center gap-2 truncate border ${isActive ? 'nav-active' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]'}">
           <span class="w-4 text-center font-mono text-[11px] text-[#85858b] shrink-0">${i + 1}</span>
-          <span class="truncate">${link.label}</span>
+          <span class="truncate">${escapeHtml(link.label || '')}</span>
           ${typeBadge}${speedTag}
         </button>`;
       }).join('');
@@ -4337,7 +4377,7 @@
                       <option value="14">14 days</option>
                       <option value="30">30 days</option>
                     </select>
-                    <button onclick="createSingleInvite()" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-black text-[#a1a1a6] text-xs font-semibold">+ Add</button>
+                    <button onclick="createSingleInvite()" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold">+ Add</button>
                   </div>
                   ${state.adminMsg ? `<div class="text-xs text-emerald-300 font-semibold">${escapeHtml(state.adminMsg)}</div>` : ''}
                   ${state.adminInvites.length === 0 ? `
@@ -4361,10 +4401,10 @@
                             ${used >0 ? `<div class="text-[10px] text-[#85858b] truncate">${inv.devices.map(d =>escapeHtml(d.ua || 'Device')).join(' • ')}</div>` : '<div class="text-[10px] text-[#85858b]">Not claimed yet</div>'}
                           </div>
                           <div class="flex items-center gap-1 shrink-0">
-                            <button onclick="copyInviteLink('${escapeHtml(inv.code)}')" class="px-2 py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6] hover:text-white" title="Copy personal invite link">Link</button>
-                            ${used >0 ? `<button onclick="resetInviteDevices('${escapeHtml(inv.code)}')" class="px-2 py-1 rounded bg-[#232325] hover:bg-[#232325] text-[11px] font-medium text-[#a1a1a6]" title="Clear claimed devices">Reset</button>` : ''}
-                            <button onclick="toggleRevokeInvite('${escapeHtml(inv.code)}', ${!inv.revoked})" class="px-2 py-1 rounded ${inv.revoked ? 'bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200' : 'bg-rose-600/25 hover:bg-rose-600 text-rose-200'} text-[11px] font-medium">${inv.revoked ? 'Restore' : 'Revoke'}</button>
-                            <button onclick="deleteInviteCode('${escapeHtml(inv.code)}')" class="px-1.5 py-1 rounded bg-[#232325] hover:bg-rose-700 text-[11px] text-[#85858b] hover:text-white" title="Delete code">${uiIcon('trash')}</button>
+                            <button data-code="${escapeHtml(inv.code)}" onclick="copyInviteLink(this.dataset.code)" class="px-2 py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6] hover:text-white" title="Copy personal invite link">Link</button>
+                            ${used >0 ? `<button data-code="${escapeHtml(inv.code)}" onclick="resetInviteDevices(this.dataset.code)" class="px-2 py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6]" title="Clear claimed devices">Reset</button>` : ''}
+                            <button data-code="${escapeHtml(inv.code)}" onclick="toggleRevokeInvite(this.dataset.code, ${!inv.revoked})" class="px-2 py-1 rounded ${inv.revoked ? 'bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200' : 'bg-rose-600/25 hover:bg-rose-600 text-rose-200'} text-[11px] font-medium">${inv.revoked ? 'Restore' : 'Revoke'}</button>
+                            <button data-code="${escapeHtml(inv.code)}" onclick="deleteInviteCode(this.dataset.code)" class="px-1.5 py-1 rounded bg-[#232325] hover:bg-rose-700 text-[11px] text-[#85858b] hover:text-white" title="Delete code">${uiIcon('trash')}</button>
                           </div>
                         </div>`;
                       }).join('')}
@@ -4488,7 +4528,7 @@
                   <div class="font-medium text-sm text-[#a1a1a6]">6-Digit Cloud Sync PIN (Friends &amp; Family Multi-Device Sync)</div>
                   <p class="text-xs text-[#85858b] mt-0.5">Save your personal Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Saved Channels (${state.savedChannels.length}), Custom M3U (${state.customChannels.length}), Game Alerts (${state.gameAlerts.length}), and Channel Lineup to a private 6-digit PIN (${escapeHtml(state.healthInfo.storageBackend || 'Cloud')}).</p>
                 </div>
-                ${state.cloudPin ? `<span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono font-semibold text-xs" id="activeCloudPinBadge">PIN: ${escapeHtml(state.cloudPin.slice(0,3))}-${escapeHtml(state.cloudPin.slice(3))}</span>` : ''}
+                ${state.cloudPin ? `<div class="flex items-center gap-1.5"><span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono font-semibold text-xs" id="activeCloudPinBadge">PIN: ${escapeHtml(state.cloudPin.slice(0,3))}-${escapeHtml(state.cloudPin.slice(3))}</span><button id="clearCloudPinBtn" onclick="clearCloudSyncPin()" class="px-2.5 py-1 rounded-full bg-[#232325] border border-white/10 hover:bg-rose-600/30 hover:border-rose-400/40 text-[#a1a1a6] hover:text-rose-200 text-[11px] font-medium" title="Clear active PIN to create a new one">Clear PIN</button></div>` : ''}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input id="profileNameInput" type="text" value="${escapeHtml(state.profileName || '')}" placeholder="Profile Name (e.g. Living Room, Alex)"
@@ -4582,7 +4622,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.4)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.5)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -4796,9 +4836,9 @@
                       return `
                       <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-3.5 rounded-xl bg-[#19191b] border ${ev.isLive ? 'border-white/[0.08]' : 'border-white/10'} hover:border-white/[0.08] transition flex items-center justify-between gap-3">
                         <div class="min-w-0">
-                          <div class="text-[10px] font-medium text-[#a1a1a6] ">${ev.sport} • ${ev.network || 'LIVE'}</div>
-                          <div class="font-medium text-sm text-white truncate">${ev.title}</div>
-                          <div class="text-xs font-mono ${ev.isLive ? 'text-emerald-400' : 'text-[#85858b]'}">${ev.score || ev.time}</div>
+                          <div class="text-[10px] font-medium text-[#a1a1a6] ">${escapeHtml(ev.sport || '')} • ${escapeHtml(ev.network || 'LIVE')}</div>
+                          <div class="font-medium text-sm text-white truncate">${escapeHtml(ev.title || '')}</div>
+                          <div class="text-xs font-mono ${ev.isLive ? 'text-emerald-400' : 'text-[#85858b]'}">${escapeHtml(ev.score || ev.time || '')}</div>
                         </div>
                         <span class="px-2.5 py-1 rounded-lg btn-primary text-xs font-medium shrink-0">▶ Watch</span>
                       </div>`;
@@ -4838,10 +4878,13 @@
         const firstPlaySeason = item.lastSeason || (seasons[0] || 1);
         const firstPlayEp = item.lastEpisode || (state.detailEpisodes.find(e =>e.season === firstPlaySeason)?.number || 1);
 
+        const heroImgUrl = safeImgSrc(item.backdrop) || safeImgSrc(item.poster);
+        const safeItemId = escapeHtml(itemId);
+        const safeItemTitle = escapeHtml(item.title || '');
         main.innerHTML = `
           <div class="space-y-8">
             <section class="relative rounded-2xl overflow-hidden border border-white/[0.08] p-5 sm:p-10 min-h-[320px] flex items-end bg-[#0f0f10]">
-              ${(item.backdrop || item.poster) ? `<img src="${item.backdrop || item.poster}" onerror="this.style.display='none'" alt="${(item.title || '').replace(/"/g, '&quot;')}" class="absolute inset-0 w-full h-full object-cover opacity-35" />` : ''}
+              ${heroImgUrl ? `<img src="${escapeHtml(heroImgUrl)}" onerror="this.style.display='none'" alt="${safeItemTitle}" class="absolute inset-0 w-full h-full object-cover opacity-35" />` : ''}
               <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/80 to-transparent"></div>
               <div class="relative z-10 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
                 <div class="lg:col-span-8 space-y-3">
@@ -4851,28 +4894,28 @@
                        Spoilers: ${state.spoilerMode ? 'Hidden' : 'Visible'}
                     </button>
                   </div>
-                  <h1 class="text-3xl sm:text-5xl font-semibold tracking-tight">${item.title}</h1>
+                  <h1 class="text-3xl sm:text-5xl font-semibold tracking-tight">${safeItemTitle}</h1>
                   <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
-                    <span class="text-emerald-400">${item.rating || '86%'}</span>
-                    <span>• ${item.year}</span>
-                    <span class="px-2 py-0.5 rounded bg-white/10">${item.ageRating || 'TV-14'}</span>
+                    <span class="text-emerald-400">${escapeHtml(String(item.rating || '86%'))}</span>
+                    <span>• ${escapeHtml(String(item.year || ''))}</span>
+                    <span class="px-2 py-0.5 rounded bg-white/10">${escapeHtml(String(item.ageRating || 'TV-14'))}</span>
                     ${seasons.length ? `<span class="text-[#a1a1a6]">• ${seasons.length} Season${seasons.length >1 ? 's' : ''} (${state.detailEpisodes.length} Episodes)</span>` : ''}
-                    ${(item.genres || []).map(g => `<span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">${g}</span>`).join('')}
+                    ${(item.genres || []).map(g => `<span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">${escapeHtml(g)}</span>`).join('')}
                   </div>
                   <p onclick="this.classList.add('revealed')" class="text-xs sm:text-sm text-[#a1a1a6] max-w-2xl ${state.spoilerMode ? 'spoiler-blur' : ''}">
-                    ${item.desc || 'Stream full seasons and episodes on Fubustreams.'}
+                    ${escapeHtml(item.desc || 'Stream full seasons and episodes on Fubustreams.')}
                   </p>
                   <div class="flex flex-wrap items-center gap-3 pt-2">
-                    <button onclick="playVodById('${itemId}', ${firstPlaySeason}, ${firstPlayEp})" class="px-6 py-2.5 rounded-xl btn-primary font-semibold text-sm shadow-lg  flex items-center gap-2">▶ Play ${item.type === 'tv' ? `S${firstPlaySeason} E${firstPlayEp}` : 'Now'}</button>
-                    <button onclick="toggleFavoriteById('${itemId}')" class="px-4 py-2.5 rounded-xl bg-[#232325] hover:bg-[#232325] border border-white/15 font-medium text-sm">
+                    <button data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, ${Number(firstPlaySeason) || 1}, ${Number(firstPlayEp) || 1})" class="px-6 py-2.5 rounded-xl btn-primary font-semibold text-sm shadow-lg  flex items-center gap-2">▶ Play ${item.type === 'tv' ? `S${Number(firstPlaySeason) || 1} E${Number(firstPlayEp) || 1}` : 'Now'}</button>
+                    <button data-item-id="${safeItemId}" onclick="toggleFavoriteById(this.dataset.itemId)" class="px-4 py-2.5 rounded-xl bg-[#232325] hover:bg-[#232325] border border-white/15 font-medium text-sm">
                       ${fav ? ' Favorited' : '+ Favorite'}
                     </button>
                     <button onclick="shareCurrentItem()" class="p-2.5 rounded-xl bg-[#232325] hover:bg-[#232325] border border-white/15 text-sm">⤴</button>
                   </div>
                 </div>
                 <div class="lg:col-span-4 bg-[#19191b]/85  p-4 rounded-xl border border-white/10 text-xs space-y-2">
-                  <div><span class="text-[#85858b]  font-medium block">Actors</span><span class="text-[#ededed]">${(item.cast || []).join(', ')}</span></div>
-                  <div><span class="text-[#85858b]  font-medium block">Creator / Network</span><span class="text-[#a1a1a6] font-semibold">${item.creator || item.network || 'TV'} • ${item.network || 'TV'}</span></div>
+                  <div><span class="text-[#85858b]  font-medium block">Actors</span><span class="text-[#ededed]">${escapeHtml((item.cast || []).join(', '))}</span></div>
+                  <div><span class="text-[#85858b]  font-medium block">Creator / Network</span><span class="text-[#a1a1a6] font-semibold">${escapeHtml(item.creator || item.network || 'TV')} • ${escapeHtml(item.network || 'TV')}</span></div>
                 </div>
               </div>
             </section>
@@ -4883,13 +4926,13 @@
                   <div class="flex flex-wrap items-center gap-2">
                     ${seasons.length >0 ? seasons.map(s => {
                       const epCount = state.detailEpisodes.filter(e =>e.season === s).length;
-                      return `<button onclick="state.detailSeason=${s};renderView()" class="px-3.5 py-1.5 rounded-xl text-xs font-medium transition ${s === activeSeason ? 'btn-primary shadow' : 'bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:border-white/[0.08]'}">Season ${s} <span class="opacity-75">(${epCount})</span></button>`;
+                      return `<button onclick="state.detailSeason=${Number(s) || 1};renderView()" class="px-3.5 py-1.5 rounded-xl text-xs font-medium transition ${s === activeSeason ? 'btn-primary shadow' : 'bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:border-white/[0.08]'}">Season ${Number(s) || 1} <span class="opacity-75">(${epCount})</span></button>`;
                     }).join('') : `<span class="text-sm font-medium text-[#a1a1a6]">Episodes</span>`}
                   </div>
                   ${seasons.length >0 ? `
                     <div class="flex items-center gap-3 text-xs text-[#85858b] font-semibold">
                       <select onchange="state.detailSeason=Number(this.value);renderView()" class="bg-[#19191b] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs font-medium text-white">
-                        ${seasons.map(s => `<option value="${s}" ${s === activeSeason ? 'selected' : ''}>Season ${s}</option>`).join('')}
+                        ${seasons.map(s => `<option value="${Number(s) || 1}" ${s === activeSeason ? 'selected' : ''}>Season ${Number(s) || 1}</option>`).join('')}
                       </select>
                       <span>${watchedCount} / ${seasonEps.length} watched</span>
                     </div>
@@ -4905,32 +4948,33 @@
                     ${seasonEps.map(ep => {
                       const isEpWatched = Boolean(state.watchedEpisodes[`${itemId}-S${ep.season}E${ep.number}`]);
                       const thumbFallback = episodeThumbSvg(ep.name, ep.season, ep.number);
+                      const safeThumb = safeImgSrc(ep.image) || safeImgSrc(item.backdrop) || safeImgSrc(item.poster) || thumbFallback;
                       return `
-                      <div tabindex="0" onclick="playVodById('${itemId}', ${ep.season}, ${ep.number})"
+                      <div tabindex="0" data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1})"
                         class="rounded-xl overflow-hidden bg-[#19191b] border ${isEpWatched ? 'border-emerald-500/40' : 'border-white/10'} hover:border-white/[0.08] transition cursor-pointer group flex flex-col">
                         <div class="aspect-video relative bg-[#232325] overflow-hidden">
-                          <img src="${ep.image || item.backdrop || item.poster || thumbFallback}" onerror="this.onerror=null;this.src='${thumbFallback}'" alt="${(ep.name || '').replace(/"/g, '&quot;')}" class="w-full h-full object-cover group- transition ${state.spoilerMode ? 'spoiler-blur' : ''}" loading="lazy" />
-                          <button onclick="toggleEpisodeWatched('${itemId}', ${ep.season}, ${ep.number}, event)" title="Toggle Watched"
+                          <img src="${escapeHtml(safeThumb)}" onerror="this.onerror=null;this.src='${thumbFallback.replace(/'/g, '%27')}'" alt="${escapeHtml(ep.name || '')}" class="w-full h-full object-cover group- transition ${state.spoilerMode ? 'spoiler-blur' : ''}" loading="lazy" />
+                          <button data-item-id="${safeItemId}" onclick="toggleEpisodeWatched(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1}, event)" title="Toggle Watched"
                             class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-medium ${isEpWatched ? 'bg-emerald-500 text-black' : 'bg-black/75 text-[#a1a1a6]'}">
                             ${isEpWatched ? ' Watched' : '○ Mark'}
                           </button>
-                          <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/80 text-[10px] font-medium text-[#a1a1a6]">S${ep.season} E${ep.number}</span>
+                          <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/80 text-[10px] font-medium text-[#a1a1a6]">S${Number(ep.season) || 1} E${Number(ep.number) || 1}</span>
                           ${state.spoilerMode ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/85 text-[10px] font-medium text-[#a1a1a6]">Plot hidden — click to play</span>` : ''}
                         </div>
                         <div class="p-3 space-y-1 flex-1">
-                          <div class="font-medium text-sm truncate group-hover:text-[#a1a1a6]">${ep.number}. ${ep.name}</div>
-                          <div class="text-[11px] text-emerald-400">${ep.runtime}m ${ep.airdate ? '• ' + ep.airdate : ''}</div>
-                          <p class="text-xs text-[#85858b] line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${ep.summary}</p>
+                          <div class="font-medium text-sm truncate group-hover:text-[#a1a1a6]">${Number(ep.number) || 1}. ${escapeHtml(ep.name || '')}</div>
+                          <div class="text-[11px] text-emerald-400">${Number(ep.runtime) || 45}m ${ep.airdate ? '• ' + escapeHtml(ep.airdate) : ''}</div>
+                          <p class="text-xs text-[#85858b] line-clamp-2 ${state.spoilerMode ? 'spoiler-blur' : ''}">${escapeHtml(ep.summary || '')}</p>
                         </div>
                       </div>`;
                     }).join('')}
                   </div>
                 ` : `
                   <div class="p-6 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-wrap items-center justify-between gap-4">
-                    <div class="text-xs text-[#a1a1a6]">${state.detailError || 'Episode guide unavailable from TVMaze — you can still stream directly using Play S1 E1.'}</div>
+                    <div class="text-xs text-[#a1a1a6]">${escapeHtml(state.detailError || 'Episode guide unavailable from TVMaze — you can still stream directly using Play S1 E1.')}</div>
                     <div class="flex items-center gap-2">
-                      <button onclick="openDetailsById('${itemId}')" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">↺ Retry Episodes</button>
-                      <button onclick="playVodById('${itemId}', 1, 1)" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-medium">▶ Stream S1 E1</button>
+                      <button data-item-id="${safeItemId}" onclick="openDetailsById(this.dataset.itemId)" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">↺ Retry Episodes</button>
+                      <button data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, 1, 1)" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-medium">▶ Stream S1 E1</button>
                     </div>
                   </div>
                 `}
@@ -4940,7 +4984,7 @@
             <section>
               <div class="flex items-center justify-between mb-4">
                 <h2 class="text-xl font-semibold">More Like This</h2>
-                <span class="text-xs text-[#a1a1a6] font-semibold">Similar to ${item.title}</span>
+                <span class="text-xs text-[#a1a1a6] font-semibold">Similar to ${safeItemTitle}</span>
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3.5">
                 ${(state.detailSimilar.length ? state.detailSimilar : related).slice(0, 8).map(r =>renderSimilarCard(r)).join('')}
@@ -5001,12 +5045,12 @@
               ${list.map(item => {
                 const itemId = registerItem(item);
                 return state.displayMode === 'grid' ? renderMediaCard(item) : `
-                <div tabindex="0" onclick="openDetailsById('${itemId}')" class="cursor-pointer p-3 rounded-xl bg-[#19191b] border border-white/10 hover:border-white/[0.08] flex items-center justify-between gap-4">
+                <div tabindex="0" data-item-id="${escapeHtml(itemId)}" onclick="openDetailsById(this.dataset.itemId)" class="cursor-pointer p-3 rounded-xl bg-[#19191b] border border-white/10 hover:border-white/[0.08] flex items-center justify-between gap-4">
                   <div class="flex items-center gap-3">
                     <div class="w-12 h-16 rounded overflow-hidden shrink-0">${posterImg(item)}</div>
                     <div>
-                      <div class="font-medium text-sm">${item.title}</div>
-                      <div class="text-xs text-[#85858b]">${item.year} • ${item.network} • ${item.rating}</div>
+                      <div class="font-medium text-sm">${escapeHtml(item.title || '')}</div>
+                      <div class="text-xs text-[#85858b]">${escapeHtml(String(item.year || ''))} • ${escapeHtml(item.network || 'TV')} • ${escapeHtml(String(item.rating || ''))}</div>
                     </div>
                   </div>
                   <span class="px-3 py-1.5 rounded-lg btn-primary text-xs font-medium">Details</span>
@@ -5180,44 +5224,47 @@
           const alertOn = isGameAlertOn(ev.id);
           const hasBox = ev.isLive && Array.isArray(ev.awayLinescores) && ev.awayLinescores.length > 0;
           const pLabel = ev.sport === 'NHL HOCKEY' ? 'P' : 'Q';
+          const safeAwayLogo = safeImgSrc(ev.awayLogo);
+          const safeHomeLogo = safeImgSrc(ev.homeLogo);
+          const safeGameId = escapeHtml(String(ev.id || ''));
           return `
           <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-4 rounded-xl bg-[#19191b] border ${isFavTeam ? 'border-white/25' : 'border-white/[0.08]'} hover:border-white/20 flex flex-col justify-between gap-3">
             <div class="space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
                 <div class="flex items-center gap-2 flex-wrap">
                   ${ev.isLive ? '<span class="on-air-dot"></span>' : ''}
-                  <span class="font-medium text-[#a1a1a6]">${formatSportLabel(ev.sport)}</span>
-                  ${ev.matchVerified && ev.isLive ? `<span class="px-1.5 py-0.5 rounded bg-[#4cc38a]/15 text-[#4cc38a] text-[11px] font-mono">${ev.verifiedFeed || 'Verified'}</span>` : ''}
+                  <span class="font-medium text-[#a1a1a6]">${escapeHtml(formatSportLabel(ev.sport))}</span>
+                  ${ev.matchVerified && ev.isLive ? `<span class="px-1.5 py-0.5 rounded bg-[#4cc38a]/15 text-[#4cc38a] text-[11px] font-mono">${escapeHtml(ev.verifiedFeed || 'Verified')}</span>` : ''}
                   ${isFavTeam ? '<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#ededed] text-[10px] font-mono">Fav</span>' : ''}
                   ${ev.isOvertime ? '<span class="px-1.5 py-0.5 rounded bg-[#e5484d]/20 text-[#e5484d] text-[10px] font-mono">OT</span>' : ev.isCloseLate ? '<span class="px-1.5 py-0.5 rounded bg-[#e5484d]/15 text-[#e5484d] text-[10px] font-mono">Close</span>' : ''}
                 </div>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[11px] font-mono text-[#a1a1a6]">${ev.network || 'TV'}</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[11px] font-mono text-[#a1a1a6]">${escapeHtml(ev.network || 'TV')}</span>
               </div>
 
               <div class="space-y-2 bg-[#141415] rounded-lg p-3 border border-white/[0.06]">
                 <div class="flex items-center justify-between gap-2 text-sm">
                   <div class="flex items-center gap-2 min-w-0">
-                    ${ev.awayLogo ? `<img src="${ev.awayLogo}" onerror="this.style.display='none'" alt="${ev.awayTeam || ''}" class="w-6 h-6 object-contain shrink-0" />` : ''}
-                    <span class="font-medium text-[#ededed] truncate">${ev.awayTeam || ev.title.split('@')[0]?.trim()}</span>
-                    ${ev.awayRecord ? `<span class="text-[11px] text-[#a1a1a6] font-mono tabular-nums shrink-0">(${ev.awayRecord})</span>` : ''}
+                    ${safeAwayLogo ? `<img src="${escapeHtml(safeAwayLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.awayTeam || '')}" class="w-6 h-6 object-contain shrink-0" />` : ''}
+                    <span class="font-medium text-[#ededed] truncate">${escapeHtml(ev.awayTeam || String(ev.title || '').split('@')[0]?.trim() || '')}</span>
+                    ${ev.awayRecord ? `<span class="text-[11px] text-[#a1a1a6] font-mono tabular-nums shrink-0">(${escapeHtml(ev.awayRecord)})</span>` : ''}
                   </div>
-                  <span class="font-mono font-semibold text-base tabular-nums ${ev.isLive ? 'text-[#ededed]' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? (ev.isLive ? 'Live' : 'HD') : (ev.isLive ? ev.awayScore : '—')}</span>
+                  <span class="font-mono font-semibold text-base tabular-nums ${ev.isLive ? 'text-[#ededed]' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? (ev.isLive ? 'Live' : 'HD') : (ev.isLive ? escapeHtml(String(ev.awayScore ?? '')) : '—')}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 text-sm">
                   <div class="flex items-center gap-2 min-w-0">
-                    ${ev.homeLogo ? `<img src="${ev.homeLogo}" onerror="this.style.display='none'" alt="${ev.homeTeam || ''}" class="w-6 h-6 object-contain shrink-0" />` : ''}
-                    <span class="font-medium text-[#ededed] truncate">${ev.homeTeam || ev.title.split('@')[1]?.trim() || ''}</span>
-                    ${ev.homeRecord ? `<span class="text-[11px] text-[#a1a1a6] font-mono tabular-nums shrink-0">(${ev.homeRecord})</span>` : ''}
+                    ${safeHomeLogo ? `<img src="${escapeHtml(safeHomeLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.homeTeam || '')}" class="w-6 h-6 object-contain shrink-0" />` : ''}
+                    <span class="font-medium text-[#ededed] truncate">${escapeHtml(ev.homeTeam || String(ev.title || '').split('@')[1]?.trim() || '')}</span>
+                    ${ev.homeRecord ? `<span class="text-[11px] text-[#a1a1a6] font-mono tabular-nums shrink-0">(${escapeHtml(ev.homeRecord)})</span>` : ''}
                   </div>
-                  <span class="font-mono font-semibold text-base tabular-nums ${ev.isLive ? 'text-[#ededed]' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? 'TV' : (ev.isLive ? ev.homeScore : '—')}</span>
+                  <span class="font-mono font-semibold text-base tabular-nums ${ev.isLive ? 'text-[#ededed]' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? 'TV' : (ev.isLive ? escapeHtml(String(ev.homeScore ?? '')) : '—')}</span>
                 </div>
                 ${hasBox ? `
                   <div class="pt-2 mt-1 border-t border-white/[0.06] overflow-x-auto no-scrollbar">
                     <table class="w-full text-[11px] font-mono tabular-nums text-center text-[#a1a1a6]">
                       <thead><tr class="text-[#85858b]"><th class="text-left font-normal">Team</th>${ev.awayLinescores.map((_, pi) => `<th class="font-normal">${pi < (pLabel === 'P' ? 3 : 4) ? pLabel + (pi + 1) : 'OT'}</th>`).join('')}<th class="text-[#ededed] font-medium">T</th></tr></thead>
                       <tbody>
-                        <tr><td class="text-left font-medium text-[#ededed]">${ev.awayAbbr || 'AWY'}</td>${ev.awayLinescores.map(v => `<td>${v}</td>`).join('')}<td class="font-semibold text-[#ededed]">${ev.awayScore}</td></tr>
-                        <tr><td class="text-left font-medium text-[#ededed]">${ev.homeAbbr || 'HOM'}</td>${(ev.homeLinescores || []).map(v => `<td>${v}</td>`).join('')}<td class="font-semibold text-[#ededed]">${ev.homeScore}</td></tr>
+                        <tr><td class="text-left font-medium text-[#ededed]">${escapeHtml(ev.awayAbbr || 'AWY')}</td>${ev.awayLinescores.map(v => `<td>${escapeHtml(String(v ?? ''))}</td>`).join('')}<td class="font-semibold text-[#ededed]">${escapeHtml(String(ev.awayScore ?? ''))}</td></tr>
+                        <tr><td class="text-left font-medium text-[#ededed]">${escapeHtml(ev.homeAbbr || 'HOM')}</td>${(ev.homeLinescores || []).map(v => `<td>${escapeHtml(String(v ?? ''))}</td>`).join('')}<td class="font-semibold text-[#ededed]">${escapeHtml(String(ev.homeScore ?? ''))}</td></tr>
                       </tbody>
                     </table>
                   </div>
@@ -5225,14 +5272,14 @@
               </div>
 
               <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-mono tabular-nums ${ev.isLive ? 'text-[#4cc38a] font-medium' : 'text-[#a1a1a6]'} truncate">${ev.time || ev.score}</span>
-                ${ev.venue ? `<span class="text-[#85858b] truncate max-w-[52%]">${ev.venue}</span>` : ''}
+                <span class="font-mono tabular-nums ${ev.isLive ? 'text-[#4cc38a] font-medium' : 'text-[#a1a1a6]'} truncate">${escapeHtml(ev.time || ev.score || '')}</span>
+                ${ev.venue ? `<span class="text-[#85858b] truncate max-w-[52%]">${escapeHtml(ev.venue)}</span>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-2">
               <button onclick="event.stopPropagation(); playSportsByIndex(${spIdx})" class="flex-1 h-8 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 ${compact ? 'bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] border border-white/[0.08]' : 'btn-primary'}">${uiIcon('play')}<span>${compact ? `Preview (${ev.links.length})` : `Watch (${ev.links.length})`}</span></button>
-              ${state.tvRemoteTargetCode ? `<button onclick="event.stopPropagation(); sendTvCommand('play_sports', { gameId: '${String(ev.id).replace(/'/g, "\\'")}' })" class="px-2.5 h-8 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] text-xs font-medium shrink-0" title="Cast game to TV">TV</button>` : ''}
-              <button onclick="toggleGameAlert('${String(ev.id).replace(/'/g, "\\'")}', event)"
+              ${state.tvRemoteTargetCode ? `<button data-game-id="${safeGameId}" onclick="event.stopPropagation(); sendTvCommand('play_sports', { gameId: this.dataset.gameId })" class="px-2.5 h-8 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] text-xs font-medium shrink-0" title="Cast game to TV">TV</button>` : ''}
+              <button data-game-id="${safeGameId}" onclick="toggleGameAlert(this.dataset.gameId, event)"
                 class="px-3 h-8 rounded-lg text-xs font-medium border shrink-0 flex items-center gap-1.5 ${alertOn ? 'nav-active text-[#ededed]' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] border-white/[0.08]'}"
                 title="Notify at tip-off, close finish, and overtime">
                 ${uiIcon('bell')}<span>${alertOn ? 'Alert on' : 'Remind me'}</span>
@@ -5437,12 +5484,12 @@
             ${state.catalog.filter(c =>state.top10Tab === 'all' || c.type === state.top10Tab).slice(0, 10).map((item, idx) => {
               const itemId = registerItem(item);
               return `
-              <div tabindex="0" class="rank-card shrink-0 flex items-end gap-1.5 cursor-pointer group" onclick="openDetailsById('${itemId}')">
+              <div tabindex="0" class="rank-card shrink-0 flex items-end gap-1.5 cursor-pointer group" data-item-id="${escapeHtml(itemId)}" onclick="openDetailsById(this.dataset.itemId)">
                 <span class="rank-number select-none leading-none pb-1">${idx + 1}</span>
                 <div class="w-32 sm:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-[#19191b] border border-white/[0.08] group-hover:border-white/25 relative">
                   ${posterImg(item)}
-                  <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#0f0f10]/85 text-[11px] font-mono tabular-nums text-[#4cc38a]">${item.rating}</span>
-                  <button onclick="event.stopPropagation(); playVodById('${itemId}', ${item.lastSeason || 1}, ${item.lastEpisode || 1})" title="Quick play ${item.title}"
+                  <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#0f0f10]/85 text-[11px] font-mono tabular-nums text-[#4cc38a]">${escapeHtml(String(item.rating || ''))}</span>
+                  <button data-item-id="${escapeHtml(itemId)}" onclick="event.stopPropagation(); playVodById(this.dataset.itemId, ${Number(item.lastSeason) || 1}, ${Number(item.lastEpisode) || 1})" title="Quick play ${escapeHtml(item.title || '')}"
                     class="absolute bottom-2 right-2 px-2.5 h-7 rounded-md btn-primary text-[11px] font-medium flex items-center gap-1">${uiIcon('play')}<span>Play</span></button>
                 </div>
               </div>`;

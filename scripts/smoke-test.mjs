@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.4', `/api/health version is v21.4 (got ${h.version})`);
+assert(h.version === '21.5', `/api/health version is v21.5 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -163,7 +163,7 @@ const tsn4Ch = channels.find(c => c.slug === 'tsn4');
 const tsn4First = tsn4Ch?.links?.[0];
 assert(Boolean(tsn4First && !/ocho|nhl network/i.test(tsn4First.label || '')), `TSN 4 Source #1 is authentic TSN 4 (not TSN The Ocho/NHL FAST): "${tsn4First?.label || 'none'}"`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v36') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v36 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v37') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v37 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 
 // 7c. lib/extractors.js integration tests (/api/resolve-stream, M3U custom headers, ?h= propagation)
@@ -233,10 +233,40 @@ const badHealthRep = await apiFetch(`${base}/api/stream-health/report`, {
 assert(badHealthRep.status === 403, `/api/stream-health/report rejects private host URLs (HTTP ${badHealthRep.status})`);
 const hlsPlTxt = await (await apiFetch(`${base}/api/hls-player?src=${encodeURIComponent('https://cdn.example.com/a.m3u8')}`)).text();
 assert(hlsPlTxt.includes('fubu_mv_mute') && hlsPlTxt.includes('pagehide'), `/api/hls-player supports zero-teardown fubu_mv_mute & pagehide cleanup`);
-const indexHtmlTxt = await (await fetch(`${base}/`)).text();
+const indexRes = await fetch(`${base}/`);
+const indexHtmlTxt = await indexRes.text();
+assert(indexRes.headers.get('x-frame-options') === 'SAMEORIGIN', `/ emits X-Frame-Options: SAMEORIGIN`);
 assert(!indexHtmlTxt.includes("classList.add('',") && !indexHtmlTxt.includes("classList.remove('',"), `index.html has zero empty-token classList Voice Search crash`);
 assert(indexHtmlTxt.includes('toggleMultiViewSolo') && indexHtmlTxt.includes('updateSpotlightInPlace'), `index.html includes zero-teardown MultiView Solo & in-place Spotlight updates`);
 assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('<img src="${ch.logo}"'), `index.html guards Command Palette & Search Dropdown against DOM XSS`);
+assert(
+  indexHtmlTxt.includes('function clearCloudSyncPin(') &&
+  indexHtmlTxt.includes('if (d.expired)') &&
+  indexHtmlTxt.includes('Fubustreams v21.5') &&
+  !indexHtmlTxt.includes('>${ev.title}<') &&
+  !indexHtmlTxt.includes('>${item.title}<') &&
+  !indexHtmlTxt.includes('>${ep.number}. ${ep.name}<') &&
+  !indexHtmlTxt.includes('>${link.label}<'),
+  `index.html includes v21.5 XSS escaping, Clear PIN UI & expired TV room cleanup`
+);
+
+// 7e. v21.5 Security Audit regression checks (expanded SSRF IPv4/IPv6, CSRF Origin: null & cross-origin block)
+for (const extraBad of ['http://224.0.0.1/test.m3u8', 'http://240.0.0.1/test.m3u8', 'http://[0:0:0:0:0:ffff:7f00:1]/test.m3u8']) {
+  const r = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent(extraBad)}`, { redirect: 'manual' });
+  assert(r.status === 403, `Expanded SSRF guard blocks ${extraBad} (HTTP ${r.status})`);
+}
+const nullOriginCsrf = await apiFetch(`${base}/api/cloud-sync`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Origin: 'null' },
+  body: JSON.stringify({ profile: { profileName: 'CsrfTest' } })
+});
+assert(nullOriginCsrf.status === 403, `Same-origin mutation guard blocks Origin: null on /api/cloud-sync (HTTP ${nullOriginCsrf.status})`);
+const evilOriginCsrf = await apiFetch(`${base}/api/tv-pair/create`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+  body: JSON.stringify({ tvName: 'Evil' })
+});
+assert(evilOriginCsrf.status === 403, `Same-origin mutation guard blocks cross-origin POST on /api/tv-pair/create (HTTP ${evilOriginCsrf.status})`);
 
 // 7d. v21.4 Security Audit regression checks (SSRF metadata block, Cloud Sync writeToken, TV Pair roomToken + 404/403)
 const metaRes = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('http://169.254.169.254/latest/meta-data/')}`);
@@ -338,9 +368,11 @@ assert(!badNoonOffHours && !badMondayOffDay && !badOvernightDaytime, `/api/epg d
 // 9. Ad-Shield scrubber strips DaddyLive / SportsOnline ad scripts
 const daddyScrub = await apiFetch(`${base}/api/stream-frame?url=${encodeURIComponent('https://thedaddy.li/cast/stream-14.php')}`);
 const strippedHdr = Number(daddyScrub.headers.get('x-fubu-ads-stripped') || 0);
+const scrubCsp = String(daddyScrub.headers.get('content-security-policy') || '');
 const scrubHtml = await daddyScrub.text();
 const scrubBody = scrubHtml.split(/<\/head>/i)[1] || scrubHtml;
 assert(daddyScrub.status === 200 && strippedHdr >= 2 && !/profitableratecpmnetwork|cogwayskerb|livenswhacked|llvpn\.com/i.test(scrubBody), `/api/stream-frame strips ${strippedHdr} DaddyLive ad scripts cleanly (0 ad scripts left in body)`);
+assert(scrubCsp.includes('sandbox') && !scrubCsp.includes('allow-same-origin'), `/api/stream-frame isolates fetched HTML in opaque sandbox CSP ("${scrubCsp}")`);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);

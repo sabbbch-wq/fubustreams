@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const zlib = require('zlib');
 const crypto = require('crypto');
-const { Readable, pipeline } = require('stream');
+const { Readable, Transform, pipeline } = require('stream');
 const compression = require('compression');
 const helmet = require('helmet');
 const { LRUCache } = require('lru-cache');
@@ -37,7 +37,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.4';
+const APP_VERSION = '21.5';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -193,6 +193,46 @@ const authRedeemLimiter = rateLimit({
   message: { error: 'Too many invite code attempts. Try again in 15 minutes.' }
 });
 app.use('/api/auth/redeem', authRedeemLimiter);
+
+const cloudReadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 25,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many Cloud PIN lookups. Try again in 15 minutes.' }
+});
+
+// Same-Origin CSRF & sandboxed-origin guard on state-changing mutations (blocks Origin: null from sandboxed iframes & cross-site POST/DELETE)
+function requireSameOriginMutation(req, res, next) {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+  const origin = String(req.headers.origin || '').trim();
+  const secFetchSite = String(req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+  if (secFetchSite === 'cross-site') {
+    return res.status(403).json({ error: 'Cross-site mutation blocked' });
+  }
+  if (origin) {
+    if (origin.toLowerCase() === 'null') {
+      return res.status(403).json({ error: 'Sandboxed or opaque-origin mutation blocked' });
+    }
+    const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (reqHost && originHost !== reqHost) {
+        return res.status(403).json({ error: 'Cross-origin mutation blocked' });
+      }
+    } catch (_) {
+      return res.status(403).json({ error: 'Invalid Origin header' });
+    }
+  }
+  return next();
+}
+app.use('/api/admin', (req, res, next) => {
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+}, requireSameOriginMutation);
+app.use('/api/auth/logout', requireSameOriginMutation);
+app.use('/api/cloud-sync', requireSameOriginMutation);
+app.use('/api/tv-pair', requireSameOriginMutation);
 
 // === PRIVATE BETA ACCESS GATE & DEVICE-BOUND INVITE SYSTEM ===
 const INVITE_STORE_KEY = 'access-invites-v1';
@@ -434,14 +474,20 @@ async function resolveRequestSession(req, forceFresh = false) {
   return { valid: false, reason: 'invalid' };
 }
 
+function isLoopbackIp(ip = '') {
+  const clean = String(ip || '').trim().toLowerCase();
+  return clean === '127.0.0.1' || clean === '::1' || clean === '::ffff:127.0.0.1';
+}
+
 function isAdminAuthorized(req) {
   const cookies = parseCookies(req);
   const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
   if (session?.role === 'owner') return true;
   const headerKey = String(req.headers['x-admin-key'] || '').trim();
   if (ADMIN_KEY && headerKey && timingSafeStrEqual(headerKey, ADMIN_KEY)) return true;
-  // On unlocked localhost dev with no ADMIN_KEY configured, allow local admin testing (never on Vercel or Render)
-  if (!ACCESS_GATE_ENABLED && !ADMIN_KEY && !process.env.VERCEL && !process.env.RENDER) return true;
+  // On unlocked loopback localhost dev with no ADMIN_KEY configured, allow local admin testing (never on LAN, Docker, Vercel, or Render)
+  const remoteIp = req.ip || req.socket?.remoteAddress || '';
+  if (!ACCESS_GATE_ENABLED && !ADMIN_KEY && !process.env.VERCEL && !process.env.RENDER && isLoopbackIp(remoteIp)) return true;
   return false;
 }
 
@@ -726,7 +772,11 @@ const xmltvParser = new XMLParser({
 });
 
 const staticDir = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
-app.use(express.static(staticDir));
+app.use(express.static(staticDir, {
+  setHeaders(res, filePath) {
+    if (/\.html?$/i.test(filePath)) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  }
+}));
 
 // Active DaddyLive mirror domains (ordered by verified reachability)
 const DL_MIRRORS = [
@@ -1762,27 +1812,7 @@ function safeJsonForScript(val) {
     .replace(/\u2029/g, '\\u2029');
 }
 
-function isBlockedPrivateHost(hostname) {
-  let h = (hostname || '').toLowerCase().replace(/^\[|\]$/g, '').trim();
-  if (!h || h === 'localhost' || h === '::1' || h === '0.0.0.0' || h === '::' || h.endsWith('.local') || h.endsWith('.internal')) return true;
-  // Unwrap IPv4-mapped IPv6 addresses (both dotted ::ffff:127.0.0.1 and WHATWG URL hex-normalized ::ffff:7f00:1)
-  if (h.startsWith('::ffff:')) {
-    const rest = h.slice(7);
-    const hexPair = rest.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
-    if (hexPair) {
-      const hi = parseInt(hexPair[1], 16);
-      const lo = parseInt(hexPair[2], 16);
-      h = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
-    } else {
-      h = rest;
-    }
-  }
-  if (/^0\./.test(h) || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
-  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(h)) return true;
-  if (/^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(h)) return true; // CGNAT 100.64.0.0/10
-  if (/^(fc|fd)[0-9a-f]{2}:/i.test(h) || /^fe[89ab][0-9a-f]:/i.test(h)) return true; // IPv6 ULA & link-local
-  return false;
-}
+const { isBlockedPrivateHost } = extractors;
 
 // Crisp local vector logos so zero Wikimedia 429/404 errors ever occur
 app.get('/api/logo/:slug.svg', (req, res) => {
@@ -2061,8 +2091,9 @@ app.get('/api/hls-proxy', async (req, res) => {
     return res.redirect(302, dest);
   }
 
-  // Plain-HTTP Mixed-Content HTTPS bridge for live .ts/.m4s/.aac segments (strictly http:// & DNS+redirect SSRF-checked hosts)
+  // Plain-HTTP Mixed-Content HTTPS bridge for live .ts/.m4s/.aac segments (strictly http://, DNS+redirect SSRF-checked, 15 MB cap)
   if (allowHttpMixedContentBridge && isBinaryMediaSegmentUrl(targetUrl)) {
+    const MAX_MC_SEGMENT_BYTES = 15 * 1024 * 1024;
     try {
       const mcRes = await extractors.safeFetch(targetUrl, {
         headers: upstreamHeaders,
@@ -2071,7 +2102,13 @@ app.get('/api/hls-proxy', async (req, res) => {
         isBlockedPrivateHost
       });
       if (!mcRes.ok) {
+        try { await mcRes.body?.cancel(); } catch (_) {}
         return res.status(mcRes.status).send(`Upstream HTTP ${mcRes.status}`);
+      }
+      const declaredLen = Number(mcRes.headers.get('content-length') || 0);
+      if (declaredLen > MAX_MC_SEGMENT_BYTES) {
+        try { await mcRes.body?.cancel(); } catch (_) {}
+        return res.status(413).send('Segment exceeds 15 MB limit');
       }
       const ct = mcRes.headers.get('content-type') || 'video/MP2T';
       res.setHeader('Content-Type', ct);
@@ -2079,12 +2116,22 @@ app.get('/api/hls-proxy', async (req, res) => {
       setApiCacheControl(res, 'public, max-age=15, s-maxage=15', 15);
       if (mcRes.body) {
         const nodeStream = Readable.fromWeb(mcRes.body);
+        let streamedBytes = 0;
+        const limiter = new Transform({
+          transform(chunk, _enc, cb) {
+            streamedBytes += chunk.length;
+            if (streamedBytes > MAX_MC_SEGMENT_BYTES) {
+              nodeStream.destroy();
+              return cb(new Error('Segment exceeded 15 MB cap'));
+            }
+            cb(null, chunk);
+          }
+        });
         req.on('close', () => nodeStream.destroy());
-        pipeline(nodeStream, res, () => {});
+        pipeline(nodeStream, limiter, res, () => {});
         return;
       }
-      const buf = Buffer.from(await mcRes.arrayBuffer());
-      return res.send(buf);
+      return res.status(502).send('Upstream segment stream unavailable');
     } catch (err) {
       if (err?.status === 403 || err?.name === 'SsrfBlockedError') {
         if (!res.headersSent) return res.status(403).send(err.message || 'Forbidden host');
@@ -2690,7 +2737,8 @@ app.get('/api/stream-frame', async (req, res) => {
     const rawHtml = await readBoundedText(upstream, 2 * 1024 * 1024);
     const { html, strippedCount } = cleanStreamHtml(rawHtml, origin);
     res.removeHeader('X-Frame-Options');
-    res.removeHeader('Content-Security-Policy');
+    // Force an opaque sandboxed origin (no allow-same-origin) so third-party embed scripts can NEVER access Fubustreams cookies, localStorage, or /api/admin/*
+    res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-presentation');
     res.setHeader('X-Fubu-Ads-Stripped', String(strippedCount));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
@@ -4715,7 +4763,7 @@ app.post('/api/cloud-sync', async (req, res) => {
   });
 });
 
-app.get('/api/cloud-sync/:pin', async (req, res) => {
+app.get('/api/cloud-sync/:pin', cloudReadLimiter, async (req, res) => {
   const cleanPin = String(req.params.pin || '').replace(/\D/g, '');
   if (!/^\d{6}$/.test(cleanPin)) {
     return res.status(400).json({ error: 'Enter a valid 6-digit Sync PIN (e.g. 849-201)' });
@@ -4723,6 +4771,15 @@ app.get('/api/cloud-sync/:pin', async (req, res) => {
   const record = await kvGet(`sync-${cleanPin}`);
   if (!record || !record.profile) {
     return res.status(404).json({ error: 'No cloud profile found for that 6-digit PIN' });
+  }
+  // When Private Beta Gate is enabled, prevent other testers from enumerating and reading someone else's profile/M3U URLs
+  if (ACCESS_GATE_ENABLED && record.ownerCode) {
+    const callerOwner = req.fubuAuth?.valid ? String(req.fubuAuth.code || '') : '';
+    const providedToken = String(req.query.token || req.headers['x-fubu-write-token'] || '').trim();
+    const tokenMatches = Boolean(record.writeToken && providedToken && timingSafeStrEqual(providedToken, record.writeToken));
+    if (callerOwner !== record.ownerCode && !isExplicitOwner(req) && !tokenMatches) {
+      return res.status(403).json({ error: 'This Cloud PIN belongs to another beta account.' });
+    }
   }
   res.json({
     ok: true,
@@ -4749,6 +4806,8 @@ function isTvRoomAuthorized(req, room, providedToken = '') {
   return false;
 }
 
+const USE_BLOB_TV_ROOMS = Boolean(process.env.VERCEL && vercelBlob && process.env.BLOB_READ_WRITE_TOKEN);
+
 async function loadTvRoom(code) {
   const mem = tvRoomStore.get(code);
   if (mem) {
@@ -4758,16 +4817,23 @@ async function loadTvRoom(code) {
     }
     return mem;
   }
+  if (!USE_BLOB_TV_ROOMS) return null;
   const persisted = await kvGet(`tv-${code}`);
   if (!persisted) return null;
-  if (persisted.expiresAt && Date.now() > persisted.expiresAt) return null;
+  if (persisted.expiresAt && Date.now() > persisted.expiresAt) {
+    memKvStore.delete(`tv-${code}`);
+    return null;
+  }
   tvRoomStore.set(code, persisted);
   return persisted;
 }
 
 async function saveTvRoom(code, room) {
   tvRoomStore.set(code, room);
-  return kvSet(`tv-${code}`, room);
+  if (USE_BLOB_TV_ROOMS) {
+    return kvSet(`tv-${code}`, room);
+  }
+  return 'Memory (2h TTL)';
 }
 
 app.post('/api/tv-pair/create', async (req, res) => {
@@ -5260,6 +5326,7 @@ app.get('/api/similar', async (req, res) => {
 });
 
 app.get('*', (req, res) => {
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.sendFile(path.join(staticDir, 'index.html'));
 });
 
