@@ -39,7 +39,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.7';
+const APP_VERSION = '21.8';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -3800,6 +3800,13 @@ app.get('/api/sports', async (req, res) => {
         (lg.sport === 'NHL HOCKEY' && periodNum >= 3 && scoreDiff <= 1)
       );
 
+      const cleanHex = (c, fb) => {
+        const s = String(c || '').replace(/^#/, '').trim();
+        return /^[0-9a-f]{6}$/i.test(s) ? `#${s.toLowerCase()}` : fb;
+      };
+      const awayLead = away?.leaders?.[0]?.leaders?.[0] || null;
+      const homeLead = home?.leaders?.[0]?.leaders?.[0] || null;
+
       liveEvents.push({
         id: String(ev.id),
         state: statusState,
@@ -3812,6 +3819,14 @@ app.get('/api/sports', async (req, res) => {
         homeAbbr: home?.team?.abbreviation || homeName.slice(0, 3).toUpperCase(),
         awayLogo: away?.team?.logo || '',
         homeLogo: home?.team?.logo || '',
+        awayColor: cleanHex(away?.team?.color, '#1d4ed8'),
+        homeColor: cleanHex(home?.team?.color, '#0f766e'),
+        awayHeadshot: awayLead?.athlete?.headshot || '',
+        homeHeadshot: homeLead?.athlete?.headshot || '',
+        awayLeaderName: awayLead?.athlete?.shortName || '',
+        homeLeaderName: homeLead?.athlete?.shortName || '',
+        awayLeaderStat: awayLead?.displayValue || '',
+        homeLeaderStat: homeLead?.displayValue || '',
         awayRecord: away?.records?.[0]?.summary || '',
         homeRecord: home?.records?.[0]?.summary || '',
         awayLinescores: Array.isArray(away?.linescores) ? away.linescores.map(l => Number(l.value ?? l.displayValue ?? 0)) : [],
@@ -3859,6 +3874,8 @@ app.get('/api/sports', async (req, res) => {
       homeAbbr: 'NFL',
       awayLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png',
       homeLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png',
+      awayColor: '#991b1b',
+      homeColor: '#1e3a8a',
       awayRecord: '7 Hours',
       homeRecord: 'Commercial-Free',
       awayLinescores: [],
@@ -3897,10 +3914,10 @@ app.get('/api/sports', async (req, res) => {
 
   res.json({
     events: [
-      makeFallback('nba-1', 'NBA BASKETBALL', 'ESPN', 'LIVE • Q3 04:12', 'Milwaukee Bucks @ Philadelphia 76ers', 'MIL 84 - 81 PHI', espnCh, { period: 3, awayTeam: 'Bucks', homeTeam: '76ers', awayScore: 84, homeScore: 81, scoreDiff: 3 }),
-      makeFallback('nba-2', 'NBA BASKETBALL', 'TNT', 'LIVE • Q2 08:45', 'Los Angeles Lakers @ Denver Nuggets', 'LAL 49 - 52 DEN', tntCh, { period: 2, awayTeam: 'Lakers', homeTeam: 'Nuggets', awayScore: 49, homeScore: 52, scoreDiff: 3 }),
-      makeFallback('nba-3', 'NBA BASKETBALL', 'NBA TV', 'LIVE • Q4 06:20', 'Boston Celtics @ New York Knicks', 'BOS 98 - 95 NYK', nbaCh, { period: 4, awayTeam: 'Celtics', homeTeam: 'Knicks', awayScore: 98, homeScore: 95, scoreDiff: 3, isCloseLate: true }),
-      makeFallback('nhl-1', 'NHL HOCKEY', 'TSN 1', 'LIVE • 3rd Period', 'Montreal Canadiens @ Toronto Maple Leafs', 'MTL 2 - 2 TOR', tsnCh, { period: 3, awayTeam: 'Canadiens', homeTeam: 'Maple Leafs', awayScore: 2, homeScore: 2, scoreDiff: 0, isCloseLate: true })
+      makeFallback('nba-1', 'NBA BASKETBALL', 'ESPN', 'LIVE • Q3 04:12', 'Milwaukee Bucks @ Philadelphia 76ers', 'MIL 84 - 81 PHI', espnCh, { period: 3, awayTeam: 'Bucks', homeTeam: '76ers', awayAbbr: 'MIL', homeAbbr: 'PHI', awayColor: '#00471b', homeColor: '#006bb6', awayLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mil.png', homeLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phi.png', awayScore: 84, homeScore: 81, scoreDiff: 3 }),
+      makeFallback('nba-2', 'NBA BASKETBALL', 'TNT', 'LIVE • Q2 08:45', 'Los Angeles Lakers @ Denver Nuggets', 'LAL 49 - 52 DEN', tntCh, { period: 2, awayTeam: 'Lakers', homeTeam: 'Nuggets', awayAbbr: 'LAL', homeAbbr: 'DEN', awayColor: '#552583', homeColor: '#0e2240', awayLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lal.png', homeLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/den.png', awayScore: 49, homeScore: 52, scoreDiff: 3 }),
+      makeFallback('nba-3', 'NBA BASKETBALL', 'NBA TV', 'LIVE • Q4 06:20', 'Boston Celtics @ New York Knicks', 'BOS 98 - 95 NYK', nbaCh, { period: 4, awayTeam: 'Celtics', homeTeam: 'Knicks', awayAbbr: 'BOS', homeAbbr: 'NYK', awayColor: '#007a33', homeColor: '#1d428a', awayLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png', homeLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ny.png', awayScore: 98, homeScore: 95, scoreDiff: 3, isCloseLate: true }),
+      makeFallback('nhl-1', 'NHL HOCKEY', 'TSN 1', 'LIVE • 3rd Period', 'Montreal Canadiens @ Toronto Maple Leafs', 'MTL 2 - 2 TOR', tsnCh, { period: 3, awayTeam: 'Canadiens', homeTeam: 'Maple Leafs', awayAbbr: 'MTL', homeAbbr: 'TOR', awayColor: '#af1e2d', homeColor: '#00205b', awayLogo: 'https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/mtl.png', homeLogo: 'https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/tor.png', awayScore: 2, homeScore: 2, scoreDiff: 0, isCloseLate: true })
     ]
   });
 });

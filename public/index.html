@@ -213,7 +213,7 @@
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span class="hidden lg:inline">Shield</span>
           <span id="adsPillLabel" class="text-[11px] font-mono text-[#4cc38a]">On</span>
-          <span id="shieldBlockedCount" class="hidden text-[11px] font-mono text-[#4cc38a]">0</span>
+          <span class="hidden sm:inline-flex items-center"><span id="shieldBlockedCount" class="hidden text-[11px] font-mono text-[#4cc38a]">0</span></span>
           <span id="adsPillDot" class="w-1.5 h-1.5 rounded-full bg-[#4cc38a]"></span>
         </button>
 
@@ -310,7 +310,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.7</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.8</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -2707,7 +2707,7 @@
         btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border bg-amber-500/15 border-amber-400/40 text-amber-300 hover:bg-amber-500/25`;
       } else {
         btn.textContent = 'Direct (Click-Trap)';
-        btn.title = 'Last-resort direct embed with 2-click ad-trap. Resets to Strict Shield on next stream. Click to re-enable Strict.';
+        btn.title = 'Direct embed with 1-click ad-trap. Resets automatically on next stream. Click to switch to Strict Shield.';
         btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border bg-[#e5484d]/15 border-[#e5484d]/40 text-[#e5484d] hover:bg-[#e5484d]/25`;
       }
     }
@@ -2716,7 +2716,9 @@
       const cur = state.currentStream;
       const activeLink = cur?.links?.[cur.activeIdx];
       const targetRaw = activeLink?.directUrl || activeLink?.url || '';
-      const canProxyGuard = Boolean(targetRaw && /^https?:\/\//i.test(targetRaw) && !activeLink?.isHls);
+      // Skip server-side HTML proxy on Cloudflare-protected VOD hosts that reject server proxies with 502
+      const isProxyBlockedHost = /\b(vidfast\.pro|vidfast\.vc|vidlink\.pro)\b/i.test(targetRaw);
+      const canProxyGuard = Boolean(targetRaw && /^https?:\/\//i.test(targetRaw) && !activeLink?.isHls && !isProxyBlockedHost);
       const prev = state.shieldTier || 'strict';
       if (prev === 'strict') {
         state.shieldTier = canProxyGuard ? 'guarded' : 'direct';
@@ -2732,7 +2734,7 @@
       } else if (state.shieldTier === 'guarded') {
         showToast('Switched to EasyList Adblock Proxy (@ghostery/adblocker + Aetherly Guard — 0 pop-ups)', 4000);
       } else {
-        showToast('Direct embed with 2-click Ad-Trap active — tip: try a Clean/HLS source if ads appear (auto-resets to Strict)', 4500);
+        showToast('Direct embed with 1-click Ad-Trap active — tip: try a Clean/HLS source if ads appear', 4000);
       }
       if (state.currentStream) loadServerIndex(state.currentStream.activeIdx, true);
     }
@@ -4770,7 +4772,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.7)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.8)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -5731,6 +5733,45 @@
       bindSpotlightHeroButton(hero);
     }
 
+    function renderSportsSpotlightBackdrop(ev) {
+      const cleanHex = (c, fb) => /^#[0-9a-f]{6}$/i.test(String(c || '').trim()) ? String(c).trim() : fb;
+      const cA = cleanHex(ev?.awayColor, '#1d4ed8');
+      const cH = cleanHex(ev?.homeColor, '#0f766e');
+      const awayLogo = safeImgSrc(ev?.awayLogo);
+      const homeLogo = safeImgSrc(ev?.homeLogo);
+      const awayHead = safeImgSrc(ev?.awayHeadshot);
+      const homeHead = safeImgSrc(ev?.homeHeadshot);
+      const awayAbbr = escapeHtml(ev?.awayAbbr || String(ev?.awayTeam || 'AWY').slice(0, 3).toUpperCase());
+      const homeAbbr = escapeHtml(ev?.homeAbbr || String(ev?.homeTeam || 'HOM').slice(0, 3).toUpperCase());
+      const scoreBadge = ev?.isLive
+        ? `${escapeHtml(String(ev.awayScore ?? 0))} – ${escapeHtml(String(ev.homeScore ?? 0))}`
+        : 'VS';
+      return `
+        <div id="sportsMatchupBanner" class="absolute inset-0 overflow-hidden pointer-events-none select-none"
+          style="background: radial-gradient(circle at 18% 35%, ${cA}66 0%, transparent 56%), radial-gradient(circle at 82% 35%, ${cH}66 0%, transparent 56%), linear-gradient(120deg, ${cA}30 0%, #111113 48%, ${cH}30 100%);">
+          <div class="absolute inset-0 opacity-[0.07]" style="background-image: linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px); background-size: 48px 48px;"></div>
+          <div class="absolute right-4 sm:right-10 top-5 sm:top-8 bottom-16 sm:bottom-10 flex items-center gap-3 sm:gap-7">
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="relative w-16 h-16 sm:w-28 sm:h-28 flex items-center justify-center">
+                ${awayHead ? `<img src="${escapeHtml(awayHead)}" onerror="this.style.display='none'" alt="${escapeHtml(ev?.awayLeaderName || awayAbbr)}" class="hidden md:block absolute -left-10 bottom-0 w-24 h-24 object-contain opacity-80 drop-shadow-2xl" />` : ''}
+                ${awayLogo ? `<img src="${escapeHtml(awayLogo)}" onerror="this.style.display='none'" alt="${awayAbbr}" class="relative z-10 w-14 h-14 sm:w-24 sm:h-24 object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.75)]" />` : ''}
+              </div>
+              <div class="text-[11px] sm:text-xs font-mono font-semibold tracking-wider text-white/90 bg-black/50 px-2 py-0.5 rounded">${awayAbbr}${ev?.awayRecord ? ` <span class="text-[#a1a1a6] font-normal">${escapeHtml(ev.awayRecord)}</span>` : ''}</div>
+            </div>
+            <div class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg bg-black/65 border border-white/15 font-mono font-semibold text-xs sm:text-base text-[#ededed] tabular-nums shadow-xl">${scoreBadge}</div>
+            <div class="flex flex-col items-center gap-1.5">
+              <div class="relative w-16 h-16 sm:w-28 sm:h-28 flex items-center justify-center">
+                ${homeHead ? `<img src="${escapeHtml(homeHead)}" onerror="this.style.display='none'" alt="${escapeHtml(ev?.homeLeaderName || homeAbbr)}" class="hidden md:block absolute -right-10 bottom-0 w-24 h-24 object-contain opacity-80 drop-shadow-2xl" />` : ''}
+                ${homeLogo ? `<img src="${escapeHtml(homeLogo)}" onerror="this.style.display='none'" alt="${homeAbbr}" class="relative z-10 w-14 h-14 sm:w-24 sm:h-24 object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.75)]" />` : ''}
+              </div>
+              <div class="text-[11px] sm:text-xs font-mono font-semibold tracking-wider text-white/90 bg-black/50 px-2 py-0.5 rounded">${homeAbbr}${ev?.homeRecord ? ` <span class="text-[#a1a1a6] font-normal">${escapeHtml(ev.homeRecord)}</span>` : ''}</div>
+            </div>
+          </div>
+          <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/55 to-transparent"></div>
+          <div class="absolute inset-0 bg-gradient-to-r from-[#141415]/92 via-[#141415]/45 to-transparent"></div>
+        </div>`;
+    }
+
     function renderSpotlightSectionHtml(hero, spotlightSlides) {
       return `
         <section id="spotlightHero" class="relative rounded-2xl overflow-hidden border border-white/[0.08] min-h-[300px] sm:min-h-[400px] flex items-end p-5 sm:p-10 bg-[#0f0f10]">
@@ -5740,8 +5781,8 @@
               class="absolute inset-0 w-full h-full border-0 scale-105"
               allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
             <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/45 to-transparent pointer-events-none"></div>
-          ` : `
-            <img src="${escapeHtml(hero?.backdrop || hero?.poster || '')}" onerror="this.style.display='none'" alt="${escapeHtml(hero?.title || 'Spotlight')}" class="absolute inset-0 w-full h-full object-cover object-[50%_20%] opacity-55" />
+          ` : (!hero?.isVod && hero?.sportsEvent) ? renderSportsSpotlightBackdrop(hero.sportsEvent) : `
+            <img src="${escapeHtml(safeImgSrc(hero?.backdrop) || safeImgSrc(hero?.poster) || '')}" onerror="this.style.display='none'" alt="${escapeHtml(hero?.title || 'Spotlight')}" class="absolute inset-0 w-full h-full object-cover object-[50%_20%] opacity-55" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/60 to-transparent"></div>
           `}
 
@@ -5755,6 +5796,7 @@
                 ${hero?.rating ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#4cc38a] text-xs font-mono tabular-nums">${escapeHtml(hero.rating)}</span>` : ''}
                 ${hero?.year ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#ededed] text-xs font-mono tabular-nums">${escapeHtml(hero.year)}</span>` : ''}
                 ${hero?.network ? `<span class="px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#a1a1a6] text-xs font-medium">${escapeHtml(hero.network)}</span>` : ''}
+                ${hero?.sportsEvent?.venue ? `<span class="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-[#0f0f10]/80 text-[#85858b] text-xs">${escapeHtml(hero.sportsEvent.venue)}</span>` : ''}
               </div>
               <h1 class="text-2xl sm:text-5xl font-semibold tracking-tight text-[#ededed]">${escapeHtml(hero?.title || 'Fubustreams')}</h1>
               <p class="text-xs sm:text-sm text-[#a1a1a6] line-clamp-2 max-w-xl ${state.spoilerMode ? 'spoiler-blur' : ''}">${escapeHtml(hero?.desc || '')}</p>
@@ -5814,25 +5856,28 @@
 
     function getSpotlightSlides() {
       const slides = [];
-      const topCatalog = state.catalog.filter(c =>c.backdrop || c.poster);
-      const trailerPicks = topCatalog.filter(c =>c.trailerId).slice(0, 4);
-      const picks = trailerPicks.length >= 3 ? trailerPicks : topCatalog.slice(0, 4);
+      const liveTrending = (state.trending?.all || []).filter(c => c.backdrop || c.poster);
+      const topCatalog = state.catalog.filter(c => c.backdrop || c.poster);
+      const picks = liveTrending.length >= 4 ? liveTrending.slice(0, 4) : topCatalog.slice(0, 4);
 
       if (state.sports[0]) {
+        const sp = state.sports[0];
+        const leaderBit = (sp.awayLeaderName && sp.homeLeaderName) ? ` • ${sp.awayLeaderName} vs ${sp.homeLeaderName}` : '';
         slides.push({
-          title: state.sports[0].title,
-          badge: `● LIVE SPORTS • ${state.sports[0].sport}`,
-          desc: `${state.sports[0].score || state.sports[0].time} on ${state.sports[0].network || 'TV'} — stream instantly with Direct HLS & multi-source failover.`,
-          backdrop: 'https://images.unsplash.com/photo-1504450758481-7338eba7524a?auto=format&fit=crop&w=1600&q=80',
-          network: state.sports[0].network || 'LIVE',
+          title: sp.title,
+          badge: `${sp.isLive ? 'LIVE SPORTS' : 'FEATURED GAME'} • ${sp.sport}`,
+          desc: `${sp.score || sp.time} on ${sp.network || 'TV'}${sp.venue ? ` at ${sp.venue}` : ''}${leaderBit} — stream instantly with Direct HLS & multi-source failover.`,
+          backdrop: '',
+          network: sp.network || 'LIVE',
           sportsIdx: 0,
+          sportsEvent: sp,
           isVod: false
         });
       }
       picks.forEach((item, i) => {
         slides.push({
           ...item,
-          badge: ` #${i + 1} TRENDING TODAY • ${item.type === 'tv' ? 'TV SERIES' : 'MOVIE'}`,
+          badge: `#${i + 1} TRENDING TODAY • ${item.type === 'tv' ? 'TV SERIES' : 'MOVIE'}`,
           isVod: true
         });
       });

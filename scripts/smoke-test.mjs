@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.7', `/api/health version is v21.7 (got ${h.version})`);
+assert(h.version === '21.8', `/api/health version is v21.8 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -134,6 +134,8 @@ const badZliveRank = spEvents.filter(e => {
 assert(badZliveRank.length === 0, `/api/sports ranks clean Artemis ZLive ahead of DaddyLive embeds`);
 const castFirstEvents = spEvents.filter(e => (e.links || []).some(l => /\/cast\/stream-\d+\.php/.test(l.url || '')));
 assert(castFirstEvents.length > 0, `/api/sports includes Turnstile-free /cast/ primary feeds (${castFirstEvents.length} games)`);
+const spWithColors = spEvents.filter(e => /^#[0-9a-f]{6}$/i.test(e.awayColor || '') && /^#[0-9a-f]{6}$/i.test(e.homeColor || '')).length;
+assert(spWithColors === spEvents.length, `/api/sports returns authentic team brand colors for all ${spWithColors}/${spEvents.length} games`);
 
 // 6. VOD "The Game" regression lock (must resolve tt0772137 / 211, never Law & Order tt0098844 / 4601)
 const vodRes = await apiFetch(`${base}/api/vod-links?type=tv&title=${encodeURIComponent('The Game')}&year=2006&season=1&episode=1`);
@@ -166,7 +168,7 @@ const cnnCh = channels.find(c => c.slug === 'cnn');
 const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
 assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v39') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v39 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v40') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v40 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -246,9 +248,13 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v21.7') &&
+  indexHtmlTxt.includes('Fubustreams v21.8') &&
   indexHtmlTxt.includes('function loadMoreCatalog(') &&
   indexHtmlTxt.includes('function loadScrubbedStreamFrame(') &&
+  indexHtmlTxt.includes('function renderSportsSpotlightBackdrop(') &&
+  indexHtmlTxt.includes('isProxyBlockedHost') &&
+  indexHtmlTxt.includes('1-click Ad-Trap') &&
+  !indexHtmlTxt.includes('photo-1504450758481-7338eba7524a') &&
   indexHtmlTxt.includes('adsPillLabel') &&
   indexHtmlTxt.includes('Shield: Adblock Proxy') &&
   indexHtmlTxt.includes('top10LiveBadge') &&
@@ -256,7 +262,7 @@ assert(
   !indexHtmlTxt.includes('>${item.title}<') &&
   !indexHtmlTxt.includes('>${ep.number}. ${ep.name}<') &&
   !indexHtmlTxt.includes('>${link.label}<'),
-  `index.html includes v21.7 authenticated srcdoc Adblock Proxy, #adsPillLabel, live Top 10, Load More & XSS escaping`
+  `index.html includes v21.8 dynamic ESPN matchup banner, proxy-smart shield, 1-click Ad-Trap, live Top 10 & XSS escaping`
 );
 
 // 7f. v21.6 Live Top 10 charts & zero-bloat paginated catalog checks
