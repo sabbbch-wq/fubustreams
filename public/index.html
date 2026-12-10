@@ -212,6 +212,7 @@
         <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-2 sm:px-2.5 h-9 rounded-lg text-xs font-medium border border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-1.5 sm:gap-2 whitespace-nowrap" title="Popup and ad shield">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span class="hidden lg:inline">Shield</span>
+          <span id="adsPillLabel" class="text-[11px] font-mono text-[#4cc38a]">On</span>
           <span id="shieldBlockedCount" class="hidden text-[11px] font-mono text-[#4cc38a]">0</span>
           <span id="adsPillDot" class="w-1.5 h-1.5 rounded-full bg-[#4cc38a]"></span>
         </button>
@@ -309,7 +310,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.6</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.7</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -2787,8 +2788,9 @@
       updateHeaderBadges();
       updateSandboxButton();
       if (!state.shieldOn) document.getElementById('clickShieldOverlay').classList.add('hidden');
+      showToast(state.shieldOn ? 'Popup & Ad Shield: ON' : 'Popup & Ad Shield: OFF (ad-trap disabled)', 2800);
       if (state.currentStream && !document.getElementById('mainIframe')?.classList.contains('hidden')) {
-        loadServerIndex(state.currentStream.activeIdx);
+        loadServerIndex(state.currentStream.activeIdx, true);
       }
     }
 
@@ -2936,6 +2938,11 @@
       dot.classList.toggle('hidden', totalSaved === 0);
 
       document.getElementById('adsPillDot').className = `w-1.5 h-1.5 rounded-full ${state.shieldOn ? 'bg-[#4cc38a]' : 'bg-[#85858b]'}`;
+      const adsLbl = document.getElementById('adsPillLabel');
+      if (adsLbl) {
+        adsLbl.textContent = state.shieldOn ? 'On' : 'Off';
+        adsLbl.className = `text-[11px] font-mono ${state.shieldOn ? 'text-[#4cc38a]' : 'text-[#85858b]'}`;
+      }
       const spBtn = document.getElementById('headerSpoilerBtn');
       spBtn.className = state.spoilerMode
         ? 'hidden lg:flex px-2.5 h-9 rounded-lg text-xs font-medium border nav-active items-center gap-2 whitespace-nowrap'
@@ -3765,18 +3772,49 @@
       }
     }
 
+    let streamFrameLoadSeq = 0;
+    async function loadScrubbedStreamFrame(iframe, frameUrl, cur, idx) {
+      const seq = ++streamFrameLoadSeq;
+      setStreamStatus('Scrubbing ads via Ghostery EasyList...', false);
+      try {
+        // Fetch via authenticated parent session (sends HttpOnly fubu_session cookie cleanly without leaking cookies to the opaque srcdoc iframe!)
+        const res = await fetch(frameUrl, { credentials: 'same-origin' });
+        if (seq !== streamFrameLoadSeq || state.currentStream !== cur || cur.activeIdx !== idx) return;
+        const stripped = Number(res.headers.get('x-fubu-ads-stripped') || 0);
+        if (stripped > 0) recordBlockedAdPopup(stripped);
+        const html = await res.text();
+        if (seq !== streamFrameLoadSeq || state.currentStream !== cur || cur.activeIdx !== idx) return;
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        iframe.removeAttribute('src');
+        iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
+        iframe.srcdoc = html;
+        setStreamStatus(stripped > 0 ? `Adblock Proxy (${stripped} ads stripped)` : 'Adblock Proxy active', true);
+      } catch (err) {
+        if (seq !== streamFrameLoadSeq || state.currentStream !== cur || cur.activeIdx !== idx) return;
+        setStreamStatus(`Adblock Proxy error (${err.message})`, false);
+        iframe.removeAttribute('src');
+        iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
+        iframe.srcdoc = `<html><body style="background:#0f0f10;color:#cbd5e1;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center"><h3 style="color:#4cc38a;margin-bottom:8px">Mirror Unavailable via Adblock Proxy</h3><p style="font-size:13px;color:#94a3b8;max-width:420px">Click <b>Shield</b> once more to switch to Direct (Click-Trap) or pick another source on the right.</p></body></html>`;
+      }
+    }
+
     function loadServerIndex(idx, keepSandboxChoice = false) {
       clearTimeout(failoverTimer);
       clearTimeout(hlsStatusHideTimer);
       cancelNextEpisodeCountdown();
+      streamFrameLoadSeq++;
       const cur = state.currentStream;
       if (!cur || !cur.links || !cur.links[idx]) return;
+      const linkObj = cur.links[idx];
       if (!keepSandboxChoice) {
-        state.shieldTier = 'strict';
-        state.strictSandbox = true;
+        // Live TV, Sports & MultiView enforce Strict Kernel Sandbox by default; VOD embeds reject sandbox so they open on Direct + Click-Trap (VidFast Pro #1)
+        const defaultVodDirect = cur.kind === 'vod' && !linkObj.isHls && !linkObj.isProxy;
+        state.shieldTier = defaultVodDirect ? 'direct' : 'strict';
+        state.strictSandbox = state.shieldTier === 'strict';
       }
       cur.activeIdx = idx;
-      const linkObj = cur.links[idx];
       let finalUrl = resolveStreamUrl(linkObj);
       const rawExternalUrl = linkObj.directUrl || linkObj.url || '';
       if (state.shieldTier === 'guarded' && !linkObj.isHls && /^https?:\/\//i.test(rawExternalUrl) && !finalUrl.startsWith('/api/stream-frame')) {
@@ -3789,10 +3827,10 @@
       const startTs = Date.now();
 
       const needsPopupShield = state.shieldOn && state.shieldTier === 'direct';
-      state.clickTrapLeft = needsPopupShield ? 2 : 0;
+      state.clickTrapLeft = needsPopupShield ? 1 : 0;
       const trapTxt = document.getElementById('clickShieldText');
       if (trapTxt && needsPopupShield) {
-        trapTxt.textContent = 'Ad-Trap Shield active (2 clicks to absorb popunders before play)';
+        trapTxt.textContent = 'Ad-Trap Shield active — click once to absorb popunder and play';
       }
       document.getElementById('clickShieldOverlay').classList.toggle('hidden', !needsPopupShield);
       unmutePill.classList.add('hidden');
@@ -3972,37 +4010,40 @@
         video.removeAttribute('src');
         video.load();
         iframe.classList.remove('hidden');
-        // Apply Strict HTML5 Kernel Sandbox BY DEFAULT; in 'guarded' tier our server /api/stream-frame enforces opaque CSP sandbox + Ghostery EasyList + Aetherly Guard!
+        // Apply Strict HTML5 Kernel Sandbox BY DEFAULT; /api/stream-frame loads via authenticated parent fetch() -> opaque srcdoc so HttpOnly beta cookies work cleanly with ZERO 401s and ZERO cookie leakage!
         const isFirstPartyHlsPlayer = finalUrl.startsWith('/api/hls-player');
         const isGuardedStreamFrame = finalUrl.startsWith('/api/stream-frame');
         iframe.setAttribute('referrerpolicy', 'no-referrer');
-        if (state.shieldTier === 'strict' && !isFirstPartyHlsPlayer) {
-          iframe.setAttribute('sandbox', STRICT_SANDBOX_ATTR);
-        } else if (isGuardedStreamFrame) {
-          // Server already enforces Content-Security-Policy: sandbox allow-scripts allow-forms allow-presentation
-          iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
-        } else {
-          iframe.removeAttribute('sandbox');
-        }
         updateSandboxButton();
-        hlsDomainFallbackIdx = 0;
-        const domainCandidates = Array.isArray(linkObj.fallbackDomains) && linkObj.fallbackDomains.length
-          ? linkObj.fallbackDomains
-          : [finalUrl];
-        setStreamStatus(`Mirror: ${linkObj.label}`, true);
         acquireWakeLock();
         updateMediaSession(cur);
         updateStatsHud();
-        iframe.onerror = () => {
-          if (hlsDomainFallbackIdx + 1 < domainCandidates.length) {
-            hlsDomainFallbackIdx++;
-            setStreamStatus(`Switching mirror domain (${hlsDomainFallbackIdx + 1}/${domainCandidates.length})...`, false);
-            iframe.src = domainCandidates[hlsDomainFallbackIdx];
+        if (isGuardedStreamFrame) {
+          iframe.onerror = null;
+          loadScrubbedStreamFrame(iframe, finalUrl, cur, idx);
+        } else {
+          iframe.removeAttribute('srcdoc');
+          if (state.shieldTier === 'strict' && !isFirstPartyHlsPlayer) {
+            iframe.setAttribute('sandbox', STRICT_SANDBOX_ATTR);
           } else {
-            triggerFailover(cur, idx, 'Mirror unreachable');
+            iframe.removeAttribute('sandbox');
           }
-        };
-        iframe.src = finalUrl;
+          hlsDomainFallbackIdx = 0;
+          const domainCandidates = Array.isArray(linkObj.fallbackDomains) && linkObj.fallbackDomains.length
+            ? linkObj.fallbackDomains
+            : [finalUrl];
+          setStreamStatus(`Mirror: ${linkObj.label}`, true);
+          iframe.onerror = () => {
+            if (hlsDomainFallbackIdx + 1 < domainCandidates.length) {
+              hlsDomainFallbackIdx++;
+              setStreamStatus(`Switching mirror domain (${hlsDomainFallbackIdx + 1}/${domainCandidates.length})...`, false);
+              iframe.src = domainCandidates[hlsDomainFallbackIdx];
+            } else {
+              triggerFailover(cur, idx, 'Mirror unreachable');
+            }
+          };
+          iframe.src = finalUrl;
+        }
       }
 
       applyAspectRatio();
@@ -4039,6 +4080,12 @@
       toggleStatsHud(false);
       clearSleepTimer(true);
       releaseWakeLock();
+      streamFrameLoadSeq++;
+      const mainFrame = document.getElementById('mainIframe');
+      if (mainFrame) {
+        mainFrame.removeAttribute('srcdoc');
+        mainFrame.src = 'about:blank';
+      }
       state.currentStream = null;
       state.shieldTier = 'strict';
       state.strictSandbox = true;
@@ -4723,7 +4770,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.6)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.7)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">

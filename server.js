@@ -39,7 +39,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.6';
+const APP_VERSION = '21.7';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -1160,9 +1160,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['cnn usa', 'cnn'],
     m3uKeys: ['cnn'],
     zliveSlugs: ['cnn-usa', 'auto-cnn'],
-    verifiedHls: [
-      { label: 'CNN Live HD (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/cnn/index.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '309', slug: 'cnbc', name: 'CNBC', category: 'News',
@@ -1182,8 +1180,7 @@ const VERIFIED_CHANNELS = [
     m3uKeys: ['fox news radio', 'fox news'],
     zliveSlugs: ['auto-fox-news'],
     verifiedHls: [
-      { label: 'Fox News 1080p (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/foxnews/index.m3u8' },
-      { label: 'Fox News Live (Backup HLS)', url: 'https://radiovid.foxnews.com/hls/live/661547/RADIOVID/index.m3u8' },
+      { label: 'Fox News Live (Direct HLS)', url: 'https://radiovid.foxnews.com/hls/live/661547/RADIOVID/index.m3u8' },
       { label: 'FOX 4 Live 1080p (HLS Fallback)', url: 'https://amg00488-foxdigital-fox4dallaskdfw-vizious-g5zvc.amagi.tv/playlist/amg00488-foxdigital-fox4dallaskdfw-vizious/playlist.m3u8' }
     ]
   },
@@ -1230,9 +1227,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['nfl network', 'nfl network usa'],
     m3uKeys: ['nfl network'],
     zliveSlugs: ['auto-nfl-network'],
-    verifiedHls: [
-      { label: 'NFL Network HD (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/nfl/index.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '667', slug: 'nflredzone', name: 'NFL RedZone', category: 'Sports',
@@ -1272,9 +1267,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['golf channel usa', 'golf channel'],
     m3uKeys: ['golf channel'],
     zliveSlugs: ['auto-golf-channel'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/golfchannel/index.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '40', slug: 'tennis', name: 'Tennis Channel', category: 'Sports',
@@ -1390,9 +1383,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['msnbc', 'msnbc usa'],
     m3uKeys: ['msnbc'],
     zliveSlugs: [],
-    verifiedHls: [
-      { label: 'MSNBC Live (CORS Direct HLS)', url: 'https://tvsen6.aynaott.com/msnbc/index.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '349', slug: 'bbcnews', name: 'BBC News', category: 'News',
@@ -2829,10 +2820,11 @@ function findMatchingHlsList(channelObj, hlsMap) {
     }
   }
 
-  // 2. Append exact dynamic M3U matches if not already included
+  // 2. Append exact dynamic M3U matches if not already included (skip known dead/404 upstream hosts)
   for (const key of channelObj.m3uKeys || []) {
     if (hlsMap[key]) {
       for (const u of hlsMap[key]) {
+        if (/aynaott\.com/i.test(u)) continue;
         if (!seen.has(u) && found.length < 4) {
           seen.add(u);
           found.push({ label: `Community HLS (${found.length + 1})`, url: u });
@@ -2871,6 +2863,7 @@ app.get('/api/stream-frame', async (req, res) => {
     res.removeHeader('X-Frame-Options');
     // Force an opaque sandboxed origin (no allow-same-origin) so third-party embed scripts can NEVER access Fubustreams cookies, localStorage, or /api/admin/*
     res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-presentation');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Fubu-Ads-Stripped, X-Fubu-Shield-Version');
     res.setHeader('X-Fubu-Ads-Stripped', String(strippedCount));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
@@ -4488,21 +4481,13 @@ app.get('/api/vod-links', async (req, res) => {
   const s = Number(season) || 1;
   const e = Number(episode) || 1;
 
-  // Rank cleanest, strict-sandbox-compatible VOD engines FIRST (zero pop-ups & zero /asb.html anti-sandbox blocks!)
+  // Rank most reliable VOD engines FIRST (VidFast Pro verified #1 across movies & series; VidSrc Pro last due to DevTools redirect)
   const links = isTv
     ? [
         ...(cleanTmdb ? [
-          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed' },
-          { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed' }
+          { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed' },
+          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed' }
         ] : []),
-        {
-          label: 'VidSrc Pro',
-          url: cleanImdb
-            ? `https://vidsrc.me/embed/tv?imdb=${cleanImdb}&season=${s}&episode=${e}`
-            : `https://vidsrc.me/embed/tv?tmdb=${cleanTmdb}&season=${s}&episode=${e}`,
-          sandboxSafe: true,
-          sourceType: 'clean-embed'
-        },
         { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' },
         { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryImdbOrTmdb}&s=${s}&e=${e}`, sandboxSafe: false, sourceType: 'embed' },
         {
@@ -4512,21 +4497,21 @@ app.get('/api/vod-links', async (req, res) => {
             : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1&s=${s}&e=${e}`,
           sandboxSafe: false,
           sourceType: 'embed'
+        },
+        {
+          label: 'VidSrc Pro',
+          url: cleanImdb
+            ? `https://vidsrc.me/embed/tv?imdb=${cleanImdb}&season=${s}&episode=${e}`
+            : `https://vidsrc.me/embed/tv?tmdb=${cleanTmdb}&season=${s}&episode=${e}`,
+          sandboxSafe: false,
+          sourceType: 'embed'
         }
       ]
     : [
         ...(cleanTmdb ? [
-          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed' },
-          { label: 'VidFast Pro', url: `https://vidfast.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed' }
+          { label: 'VidFast Pro', url: `https://vidfast.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed' },
+          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed' }
         ] : []),
-        {
-          label: 'VidSrc Pro',
-          url: cleanImdb
-            ? `https://vidsrc.me/embed/movie?imdb=${cleanImdb}`
-            : `https://vidsrc.me/embed/movie?tmdb=${cleanTmdb}`,
-          sandboxSafe: true,
-          sourceType: 'clean-embed'
-        },
         { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}`, sandboxSafe: false, sourceType: 'embed' },
         { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryImdbOrTmdb}`, sandboxSafe: false, sourceType: 'embed' },
         {
@@ -4534,6 +4519,14 @@ app.get('/api/vod-links', async (req, res) => {
           url: cleanImdb
             ? `https://multiembed.mov/?video_id=${cleanImdb}`
             : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1`,
+          sandboxSafe: false,
+          sourceType: 'embed'
+        },
+        {
+          label: 'VidSrc Pro',
+          url: cleanImdb
+            ? `https://vidsrc.me/embed/movie?imdb=${cleanImdb}`
+            : `https://vidsrc.me/embed/movie?tmdb=${cleanTmdb}`,
           sandboxSafe: false,
           sourceType: 'embed'
         }

@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.6', `/api/health version is v21.6 (got ${h.version})`);
+assert(h.version === '21.7', `/api/health version is v21.7 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -143,7 +143,7 @@ const hasTheGameId = vodLinks.some(l => /tt0772137|\/211\b/.test(l.url || ''));
 const hasWrongId = vodLinks.some(l => /tt0098844|4601/.test(l.url || ''));
 const vodFirstSafe = Boolean(vodLinks[0]?.sandboxSafe);
 assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links locks "The Game" to tt0772137/211 (never Law & Order)`);
-assert(vodFirstSafe, `/api/vod-links ranks sandbox-safe clean engine first (${vodLinks[0]?.label || 'none'})`);
+assert(vodFirstSafe && vodLinks[0]?.label === 'VidFast Pro', `/api/vod-links ranks VidFast Pro first (${vodLinks[0]?.label || 'none'})`);
 
 // 7. Service worker cache version, ZLive Embed API formatting, Channel Source Accuracy & Ad-Shield engine
 const hPost = await (await apiFetch(`${base}/api/health`)).json();
@@ -162,8 +162,11 @@ assert(Boolean(sn360Ch) && !sn360HasWrongFast && /sportsnet 360/i.test(sn360Firs
 const tsn4Ch = channels.find(c => c.slug === 'tsn4');
 const tsn4First = tsn4Ch?.links?.[0];
 assert(Boolean(tsn4First && !/ocho|nhl network/i.test(tsn4First.label || '')), `TSN 4 Source #1 is authentic TSN 4 (not TSN The Ocho/NHL FAST): "${tsn4First?.label || 'none'}"`);
+const cnnCh = channels.find(c => c.slug === 'cnn');
+const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
+assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v38') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v38 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v39') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v39 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -243,15 +246,17 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v21.6') &&
+  indexHtmlTxt.includes('Fubustreams v21.7') &&
   indexHtmlTxt.includes('function loadMoreCatalog(') &&
+  indexHtmlTxt.includes('function loadScrubbedStreamFrame(') &&
+  indexHtmlTxt.includes('adsPillLabel') &&
   indexHtmlTxt.includes('Shield: Adblock Proxy') &&
   indexHtmlTxt.includes('top10LiveBadge') &&
   !indexHtmlTxt.includes('>${ev.title}<') &&
   !indexHtmlTxt.includes('>${item.title}<') &&
   !indexHtmlTxt.includes('>${ep.number}. ${ep.name}<') &&
   !indexHtmlTxt.includes('>${link.label}<'),
-  `index.html includes v21.6 live Top 10, Load More catalog, 3-tier Adblock Proxy Shield & XSS escaping`
+  `index.html includes v21.7 authenticated srcdoc Adblock Proxy, #adsPillLabel, live Top 10, Load More & XSS escaping`
 );
 
 // 7f. v21.6 Live Top 10 charts & zero-bloat paginated catalog checks
