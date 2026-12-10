@@ -37,10 +37,18 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.3';
+const APP_VERSION = '21.4';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
-const ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY || crypto.randomBytes(32).toString('hex')).trim();
+const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
+if (ACCESS_GATE_ENABLED && !EXPLICIT_ACCESS_SECRET) {
+  const isProdDeploy = Boolean(process.env.RENDER || process.env.VERCEL || process.env.NODE_ENV === 'production');
+  if (isProdDeploy) {
+    throw new Error('FATAL: FUBU_ACCESS_GATE=1 requires FUBU_ACCESS_SECRET or FUBU_ADMIN_KEY to be set so sessions persist across instances and restarts.');
+  }
+  console.warn('[Fubustreams] WARNING: FUBU_ACCESS_GATE=1 without FUBU_ACCESS_SECRET/FUBU_ADMIN_KEY; using ephemeral local secret.');
+}
+const ACCESS_SECRET = EXPLICIT_ACCESS_SECRET || crypto.randomBytes(32).toString('hex');
 const SERVER_EXTERNAL_PROXY = (process.env.FUBU_EXTERNAL_PROXY || '').trim();
 const SESSION_COOKIE_NAME = 'fubu_session';
 
@@ -353,6 +361,13 @@ async function loadInviteStore(force = false) {
   return store;
 }
 
+let inviteStoreMutex = Promise.resolve();
+function withInviteStoreLock(fn) {
+  const next = inviteStoreMutex.then(() => fn(), () => fn());
+  inviteStoreMutex = next.catch(() => {});
+  return next;
+}
+
 async function saveInviteStore(store) {
   const clean = { codes: store?.codes || {}, updatedAt: Date.now() };
   inviteStoreCache = { updatedAt: Date.now(), data: clean };
@@ -493,74 +508,85 @@ app.post('/api/auth/redeem', async (req, res) => {
   }
 
   const normalized = rawInput.toUpperCase().replace(/\s+/g, '');
-  const store = await loadInviteStore(true);
-  const rec = store.codes[normalized];
-  if (!rec) {
-    return res.status(403).json({ error: 'Invalid invite code. Double-check spelling or ask the host.' });
-  }
-  if (rec.revoked) {
-    return res.status(403).json({ error: 'This invite code has been revoked by the host.' });
-  }
-  if (rec.expiresAt && Date.now() > rec.expiresAt) {
-    return res.status(403).json({ error: 'This beta invite code has expired.' });
-  }
+  const outcome = await withInviteStoreLock(async () => {
+    const store = await loadInviteStore(true);
+    const rec = store.codes[normalized];
+    if (!rec) {
+      return { status: 403, body: { error: 'Invalid invite code. Double-check spelling or ask the host.' } };
+    }
+    if (rec.revoked) {
+      return { status: 403, body: { error: 'This invite code has been revoked by the host.' } };
+    }
+    if (rec.expiresAt && Date.now() > rec.expiresAt) {
+      return { status: 403, body: { error: 'This beta invite code has expired.' } };
+    }
 
-  rec.devices = Array.isArray(rec.devices) ? rec.devices : [];
-  const maxDevices = Math.max(1, Math.min(10, Number(rec.maxDevices) || 2));
+    rec.devices = Array.isArray(rec.devices) ? rec.devices : [];
+    const maxDevices = Math.max(1, Math.min(10, Number(rec.maxDevices) || 2));
 
-  // If this exact browser already holds a valid device slot for this code, reuse it without burning another slot
-  const existingCookie = verifySessionToken(parseCookies(req)[SESSION_COOKIE_NAME]);
-  if (existingCookie?.role === 'tester' && existingCookie.code === normalized) {
-    const existingDev = rec.devices.find(d => d.id === existingCookie.deviceId);
-    if (existingDev) {
-      existingDev.lastSeenAt = Date.now();
+    // If this exact browser already holds a valid device slot for this code, reuse it without burning another slot
+    const existingCookie = verifySessionToken(parseCookies(req)[SESSION_COOKIE_NAME]);
+    if (existingCookie?.role === 'tester' && existingCookie.code === normalized) {
+      const existingDev = rec.devices.find(d => d.id === existingCookie.deviceId);
+      if (existingDev) {
+        existingDev.lastSeenAt = Date.now();
+        await saveInviteStore(store);
+        return {
+          status: 200,
+          cookie: {
+            role: 'tester',
+            code: normalized,
+            deviceId: existingDev.id,
+            iat: Date.now(),
+            exp: rec.expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000)
+          },
+          body: { ok: true, role: 'tester', label: rec.label || normalized, code: normalized, deviceCount: rec.devices.length, maxDevices }
+        };
+      }
+    }
+
+    // Enforce strict per-code device limit (blocks casual link/code sharing!)
+    if (rec.devices.length >= maxDevices) {
+      rec.blockedAttempts = (Number(rec.blockedAttempts) || 0) + 1;
+      rec.lastBlockedAt = Date.now();
       await saveInviteStore(store);
-      setSessionCookie(req, res, {
+      return {
+        status: 403,
+        body: { error: `This invite code already reached its ${maxDevices}-device limit and cannot be shared on more devices.` }
+      };
+    }
+
+    const deviceId = `dev_${crypto.randomBytes(10).toString('hex')}`;
+    rec.devices.push({
+      id: deviceId,
+      ua: summarizeDeviceUa(req.headers['user-agent'] || ''),
+      claimedAt: Date.now(),
+      lastSeenAt: Date.now()
+    });
+    await saveInviteStore(store);
+
+    return {
+      status: 200,
+      cookie: {
         role: 'tester',
         code: normalized,
-        deviceId: existingDev.id,
+        deviceId,
         iat: Date.now(),
         exp: rec.expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000)
-      });
-      return res.json({ ok: true, role: 'tester', label: rec.label || normalized, code: normalized, deviceCount: rec.devices.length, maxDevices });
-    }
-  }
-
-  // Enforce strict per-code device limit (blocks casual link/code sharing!)
-  if (rec.devices.length >= maxDevices) {
-    rec.blockedAttempts = (Number(rec.blockedAttempts) || 0) + 1;
-    rec.lastBlockedAt = Date.now();
-    await saveInviteStore(store);
-    return res.status(403).json({
-      error: `This invite code already reached its ${maxDevices}-device limit and cannot be shared on more devices.`
-    });
-  }
-
-  const deviceId = `dev_${crypto.randomBytes(10).toString('hex')}`;
-  rec.devices.push({
-    id: deviceId,
-    ua: summarizeDeviceUa(req.headers['user-agent'] || ''),
-    claimedAt: Date.now(),
-    lastSeenAt: Date.now()
-  });
-  await saveInviteStore(store);
-
-  setSessionCookie(req, res, {
-    role: 'tester',
-    code: normalized,
-    deviceId,
-    iat: Date.now(),
-    exp: rec.expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000)
+      },
+      body: {
+        ok: true,
+        role: 'tester',
+        label: rec.label || normalized,
+        code: normalized,
+        deviceCount: rec.devices.length,
+        maxDevices
+      }
+    };
   });
 
-  res.json({
-    ok: true,
-    role: 'tester',
-    label: rec.label || normalized,
-    code: normalized,
-    deviceCount: rec.devices.length,
-    maxDevices
-  });
+  if (outcome.cookie) setSessionCookie(req, res, outcome.cookie);
+  return res.status(outcome.status).json(outcome.body);
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -584,26 +610,29 @@ app.get('/api/admin/invites', requireAdmin, async (req, res) => {
 
 app.post('/api/admin/invites/create', requireAdmin, async (req, res) => {
   const { label = 'Beta Tester', maxDevices = 2, expiresInDays = 0, customCode = '' } = req.body || {};
-  const store = await loadInviteStore(true);
-  let code = String(customCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
-  if (!code || store.codes[code]) {
-    const prefix = String(label || 'FUBU').split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'FUBU';
-    do { code = generateReadableInviteCode(prefix); } while (store.codes[code]);
-  }
-  const days = Number(expiresInDays) || 0;
-  const record = {
-    code,
-    label: String(label || code).trim().slice(0, 40),
-    maxDevices: Math.max(1, Math.min(10, Number(maxDevices) || 2)),
-    devices: [],
-    blockedAttempts: 0,
-    lastBlockedAt: null,
-    revoked: false,
-    expiresAt: days > 0 ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
-    createdAt: Date.now()
-  };
-  store.codes[code] = record;
-  await saveInviteStore(store);
+  const record = await withInviteStoreLock(async () => {
+    const store = await loadInviteStore(true);
+    let code = String(customCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
+    if (!code || store.codes[code]) {
+      const prefix = String(label || 'FUBU').split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'FUBU';
+      do { code = generateReadableInviteCode(prefix); } while (store.codes[code]);
+    }
+    const days = Number(expiresInDays) || 0;
+    const rec = {
+      code,
+      label: String(label || code).trim().slice(0, 40),
+      maxDevices: Math.max(1, Math.min(10, Number(maxDevices) || 2)),
+      devices: [],
+      blockedAttempts: 0,
+      lastBlockedAt: null,
+      revoked: false,
+      expiresAt: days > 0 ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
+      createdAt: Date.now()
+    };
+    store.codes[code] = rec;
+    await saveInviteStore(store);
+    return rec;
+  });
   res.json({ ok: true, invite: record });
 });
 
@@ -612,57 +641,72 @@ app.post('/api/admin/invites/batch', requireAdmin, async (req, res) => {
   const maxDevices = Math.max(1, Math.min(10, Number(req.body?.maxDevices) || 2));
   const days = Number(req.body?.expiresInDays) || 0;
   const labelPrefix = String(req.body?.labelPrefix || 'Tester').trim().slice(0, 24) || 'Tester';
-  const store = await loadInviteStore(true);
-  const existingCount = Object.keys(store.codes).length;
-  const created = [];
+  const created = await withInviteStoreLock(async () => {
+    const store = await loadInviteStore(true);
+    const existingCount = Object.keys(store.codes).length;
+    const batch = [];
 
-  for (let i = 1; i <= count; i++) {
-    let code;
-    do { code = generateReadableInviteCode('FUBU'); } while (store.codes[code]);
-    const record = {
-      code,
-      label: `${labelPrefix} #${existingCount + i}`,
-      maxDevices,
-      devices: [],
-      blockedAttempts: 0,
-      lastBlockedAt: null,
-      revoked: false,
-      expiresAt: days > 0 ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
-      createdAt: Date.now() + i
-    };
-    store.codes[code] = record;
-    created.push(record);
-  }
-  await saveInviteStore(store);
+    for (let i = 1; i <= count; i++) {
+      let code;
+      do { code = generateReadableInviteCode('FUBU'); } while (store.codes[code]);
+      const record = {
+        code,
+        label: `${labelPrefix} #${existingCount + i}`,
+        maxDevices,
+        devices: [],
+        blockedAttempts: 0,
+        lastBlockedAt: null,
+        revoked: false,
+        expiresAt: days > 0 ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
+        createdAt: Date.now() + i
+      };
+      store.codes[code] = record;
+      batch.push(record);
+    }
+    await saveInviteStore(store);
+    return batch;
+  });
   res.json({ ok: true, created });
 });
 
 app.post('/api/admin/invites/revoke', requireAdmin, async (req, res) => {
   const code = String(req.body?.code || '').trim().toUpperCase();
   const revoked = req.body?.revoked !== false;
-  const store = await loadInviteStore(true);
-  if (!store.codes[code]) return res.status(404).json({ error: 'Invite code not found' });
-  store.codes[code].revoked = Boolean(revoked);
-  await saveInviteStore(store);
-  res.json({ ok: true, invite: store.codes[code] });
+  const invite = await withInviteStoreLock(async () => {
+    const store = await loadInviteStore(true);
+    if (!store.codes[code]) return null;
+    store.codes[code].revoked = Boolean(revoked);
+    await saveInviteStore(store);
+    return store.codes[code];
+  });
+  if (!invite) return res.status(404).json({ error: 'Invite code not found' });
+  res.json({ ok: true, invite });
 });
 
 app.post('/api/admin/invites/reset-devices', requireAdmin, async (req, res) => {
   const code = String(req.body?.code || '').trim().toUpperCase();
-  const store = await loadInviteStore(true);
-  if (!store.codes[code]) return res.status(404).json({ error: 'Invite code not found' });
-  store.codes[code].devices = [];
-  store.codes[code].blockedAttempts = 0;
-  await saveInviteStore(store);
-  res.json({ ok: true, invite: store.codes[code] });
+  const invite = await withInviteStoreLock(async () => {
+    const store = await loadInviteStore(true);
+    if (!store.codes[code]) return null;
+    store.codes[code].devices = [];
+    store.codes[code].blockedAttempts = 0;
+    await saveInviteStore(store);
+    return store.codes[code];
+  });
+  if (!invite) return res.status(404).json({ error: 'Invite code not found' });
+  res.json({ ok: true, invite });
 });
 
 app.delete('/api/admin/invites/:code', requireAdmin, async (req, res) => {
   const code = String(req.params.code || '').trim().toUpperCase();
-  const store = await loadInviteStore(true);
-  if (!store.codes[code]) return res.status(404).json({ error: 'Invite code not found' });
-  delete store.codes[code];
-  await saveInviteStore(store);
+  const deleted = await withInviteStoreLock(async () => {
+    const store = await loadInviteStore(true);
+    if (!store.codes[code]) return false;
+    delete store.codes[code];
+    await saveInviteStore(store);
+    return true;
+  });
+  if (!deleted) return res.status(404).json({ error: 'Invite code not found' });
   res.json({ ok: true, deleted: code });
 });
 
@@ -2017,22 +2061,17 @@ app.get('/api/hls-proxy', async (req, res) => {
     return res.redirect(302, dest);
   }
 
-  // Plain-HTTP Mixed-Content HTTPS bridge for live .ts/.m4s/.aac segments (strictly http:// & non-private hosts only)
+  // Plain-HTTP Mixed-Content HTTPS bridge for live .ts/.m4s/.aac segments (strictly http:// & DNS+redirect SSRF-checked hosts)
   if (allowHttpMixedContentBridge && isBinaryMediaSegmentUrl(targetUrl)) {
-    const mcCtrl = new AbortController();
-    const mcTimer = setTimeout(() => mcCtrl.abort(), 12000);
     try {
-      const mcRes = await fetch(targetUrl, {
-        signal: mcCtrl.signal,
-        redirect: 'follow',
-        headers: upstreamHeaders
+      const mcRes = await extractors.safeFetch(targetUrl, {
+        headers: upstreamHeaders,
+        timeoutMs: 12000,
+        maxRedirects: 3,
+        isBlockedPrivateHost
       });
       if (!mcRes.ok) {
         return res.status(mcRes.status).send(`Upstream HTTP ${mcRes.status}`);
-      }
-      const finalHost = (() => { try { return new URL(mcRes.url || targetUrl).hostname; } catch (_) { return parsed.hostname; } })();
-      if (isBlockedPrivateHost(finalHost)) {
-        return res.status(403).send('Forbidden redirect host');
       }
       const ct = mcRes.headers.get('content-type') || 'video/MP2T';
       res.setHeader('Content-Type', ct);
@@ -2047,9 +2086,10 @@ app.get('/api/hls-proxy', async (req, res) => {
       const buf = Buffer.from(await mcRes.arrayBuffer());
       return res.send(buf);
     } catch (err) {
+      if (err?.status === 403 || err?.name === 'SsrfBlockedError') {
+        if (!res.headersSent) return res.status(403).send(err.message || 'Forbidden host');
+      }
       if (!res.headersSent) return res.status(502).send(`Mixed-content segment error: ${err.message}`);
-    } finally {
-      clearTimeout(mcTimer);
     }
     return;
   }
@@ -2069,24 +2109,19 @@ app.get('/api/hls-proxy', async (req, res) => {
     hlsCacheStats.misses++;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), isLivePipe ? 20000 : 10000);
   try {
-    const upstream = await fetch(targetUrl, {
-      signal: controller.signal,
-      redirect: 'follow',
-      headers: upstreamHeaders
+    const upstream = await extractors.safeFetch(targetUrl, {
+      headers: upstreamHeaders,
+      timeoutMs: isLivePipe ? 20000 : 10000,
+      maxRedirects: 3,
+      isBlockedPrivateHost
     });
 
     if (!upstream.ok) {
       return res.status(upstream.status).send(`Upstream HTTP ${upstream.status}`);
     }
 
-    const finalUrl = upstream.url || targetUrl;
-    const finalHost = (() => { try { return new URL(finalUrl).hostname; } catch (_) { return parsed.hostname; } })();
-    if (isBlockedPrivateHost(finalHost)) {
-      return res.status(403).send('Forbidden redirect host');
-    }
+    const finalUrl = upstream.finalUrl || upstream.url || targetUrl;
     const lowerFinal = finalUrl.toLowerCase();
     const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
     const looksLikeM3u8 =
@@ -2109,7 +2144,7 @@ app.get('/api/hls-proxy', async (req, res) => {
     }
 
     if (looksLikeM3u8) {
-      const bodyText = await upstream.text();
+      const bodyText = await readBoundedText(upstream, 2 * 1024 * 1024);
       if (bodyText.trimStart().startsWith('#EXTM3U')) {
         const base = new URL(finalUrl);
         const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
@@ -2219,7 +2254,7 @@ app.get('/api/hls-proxy', async (req, res) => {
     }
 
     if (looksLikeMpd) {
-      const mpdText = await upstream.text();
+      const mpdText = await readBoundedText(upstream, 2 * 1024 * 1024);
       const outBuf = Buffer.from(mpdText, 'utf8');
       hlsSegmentCache.set(cacheKey, {
         buf: outBuf,
@@ -2229,7 +2264,7 @@ app.get('/api/hls-proxy', async (req, res) => {
       res.setHeader('X-Fubu-Cache', 'MISS');
       res.setHeader('X-Fubu-Origin-Offload', 'MANIFEST-ONLY');
       res.setHeader('Content-Type', 'application/dash+xml; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3, s-maxage=3');
+      setApiCacheControl(res, 'public, max-age=3, s-maxage=3', 3);
       return res.send(outBuf);
     }
 
@@ -2238,9 +2273,10 @@ app.get('/api/hls-proxy', async (req, res) => {
     res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
     return res.redirect(302, directDest);
   } catch (err) {
+    if (err?.status === 403 || err?.name === 'SsrfBlockedError') {
+      if (!res.headersSent) return res.status(403).send(err.message || 'Forbidden host');
+    }
     if (!res.headersSent) return res.status(502).send(`Stream manifest error: ${err.message}`);
-  } finally {
-    clearTimeout(timer);
   }
 });
 
@@ -2634,27 +2670,22 @@ app.get('/api/stream-frame', async (req, res) => {
   if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
     return res.status(400).send('Invalid stream URL');
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const parsed = new URL(targetUrl);
     if (isBlockedPrivateHost(parsed.hostname)) {
       return res.status(403).send('Forbidden host');
     }
     const origin = parsed.origin;
-    const upstream = await fetch(targetUrl, {
-      signal: controller.signal,
-      redirect: 'follow',
+    const upstream = await extractors.safeFetch(targetUrl, {
+      timeoutMs: 10000,
+      maxRedirects: 3,
+      isBlockedPrivateHost,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
         'Referer': `${origin}/`,
         'Origin': origin
       }
     });
-    const finalHost = (() => { try { return new URL(upstream.url || targetUrl).hostname; } catch (_) { return parsed.hostname; } })();
-    if (isBlockedPrivateHost(finalHost)) {
-      return res.status(403).send('Forbidden redirect host');
-    }
     if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
     const rawHtml = await readBoundedText(upstream, 2 * 1024 * 1024);
     const { html, strippedCount } = cleanStreamHtml(rawHtml, origin);
@@ -2664,13 +2695,14 @@ app.get('/api/stream-frame', async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
   } catch (err) {
+    if (err?.status === 403 || err?.name === 'SsrfBlockedError') {
+      return res.status(403).send(err.message || 'Forbidden host');
+    }
     res.status(502).send(`<html><body style="background:#07080f;color:#cbd5e1;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center">
       <h3 style="color:#06b6d4;margin-bottom:8px">Stream Mirror Temporarily Unavailable</h3>
       <p style="font-size:13px;max-width:420px;color:#94a3b8;margin-bottom:16px">Switch to <b>Direct HLS</b> or <b>ZLive HD</b> in the Sources panel, or open the stream directly in a new tab.</p>
       <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" style="background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:13px">↗ Open Direct Stream</a>
     </body></html>`);
-  } finally {
-    clearTimeout(timer);
   }
 });
 
@@ -2961,22 +2993,12 @@ app.post('/api/parse-m3u', async (req, res) => {
         return res.status(403).json({ error: 'Private/local hosts are not allowed' });
       }
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
-      let upstream;
-      try {
-        upstream = await fetch(cleanUrl, {
-          signal: controller.signal,
-          redirect: 'follow',
-          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-      const finalHost = (() => { try { return new URL(upstream.url || cleanUrl).hostname; } catch (_) { return parsedUrl.hostname; } })();
-      if (isBlockedPrivateHost(finalHost)) {
-        return res.status(403).json({ error: 'Private/local redirect hosts are not allowed' });
-      }
+      const upstream = await extractors.safeFetch(cleanUrl, {
+        timeoutMs: 9000,
+        maxRedirects: 3,
+        isBlockedPrivateHost,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
+      });
       if (!upstream.ok) return res.status(502).json({ error: `Upstream returned HTTP ${upstream.status}` });
       rawText = await readBoundedText(upstream, 5 * 1024 * 1024);
 
@@ -3003,6 +3025,9 @@ app.post('/api/parse-m3u', async (req, res) => {
     if (!channels.length) return res.status(400).json({ error: 'No playable stream URLs found in playlist' });
     res.json({ channels });
   } catch (err) {
+    if (err?.status === 403 || err?.name === 'SsrfBlockedError') {
+      return res.status(403).json({ error: err.message || 'Private/local hosts are not allowed' });
+    }
     res.status(502).json({ error: `Could not load playlist: ${err.message}` });
   }
 });
@@ -4623,9 +4648,18 @@ app.get('/api/qr.svg', async (req, res) => {
   }
 });
 
-// Multi-User 6-Digit Cloud Sync PIN API (Private per friend/family member)
+function isExplicitOwner(req) {
+  if (req.fubuAuth?.valid && req.fubuAuth.role === 'owner') return true;
+  const cookies = parseCookies(req);
+  const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
+  if (session?.role === 'owner') return true;
+  const headerKey = String(req.headers['x-admin-key'] || '').trim();
+  return Boolean(ADMIN_KEY && headerKey && timingSafeStrEqual(headerKey, ADMIN_KEY));
+}
+
+// Multi-User 6-Digit Cloud Sync PIN API (Protected with writeToken / session ownership)
 app.post('/api/cloud-sync', async (req, res) => {
-  const { profile, pin = '', label = '' } = req.body || {};
+  const { profile, pin = '', label = '', writeToken = '' } = req.body || {};
   if (!profile || typeof profile !== 'object') {
     return res.status(400).json({ error: 'Missing profile payload' });
   }
@@ -4633,8 +4667,23 @@ app.post('/api/cloud-sync', async (req, res) => {
   if (serialized.length > 260000) {
     return res.status(413).json({ error: 'Profile payload too large' });
   }
+  const providedWriteToken = String(writeToken || req.headers['x-fubu-write-token'] || '').trim();
+  const callerOwner = req.fubuAuth?.valid ? String(req.fubuAuth.code || '') : '';
+
   let cleanPin = String(pin || '').replace(/\D/g, '');
-  if (!/^\d{6}$/.test(cleanPin)) {
+  let existing = null;
+  if (/^\d{6}$/.test(cleanPin)) {
+    existing = await kvGet(`sync-${cleanPin}`);
+    if (existing) {
+      const tokenMatches = Boolean(existing.writeToken && providedWriteToken && timingSafeStrEqual(providedWriteToken, existing.writeToken));
+      const sessionMatches = Boolean(callerOwner && existing.ownerCode && callerOwner === existing.ownerCode);
+      const isOwnerAdmin = isExplicitOwner(req);
+      // Require valid writeToken, matching authenticated invite code, or explicit Owner auth to overwrite an existing PIN
+      if (!tokenMatches && !sessionMatches && !isOwnerAdmin && (existing.writeToken || existing.ownerCode)) {
+        return res.status(403).json({ error: 'This Cloud PIN belongs to another device. Clear the PIN to create your own.' });
+      }
+    }
+  } else {
     for (let attempt = 0; attempt < 8; attempt++) {
       const candidate = String(crypto.randomInt(100000, 1000000));
       if (!memKvStore.has(`sync-${candidate}`)) {
@@ -4644,9 +4693,13 @@ app.post('/api/cloud-sync', async (req, res) => {
     }
     if (!/^\d{6}$/.test(cleanPin)) cleanPin = String(crypto.randomInt(100000, 1000000));
   }
+
+  const activeWriteToken = existing?.writeToken || crypto.randomBytes(16).toString('hex');
   const record = {
     pin: cleanPin,
     label: String(label || profile.profileName || 'Fubustreams Profile').slice(0, 32),
+    writeToken: activeWriteToken,
+    ownerCode: existing?.ownerCode || callerOwner || '',
     updatedAt: Date.now(),
     profile
   };
@@ -4655,6 +4708,7 @@ app.post('/api/cloud-sync', async (req, res) => {
     ok: true,
     pin: cleanPin,
     formattedPin: `${cleanPin.slice(0, 3)}-${cleanPin.slice(3)}`,
+    writeToken: activeWriteToken,
     label: record.label,
     storage,
     updatedAt: record.updatedAt
@@ -4680,45 +4734,110 @@ app.get('/api/cloud-sync/:pin', async (req, res) => {
   });
 });
 
-// Phone-to-TV Companion Remote & Instant Cast Relay (Isolated 4-Digit TV Room Codes)
-app.post('/api/tv-pair/create', async (req, res) => {
-  const { existingCode = '', tvName = 'TCL Google TV' } = req.body || {};
-  let code = String(existingCode || '').replace(/\D/g, '');
-  if (!/^\d{4}$/.test(code)) {
-    code = String(crypto.randomInt(1000, 9999));
+// Phone-to-TV Companion Remote & Instant Cast Relay (2-hour TTL + roomToken / session ownership)
+const TV_ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+const tvRoomStore = new LRUCache({ max: 500, ttl: TV_ROOM_TTL_MS });
+
+function isTvRoomAuthorized(req, room, providedToken = '') {
+  if (!room) return false;
+  if (isExplicitOwner(req)) return true;
+  if (room.roomToken && providedToken && timingSafeStrEqual(providedToken, room.roomToken)) return true;
+  const callerOwner = req.fubuAuth?.valid ? String(req.fubuAuth.code || '') : '';
+  if (callerOwner && room.ownerCode && callerOwner === room.ownerCode) return true;
+  // Legacy room without roomToken in unlocked local dev
+  if (!ACCESS_GATE_ENABLED && !room.roomToken) return true;
+  return false;
+}
+
+async function loadTvRoom(code) {
+  const mem = tvRoomStore.get(code);
+  if (mem) {
+    if (mem.expiresAt && Date.now() > mem.expiresAt) {
+      tvRoomStore.delete(code);
+      return null;
+    }
+    return mem;
   }
-  const existing = await kvGet(`tv-${code}`);
+  const persisted = await kvGet(`tv-${code}`);
+  if (!persisted) return null;
+  if (persisted.expiresAt && Date.now() > persisted.expiresAt) return null;
+  tvRoomStore.set(code, persisted);
+  return persisted;
+}
+
+async function saveTvRoom(code, room) {
+  tvRoomStore.set(code, room);
+  return kvSet(`tv-${code}`, room);
+}
+
+app.post('/api/tv-pair/create', async (req, res) => {
+  const { existingCode = '', existingToken = '', tvName = 'TCL Google TV' } = req.body || {};
+  const callerOwner = req.fubuAuth?.valid ? String(req.fubuAuth.code || '') : '';
+  let code = String(existingCode || '').replace(/\D/g, '');
+  let existing = /^\d{4}$/.test(code) ? await loadTvRoom(code) : null;
+
+  // Never allow hijacking someone else's active 4-digit TV room
+  if (existing && !isTvRoomAuthorized(req, existing, String(existingToken || ''))) {
+    code = '';
+    existing = null;
+  }
+
+  if (!/^\d{4}$/.test(code)) {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const candidate = String(crypto.randomInt(1000, 10000));
+      if (!tvRoomStore.has(candidate)) {
+        code = candidate;
+        break;
+      }
+    }
+    if (!/^\d{4}$/.test(code)) code = String(crypto.randomInt(1000, 10000));
+  }
+
+  const roomToken = existing?.roomToken || crypto.randomBytes(12).toString('hex');
+  const now = Date.now();
   const room = {
     code,
+    roomToken,
+    ownerCode: existing?.ownerCode || callerOwner || '',
     tvName: String(tvName || 'Living Room TV').slice(0, 32),
     seq: existing?.seq || 0,
     lastCommand: existing?.lastCommand || null,
-    updatedAt: Date.now()
+    updatedAt: now,
+    expiresAt: now + TV_ROOM_TTL_MS
   };
-  const storage = await kvSet(`tv-${code}`, room);
-  res.json({ ok: true, code, seq: room.seq, tvName: room.tvName, storage });
+  const storage = await saveTvRoom(code, room);
+  res.json({ ok: true, code, roomToken, seq: room.seq, tvName: room.tvName, expiresAt: room.expiresAt, storage });
 });
 
 app.post('/api/tv-pair/:code/send', async (req, res) => {
   const code = String(req.params.code || '').replace(/\D/g, '');
   if (!/^\d{4}$/.test(code)) return res.status(400).json({ error: 'Enter a valid 4-digit TV Pairing Code' });
-  const { type = '', payload = {}, senderName = 'Phone Remote' } = req.body || {};
+  const { type = '', payload = {}, senderName = 'Phone Remote', roomToken = '' } = req.body || {};
   if (!type) return res.status(400).json({ error: 'Missing remote command type' });
   if (JSON.stringify(payload || {}).length > 16384) {
     return res.status(413).json({ error: 'Remote command payload too large' });
   }
 
-  const existing = (await kvGet(`tv-${code}`)) || { code, tvName: 'Paired TV', seq: 0 };
+  const existing = await loadTvRoom(code);
+  if (!existing) {
+    return res.status(404).json({ error: 'TV room expired or not found. Generate a new code on your TV.' });
+  }
+  const providedToken = String(roomToken || req.headers['x-fubu-room-token'] || '').trim();
+  if (!isTvRoomAuthorized(req, existing, providedToken)) {
+    return res.status(403).json({ error: 'Room authorization required. Scan the TV QR code or use the same beta account.' });
+  }
+
   const nextSeq = (Number(existing.seq) || 0) + 1;
+  const now = Date.now();
   const cmd = {
     seq: nextSeq,
     type: String(type).slice(0, 32),
     payload,
     senderName: String(senderName).slice(0, 28),
-    sentAt: Date.now()
+    sentAt: now
   };
-  const room = { ...existing, code, seq: nextSeq, lastCommand: cmd, updatedAt: Date.now() };
-  await kvSet(`tv-${code}`, room);
+  const room = { ...existing, code, seq: nextSeq, lastCommand: cmd, updatedAt: now, expiresAt: now + TV_ROOM_TTL_MS };
+  await saveTvRoom(code, room);
   res.json({ ok: true, code, seq: nextSeq, tvName: room.tvName });
 });
 
@@ -4726,8 +4845,12 @@ app.get('/api/tv-pair/:code/poll', async (req, res) => {
   const code = String(req.params.code || '').replace(/\D/g, '');
   const since = Number(req.query.since || 0);
   if (!/^\d{4}$/.test(code)) return res.status(400).json({ error: 'Invalid code' });
-  const room = await kvGet(`tv-${code}`);
-  if (!room) return res.json({ ok: true, seq: since, command: null });
+  const room = await loadTvRoom(code);
+  if (!room) return res.json({ ok: true, seq: since, command: null, expired: true });
+  const providedToken = String(req.query.token || req.headers['x-fubu-room-token'] || '').trim();
+  if (!isTvRoomAuthorized(req, room, providedToken)) {
+    return res.status(403).json({ error: 'Unauthorized room poll' });
+  }
   const hasNew = room.lastCommand && Number(room.seq) > since;
   res.json({
     ok: true,
@@ -4896,12 +5019,13 @@ async function fetchXmltvGuide(xmltvUrl) {
   if (cached && Date.now() - cached.updatedAt < 30 * 60 * 1000) return cached.bySlug;
 
   return coalesceInFlight(`xmltv:${cleanUrl}`, async () => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
     try {
-      const r = await fetch(cleanUrl, { signal: controller.signal, redirect: 'follow', headers: { 'User-Agent': 'Fubustreams/21.2' } });
-      const finalHost = (() => { try { return new URL(r.url || cleanUrl).hostname; } catch (_) { return parsed.hostname; } })();
-      if (isBlockedPrivateHost(finalHost)) return {};
+      const r = await extractors.safeFetch(cleanUrl, {
+        timeoutMs: 7000,
+        maxRedirects: 3,
+        isBlockedPrivateHost,
+        headers: { 'User-Agent': 'Fubustreams/21.4' }
+      });
       if (!r.ok) return {};
       const buf = await readBoundedBuffer(r, 10 * 1024 * 1024);
       const isGzip = cleanUrl.endsWith('.gz') || (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b);
@@ -4954,8 +5078,6 @@ async function fetchXmltvGuide(xmltvUrl) {
       return bySlug;
     } catch (_) {
       return {};
-    } finally {
-      clearTimeout(timer);
     }
   });
 }

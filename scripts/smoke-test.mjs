@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.3', `/api/health version is v21.3 (got ${h.version})`);
+assert(h.version === '21.4', `/api/health version is v21.4 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -163,7 +163,7 @@ const tsn4Ch = channels.find(c => c.slug === 'tsn4');
 const tsn4First = tsn4Ch?.links?.[0];
 assert(Boolean(tsn4First && !/ocho|nhl network/i.test(tsn4First.label || '')), `TSN 4 Source #1 is authentic TSN 4 (not TSN The Ocho/NHL FAST): "${tsn4First?.label || 'none'}"`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v35') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v35 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v36') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v36 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 
 // 7c. lib/extractors.js integration tests (/api/resolve-stream, M3U custom headers, ?h= propagation)
@@ -236,6 +236,79 @@ assert(hlsPlTxt.includes('fubu_mv_mute') && hlsPlTxt.includes('pagehide'), `/api
 const indexHtmlTxt = await (await fetch(`${base}/`)).text();
 assert(!indexHtmlTxt.includes("classList.add('',") && !indexHtmlTxt.includes("classList.remove('',"), `index.html has zero empty-token classList Voice Search crash`);
 assert(indexHtmlTxt.includes('toggleMultiViewSolo') && indexHtmlTxt.includes('updateSpotlightInPlace'), `index.html includes zero-teardown MultiView Solo & in-place Spotlight updates`);
+assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('<img src="${ch.logo}"'), `index.html guards Command Palette & Search Dropdown against DOM XSS`);
+
+// 7d. v21.4 Security Audit regression checks (SSRF metadata block, Cloud Sync writeToken, TV Pair roomToken + 404/403)
+const metaRes = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('http://169.254.169.254/latest/meta-data/')}`);
+assert(metaRes.status === 403, `safeFetch SSRF guard blocks cloud metadata 169.254.169.254 (HTTP ${metaRes.status})`);
+
+const syncCreate = await apiFetch(`${base}/api/cloud-sync`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ profile: { profileName: 'SmokeTest', favorites: [] }, label: 'SmokeTest' })
+});
+const syncCreateData = await syncCreate.json();
+assert(
+  syncCreate.status === 200 && syncCreateData.ok === true && /^\d{6}$/.test(syncCreateData.pin || '') && /^[a-f0-9]{32}$/.test(syncCreateData.writeToken || ''),
+  `/api/cloud-sync creates 6-digit PIN (${syncCreateData.pin}) with 32-hex writeToken`
+);
+if (syncCreateData.pin && syncCreateData.writeToken) {
+  const syncUpdateOk = await apiFetch(`${base}/api/cloud-sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: syncCreateData.pin, writeToken: syncCreateData.writeToken, profile: { profileName: 'SmokeTestUpdated', favorites: [] } })
+  });
+  assert(syncUpdateOk.status === 200, `/api/cloud-sync allows authorized update with matching writeToken (HTTP ${syncUpdateOk.status})`);
+  if (!h.accessGateEnabled) {
+    const syncOverwriteBlocked = await fetch(`${base}/api/cloud-sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: syncCreateData.pin, profile: { profileName: 'Hijacked' } })
+    });
+    assert(syncOverwriteBlocked.status === 403, `/api/cloud-sync rejects unauthorized overwrite without writeToken (HTTP ${syncOverwriteBlocked.status})`);
+  }
+}
+
+const tvMissing = await apiFetch(`${base}/api/tv-pair/0000/send`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ type: 'ping' })
+});
+assert(tvMissing.status === 404, `/api/tv-pair rejects commands to nonexistent rooms with HTTP 404 (got ${tvMissing.status})`);
+
+const tvCreate = await apiFetch(`${base}/api/tv-pair/create`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ tvName: 'SmokeTest TV' })
+});
+const tvCreateData = await tvCreate.json();
+const tvTtlMin = tvCreateData.expiresAt ? Math.round((tvCreateData.expiresAt - Date.now()) / 60000) : 0;
+assert(
+  tvCreate.status === 200 && /^\d{4}$/.test(tvCreateData.code || '') && /^[a-f0-9]{24}$/.test(tvCreateData.roomToken || '') && tvTtlMin >= 115 && tvTtlMin <= 125,
+  `/api/tv-pair/create returns 4-digit code (${tvCreateData.code}), 24-hex roomToken & ~2h TTL (${tvTtlMin}m)`
+);
+if (tvCreateData.code && tvCreateData.roomToken) {
+  if (!h.accessGateEnabled) {
+    const tvUnauthSend = await fetch(`${base}/api/tv-pair/${tvCreateData.code}/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'ping' })
+    });
+    assert(tvUnauthSend.status === 403, `/api/tv-pair/send blocks unauthorized hijacker without roomToken (HTTP ${tvUnauthSend.status})`);
+  }
+  const tvAuthSend = await apiFetch(`${base}/api/tv-pair/${tvCreateData.code}/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'ping', roomToken: tvCreateData.roomToken })
+  });
+  const tvAuthSendData = await tvAuthSend.json();
+  const tvPoll = await apiFetch(`${base}/api/tv-pair/${tvCreateData.code}/poll?since=0&token=${encodeURIComponent(tvCreateData.roomToken)}`);
+  const tvPollData = await tvPoll.json();
+  assert(
+    tvAuthSend.status === 200 && tvAuthSendData.seq === 1 && tvPoll.status === 200 && tvPollData.command?.type === 'ping',
+    `/api/tv-pair authorized send + poll succeeds with roomToken (seq=${tvAuthSendData.seq})`
+  );
+}
 
 // 8. EPG timezone + linear broadcast + daypart guard (must honor tz=America/Toronto, never stamp future 'pre' NFL games, ESPN+, or impossible overnight/wrong-day titles)
 const epgRes = await apiFetch(`${base}/api/epg?tz=${encodeURIComponent('America/Toronto')}`);

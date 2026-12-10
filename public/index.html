@@ -309,7 +309,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.3</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.4</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -776,7 +776,10 @@
       tvReceiverCode: localStorage.getItem('fubu_tv_receiver_code') || '',
       tvReceiverActive: false,
       tvReceiverSeq: 0,
+      tvReceiverToken: localStorage.getItem('fubu_tv_receiver_token') || '',
       tvRemoteTargetCode: localStorage.getItem('fubu_tv_remote_code') || '',
+      tvRemoteTargetToken: localStorage.getItem('fubu_tv_remote_token') || '',
+      cloudWriteToken: localStorage.getItem('fubu_cloud_write_token') || '',
       tvCastTab: 'receiver',
       epgRealMatched: 0
     };
@@ -826,7 +829,7 @@
 
       if (state.tvCastTab === 'receiver') {
         const pairUrl = state.tvReceiverCode
-          ? `${window.location.origin}${window.location.pathname}#pair=${state.tvReceiverCode}`
+          ? `${window.location.origin}${window.location.pathname}#pair=${state.tvReceiverCode}${state.tvReceiverToken ? ':' + state.tvReceiverToken : ''}`
           : '';
         body.innerHTML = `
           <div class="p-4 rounded-xl bg-[#232325] border border-white/10 space-y-3 text-center">
@@ -834,13 +837,13 @@
               <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 "></span>TV READY • LISTENING FOR REMOTE
               </div>
-              <div class="text-4xl font-semibold tracking-[0.25em] text-[#a1a1a6] font-mono" id="tvPairingCodeDisplay">${state.tvReceiverCode}</div>
+              <div class="text-4xl font-semibold tracking-[0.25em] text-[#a1a1a6] font-mono" id="tvPairingCodeDisplay">${escapeHtml(state.tvReceiverCode)}</div>
               <div class="flex justify-center">
                 <img src="/api/qr.svg?data=${encodeURIComponent(pairUrl)}" alt="Scan to Pair TV" class="w-36 h-36 rounded-xl bg-white p-2 shadow-lg" />
               </div>
-              <p class="text-xs text-[#a1a1a6]">Scan with your Pixel camera or open Fubustreams on any phone → <b>TV Cast</b> → enter <b>${state.tvReceiverCode}</b>.</p>
+              <p class="text-xs text-[#a1a1a6]">Scan with your Pixel camera or open Fubustreams on any phone → <b>TV Cast</b> → enter <b>${escapeHtml(state.tvReceiverCode)}</b>.</p>
               <div class="flex flex-wrap justify-center gap-2 pt-1">
-                <button onclick="navigator.clipboard?.writeText('${pairUrl}');showToast(' TV Pairing link copied')" class="px-3 py-1.5 rounded-lg bg-[#19191b] hover:bg-[#232325] text-xs font-medium">Copy Pair Link</button>
+                <button onclick="navigator.clipboard?.writeText('${escapeHtml(pairUrl)}');showToast('TV Pairing link copied')" class="px-3 py-1.5 rounded-lg bg-[#19191b] hover:bg-[#232325] text-xs font-medium">Copy Pair Link</button>
                 <button onclick="stopTvReceiverMode()" class="px-3 py-1.5 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-medium">Stop Receiver</button>
               </div>
             ` : `
@@ -853,21 +856,21 @@
           <div class="p-4 rounded-xl bg-[#232325] border border-white/10 space-y-3">
             <div class="text-xs text-[#a1a1a6]">Enter the 4-digit code shown on your TV screen:</div>
             <div class="flex gap-2">
-              <input id="remoteTvCodeInput" type="text" maxlength="4" value="${state.tvRemoteTargetCode}" placeholder="e.g. 4829"
+              <input id="remoteTvCodeInput" type="text" maxlength="4" value="${escapeHtml(state.tvRemoteTargetCode)}" placeholder="e.g. 4829"
                 class="w-32 bg-[#0f0f10] border border-white/[0.08] rounded-lg px-3 py-2 text-center text-base font-mono font-semibold tracking-widest text-[#a1a1a6]" />
               <button id="connectRemoteBtn" onclick="connectPhoneRemote()" class="flex-1 px-4 py-2 rounded-lg btn-primary text-xs font-semibold">Pair with TV</button>
               ${state.tvRemoteTargetCode ? `<button onclick="disconnectPhoneRemote()" class="px-3 py-2 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-xs font-medium">Unpair</button>` : ''}
             </div>
             ${state.tvRemoteTargetCode ? `
               <div class="pt-3 border-t border-white/10 space-y-2.5">
-                <div class="text-[11px] font-medium text-emerald-300">● Connected to TV Room <span class="font-mono">${state.tvRemoteTargetCode}</span></div>
+                <div class="text-[11px] font-medium text-emerald-300">● Connected to TV Room <span class="font-mono">${escapeHtml(state.tvRemoteTargetCode)}</span></div>
                 <div class="grid grid-cols-3 gap-2 text-xs">
                   <button onclick="sendTvCommand('ch_prev')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">CH -</button>
                   <button onclick="sendTvCommand('ch_last')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">↩ Last Ch</button>
                   <button onclick="sendTvCommand('ch_next')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">CH +</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
-                  <button onclick="beamProfileToTv()" class="py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-black text-[#a1a1a6] font-medium">Beam Profile to TV</button>
+                  <button onclick="beamProfileToTv()" class="py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] font-medium">Beam Profile to TV</button>
                   <button onclick="sendTvCommand('close_player')" class="py-2 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white font-medium">Stop TV Player</button>
                 </div>
                 <p class="text-[11px] text-[#85858b]">Tip: While paired, tap <b>Cast to TV</b> in the player or on any live sports game to play it straight on the TV</p>
@@ -882,21 +885,27 @@
         const res = await fetch('/api/tv-pair/create', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ existingCode: state.tvReceiverCode, tvName: state.profileName || 'Living Room TV' })
+          body: JSON.stringify({
+            existingCode: state.tvReceiverCode,
+            existingToken: state.tvReceiverToken,
+            tvName: state.profileName || 'Living Room TV'
+          })
         });
         const data = await res.json();
         if (!res.ok || !data.code) throw new Error(data.error || 'Could not create room');
         state.tvReceiverCode = data.code;
+        state.tvReceiverToken = data.roomToken || '';
         state.tvReceiverSeq = Number(data.seq) || 0;
         state.tvReceiverActive = true;
         localStorage.setItem('fubu_tv_receiver_code', data.code);
+        if (state.tvReceiverToken) localStorage.setItem('fubu_tv_receiver_token', state.tvReceiverToken);
         clearInterval(tvPollTimer);
         tvPollTimer = setInterval(pollTvRoom, 2500);
         updateCastIndicators();
         renderTvCastModal();
-        showToast(` TV Pairing Code ${data.code} active`, 3200);
+        showToast(`TV Pairing Code ${data.code} active`, 3200);
       } catch (err) {
-        showToast(` TV Pairing error: ${err.message}`);
+        showToast(`TV Pairing error: ${err.message}`);
       }
     }
 
@@ -912,7 +921,8 @@
     async function pollTvRoom() {
       if (!state.tvReceiverActive || !state.tvReceiverCode) return;
       try {
-        const r = await fetch(`/api/tv-pair/${state.tvReceiverCode}/poll?since=${state.tvReceiverSeq}`);
+        const tokenQs = state.tvReceiverToken ? `&token=${encodeURIComponent(state.tvReceiverToken)}` : '';
+        const r = await fetch(`/api/tv-pair/${state.tvReceiverCode}/poll?since=${state.tvReceiverSeq}${tokenQs}`);
         if (!r.ok) return;
         const d = await r.json();
         if (d.command && Number(d.seq) >state.tvReceiverSeq) {
@@ -960,12 +970,16 @@
       }
     }
 
-    function connectPhoneRemote(explicitCode = '') {
+    function connectPhoneRemote(explicitCode = '', explicitToken = '') {
       const inp = document.getElementById('remoteTvCodeInput');
       const code = String(explicitCode || inp?.value || '').replace(/\D/g, '');
       if (!/^\d{4}$/.test(code)) return showToast('Enter a 4-digit TV Pairing Code');
       state.tvRemoteTargetCode = code;
       localStorage.setItem('fubu_tv_remote_code', code);
+      if (explicitToken) {
+        state.tvRemoteTargetToken = String(explicitToken).trim();
+        localStorage.setItem('fubu_tv_remote_token', state.tvRemoteTargetToken);
+      }
       updateCastIndicators();
       renderTvCastModal();
       showToast(`Paired with TV ${code}! Tap "Cast to TV" anywhere.`, 3400);
@@ -973,7 +987,9 @@
 
     function disconnectPhoneRemote() {
       state.tvRemoteTargetCode = '';
+      state.tvRemoteTargetToken = '';
       localStorage.removeItem('fubu_tv_remote_code');
+      localStorage.removeItem('fubu_tv_remote_token');
       updateCastIndicators();
       renderTvCastModal();
       showToast('Unpaired from TV');
@@ -988,10 +1004,18 @@
         const r = await fetch(`/api/tv-pair/${state.tvRemoteTargetCode}/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type, payload, senderName: state.profileName || 'Phone Remote' })
+          body: JSON.stringify({
+            type,
+            payload,
+            roomToken: state.tvRemoteTargetToken || '',
+            senderName: state.profileName || 'Phone Remote'
+          })
         });
-        if (!r.ok) throw new Error('TV unreachable');
-        showToast(`Sent to TV ${state.tvRemoteTargetCode}!`);
+        if (!r.ok) {
+          const errData = await r.json().catch(() => ({}));
+          throw new Error(errData.error || 'TV unreachable');
+        }
+        showToast(`Sent to TV ${state.tvRemoteTargetCode}`);
       } catch (err) {
         showToast(`Cast failed: ${err.message}`);
       }
@@ -1029,12 +1053,21 @@
         const res = await fetch('/api/cloud-sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ profile, pin: state.cloudPin, label: state.profileName || 'My Profile' })
+          body: JSON.stringify({
+            profile,
+            pin: state.cloudPin,
+            writeToken: state.cloudWriteToken || '',
+            label: state.profileName || 'My Profile'
+          })
         });
         const data = await res.json();
         if (!res.ok || !data.pin) throw new Error(data.error || 'Cloud sync failed');
         state.cloudPin = data.pin;
         localStorage.setItem('fubu_cloud_pin', data.pin);
+        if (data.writeToken) {
+          state.cloudWriteToken = data.writeToken;
+          localStorage.setItem('fubu_cloud_write_token', data.writeToken);
+        }
         const msg = `Saved to Cloud PIN ${data.formattedPin} (${data.storage})`;
         state.cloudSyncMsg = msg;
         showToast(msg, 4000);
@@ -1290,6 +1323,15 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function safeImgSrc(url = '') {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s) || s.startsWith('/api/') || s.startsWith('/icon') || s.startsWith('data:image/svg+xml;utf8,')) {
+        return escapeHtml(s);
+      }
+      return '';
     }
 
     function encodeCustomHeaderParam(headersObj) {
@@ -1831,8 +1873,11 @@
       }, 1000);
     }
 
-    // Listen for cross-origin embed player progress/ended postMessages (AutoEmbed, VidLink, VidSrc, 2Embed, MultiEmbed)
+    // Listen for cross-origin embed player progress/ended postMessages (only from active mainIframe or same-origin test hook)
     window.addEventListener('message', (event) => {
+      const mainFrame = document.getElementById('mainIframe');
+      const isFromPlayer = event.origin === window.location.origin || (mainFrame && event.source === mainFrame.contentWindow);
+      if (!isFromPlayer) return;
       const cur = state.currentStream;
       if (!cur || cur.kind !== 'vod' || cur.item?.type !== 'tv') return;
       let msg = event.data;
@@ -2128,29 +2173,32 @@
       const container = document.getElementById('cmdPaletteResults');
       if (!container) return;
       if (!state.cmdItems.length) {
-        container.innerHTML = `<div class="p-6 text-center text-xs text-[#85858b]">No matches found for "${(state.cmdQuery || '').replace(/</g, '&lt;')}"</div>`;
+        container.innerHTML = `<div class="p-6 text-center text-xs text-[#85858b]">No matches found for "${escapeHtml(state.cmdQuery || '')}"</div>`;
         return;
       }
       let lastGroup = '';
       container.innerHTML = state.cmdItems.map((it, idx) => {
+        const groupLabel = escapeHtml(it.group || '');
         const header = it.group !== lastGroup
-          ? `<div class="px-2.5 pt-2 pb-1 text-[10px] font-semibold  text-[#a1a1a6]">${(lastGroup = it.group)}</div>`
+          ? `<div class="px-2.5 pt-2 pb-1 text-[10px] font-semibold text-[#a1a1a6]">${(lastGroup = it.group, groupLabel)}</div>`
           : '';
         const selected = idx === state.cmdSelectedIdx;
-        const thumb = it.poster
-          ? `<img src="${it.poster}" onerror="this.style.display='none'" class="w-8 h-11 rounded object-cover shrink-0 bg-[#232325]" />`
-          : it.icon
-            ? `<img src="${it.icon}" onerror="this.style.display='none'" class="w-10 h-6 object-contain shrink-0" />`
-            : `<div class="w-8 h-8 rounded-lg bg-[#232325] flex items-center justify-center text-xs font-semibold text-[#a1a1a6] shrink-0"></div>`;
+        const posterUrl = safeImgSrc(it.poster);
+        const iconUrl = safeImgSrc(it.icon);
+        const thumb = posterUrl
+          ? `<img src="${posterUrl}" onerror="this.style.display='none'" alt="" class="w-8 h-11 rounded object-cover shrink-0 bg-[#232325]" />`
+          : iconUrl
+            ? `<img src="${iconUrl}" onerror="this.style.display='none'" alt="" class="w-10 h-6 object-contain shrink-0" />`
+            : `<div class="w-8 h-8 rounded-lg bg-[#232325] flex items-center justify-center text-xs font-semibold text-[#a1a1a6] shrink-0">${uiIcon('search')}</div>`;
         return `${header}
           <button type="button" onclick="executeCommandPaletteItem(${idx})" onmouseenter="state.cmdSelectedIdx=${idx}"
             class="w-full text-left px-2.5 py-2 rounded-xl flex items-center gap-3 transition ${selected ? 'bg-[#232325] border border-white/[0.08]' : 'hover:bg-white/5 border border-transparent'}">
             ${thumb}
             <div class="min-w-0 flex-1">
-              <div class="text-xs sm:text-sm font-medium text-white truncate">${it.title}</div>
-              <div class="text-[11px] text-[#85858b] truncate">${it.subtitle}</div>
+              <div class="text-xs sm:text-sm font-medium text-white truncate">${escapeHtml(it.title || '')}</div>
+              <div class="text-[11px] text-[#85858b] truncate">${escapeHtml(it.subtitle || '')}</div>
             </div>
-            <span class="px-2 py-0.5 rounded text-[9px] font-semibold  shrink-0 ${it.badgeClass || 'bg-slate-700 text-[#ededed]'}">${it.badge}</span>
+            <span class="px-2 py-0.5 rounded text-[9px] font-semibold shrink-0 ${it.badgeClass || 'bg-slate-700 text-[#ededed]'}">${escapeHtml(it.badge || '')}</span>
           </button>`;
       }).join('');
     }
@@ -2243,7 +2291,8 @@
       const safeNet = escapeHtml(String(item.network || 'FUBU').slice(0, 16));
       const safeTitle = escapeHtml(String(item.title || '').slice(0, 22));
       const svgFallback = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="100%" height="100%" fill="#0f1221"/><text x="50%" y="48%" fill="#06b6d4" font-family="sans-serif" font-weight="900" font-size="22" text-anchor="middle">${safeNet}</text><text x="50%" y="56%" fill="#ffffff" font-family="sans-serif" font-weight="700" font-size="16" text-anchor="middle">${safeTitle}</text></svg>`)}`;
-      const srcUrl = escapeHtml(item.poster || item.backdrop || svgFallback);
+      const rawPoster = safeImgSrc(item.poster) || safeImgSrc(item.backdrop) || svgFallback;
+      const srcUrl = escapeHtml(rawPoster);
       return `<img src="${srcUrl}" onerror="this.onerror=null;this.src='${svgFallback.replace(/'/g, '%27')}'" alt="${escapeHtml(item.title || '')}" class="w-full h-full object-cover" loading="lazy" />`;
     }
 
@@ -2329,8 +2378,8 @@
       if (!catsEl || !listEl) return;
       const cats = ['All', ...new Set(state.channels.map(c =>c.category))];
       catsEl.innerHTML = cats.map(c => `
-        <button onclick="state.miniGuideCat='${c}';renderMiniGuide()"
-          class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${state.miniGuideCat === c ? 'btn-primary' : 'bg-[#232325] hover:bg-[#232325] text-[#a1a1a6]'}">${c}</button>
+        <button onclick="state.miniGuideCat='${escapeHtml(c).replace(/'/g, '&#39;')}';renderMiniGuide()"
+          class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${state.miniGuideCat === c ? 'btn-primary' : 'bg-[#232325] hover:bg-[#232325] text-[#a1a1a6]'}">${escapeHtml(c)}</button>
       `).join('');
 
       const filtered = state.miniGuideCat === 'All'
@@ -2341,20 +2390,24 @@
         const globalIdx = state.channels.findIndex(x =>x.slug === ch.slug);
         const isCurrent = state.currentStream?.channelIndex === globalIdx;
         const epgInfo = state.epg[ch.slug] || { now: `${ch.name} Live`, next: `${ch.name} Up Next`, progressPct: 40, remainingMins: 30 };
+        const safeLogo = safeImgSrc(ch.logo);
+        const safeName = escapeHtml(ch.name || '');
+        const pct = Math.max(0, Math.min(100, Number(epgInfo.progressPct) || 0));
+        const remMins = Math.max(0, Number(epgInfo.remainingMins) || 0);
         return `
         <button onclick="playChannelByIndex(${globalIdx}); toggleMiniGuide(false);"
           class="w-full text-left p-2.5 rounded-xl border transition flex items-center gap-3 ${isCurrent ? 'bg-[#232325] border-white/[0.08]' : 'bg-[#19191b]/90 border-white/10 hover:border-white/[0.08]'}">
-          <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="w-12 h-7 object-contain shrink-0" />
+          ${safeLogo ? `<img src="${escapeHtml(safeLogo)}" onerror="this.style.display='none'" alt="${safeName}" class="w-12 h-7 object-contain shrink-0" />` : ''}
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-white truncate">${ch.name}</span>
-              <span class="text-[10px] font-mono text-[#a1a1a6] shrink-0">${epgInfo.remainingMins}m left</span>
+              <span class="text-xs font-semibold text-white truncate">${safeName}</span>
+              <span class="text-[10px] font-mono text-[#a1a1a6] shrink-0">${remMins}m left</span>
             </div>
-            <div class="text-[11px] text-emerald-300 font-semibold truncate">${epgInfo.now}</div>
+            <div class="text-[11px] text-emerald-300 font-semibold truncate">${escapeHtml(epgInfo.now || '')}</div>
             <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden">
-              <div class="h-full btn-primary" style="width:${epgInfo.progressPct}%"></div>
+              <div class="h-full btn-primary" style="width:${pct}%"></div>
             </div>
-            <div class="text-[10px] text-[#85858b] truncate">Next: ${epgInfo.next}</div>
+            <div class="text-[10px] text-[#85858b] truncate">Next: ${escapeHtml(epgInfo.next || '')}</div>
           </div>
         </button>`;
       }).join('');
@@ -4221,9 +4274,12 @@
           showToast('Could not read sync link data.', 3000);
         }
       } else if (hash.startsWith('#pair=')) {
-        const code = hash.slice(6).replace(/\D/g, '').slice(0, 4);
+        const rawPair = hash.slice(6);
+        const [rawCode, rawToken = ''] = rawPair.split(':');
+        const code = String(rawCode || '').replace(/\D/g, '').slice(0, 4);
+        const token = String(rawToken || '').replace(/[^a-f0-9]/gi, '').slice(0, 40);
         if (/^\d{4}$/.test(code)) {
-          connectPhoneRemote(code);
+          connectPhoneRemote(code, token);
           history.replaceState(null, '', window.location.pathname + window.location.search);
           toggleTvCastModal(true, 'remote');
         }
@@ -4526,7 +4582,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.3)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.4)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -5903,7 +5959,7 @@
         searchDropdown.classList.remove('hidden');
         const total = matchedChannels.length + matchedSports.length + allVod.length;
         if (!total) {
-          searchDropdown.innerHTML = `<div class="p-3 text-xs text-[#85858b] text-center">No matches for "${q.replace(/</g, '&lt;')}"</div>`;
+          searchDropdown.innerHTML = `<div class="p-3 text-xs text-[#85858b] text-center">No matches for "${escapeHtml(q)}"</div>`;
           return;
         }
         let html = '';
@@ -5912,13 +5968,16 @@
           html += matchedChannels.slice(0, 3).map(ch => {
             const idx = state.channels.findIndex(x =>x.slug === ch.slug);
             const epg = state.epg[ch.slug];
+            const safeLogo = safeImgSrc(ch.logo);
+            const safeName = escapeHtml(ch.name || '');
+            const safeSub = epg ? `On Now: ${escapeHtml(epg.now || '')}` : `${escapeHtml(ch.category || '')} • CH ${escapeHtml(String(ch.id || ''))}`;
             return `
             <div onclick="searchDropdown.classList.add('hidden'); playChannelByIndex(${idx})"
               class="p-2.5 hover:bg-[#232325] cursor-pointer flex items-center gap-3 border-b border-white/5">
-              <img src="${ch.logo}" onerror="this.style.display='none'" alt="${ch.name}" class="w-10 h-6 object-contain shrink-0" />
+              ${safeLogo ? `<img src="${escapeHtml(safeLogo)}" onerror="this.style.display='none'" alt="${safeName}" class="w-10 h-6 object-contain shrink-0" />` : ''}
               <div class="min-w-0 flex-1">
-                <div class="text-xs font-medium text-white truncate">${ch.name}</div>
-                <div class="text-[11px] text-emerald-300 truncate">${epg ? `On Now: ${epg.now}` : `${ch.category} • CH ${ch.id}`}</div>
+                <div class="text-xs font-medium text-white truncate">${safeName}</div>
+                <div class="text-[11px] text-emerald-300 truncate">${safeSub}</div>
               </div>
               <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-medium text-[9px] shrink-0">LIVE</span>
             </div>`;
@@ -5932,8 +5991,8 @@
             <div onclick="searchDropdown.classList.add('hidden'); playSportsByIndex(${idx})"
               class="p-2.5 hover:bg-[#232325] cursor-pointer flex items-center justify-between gap-2 border-b border-white/5">
               <div class="min-w-0 flex-1">
-                <div class="text-xs font-medium text-white truncate">${ev.title}</div>
-                <div class="text-[11px] text-[#a1a1a6] truncate">${ev.sport} • ${ev.network || 'ESPN'} • ${ev.score || ev.time}</div>
+                <div class="text-xs font-medium text-white truncate">${escapeHtml(ev.title || '')}</div>
+                <div class="text-[11px] text-[#a1a1a6] truncate">${escapeHtml(ev.sport || '')} • ${escapeHtml(ev.network || 'ESPN')} • ${escapeHtml(ev.score || ev.time || '')}</div>
               </div>
               <span class="px-1.5 py-0.5 rounded ${ev.isLive ? 'bg-rose-500/25 text-rose-300' : 'bg-[#232325] text-[#a1a1a6]'} font-medium text-[9px] shrink-0">${ev.isLive ? 'LIVE' : 'GAME'}</span>
             </div>`;
@@ -5944,14 +6003,14 @@
           html += allVod.slice(0, 5).map(item => {
             const itemId = registerItem(item);
             return `
-            <div onclick="searchDropdown.classList.add('hidden'); openDetailsById('${itemId}')"
+            <div onclick="searchDropdown.classList.add('hidden'); openDetailsById('${escapeHtml(itemId)}')"
               class="p-2.5 hover:bg-[#232325] cursor-pointer flex items-center gap-3 border-b border-white/5">
               <div class="w-9 h-12 rounded overflow-hidden shrink-0 bg-[#232325]">${posterImg(item)}</div>
               <div class="min-w-0 flex-1">
-                <div class="text-xs font-medium text-white truncate">${item.title}</div>
+                <div class="text-xs font-medium text-white truncate">${escapeHtml(item.title || '')}</div>
                 <div class="text-[11px] text-[#85858b] flex items-center gap-1.5">
                   <span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] font-medium text-[9px]">${item.type === 'tv' ? 'TV SERIES' : 'MOVIE'}</span>
-                  <span>${item.year} • ${item.network || 'TV'}</span>
+                  <span>${escapeHtml(String(item.year || ''))} • ${escapeHtml(item.network || 'TV')}</span>
                 </div>
               </div>
             </div>`;
