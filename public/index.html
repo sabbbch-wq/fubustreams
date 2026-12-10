@@ -5750,7 +5750,7 @@
         <div id="sportsMatchupBanner" class="absolute inset-0 overflow-hidden pointer-events-none select-none"
           style="background: radial-gradient(circle at 18% 35%, ${cA}66 0%, transparent 56%), radial-gradient(circle at 82% 35%, ${cH}66 0%, transparent 56%), linear-gradient(120deg, ${cA}30 0%, #111113 48%, ${cH}30 100%);">
           <div class="absolute inset-0 opacity-[0.07]" style="background-image: linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px); background-size: 48px 48px;"></div>
-          <div class="absolute right-4 sm:right-10 top-5 sm:top-8 bottom-16 sm:bottom-10 flex items-center gap-3 sm:gap-7">
+          <div class="hidden sm:flex absolute right-10 top-8 bottom-10 items-center gap-7">
             <div class="flex flex-col items-center gap-1.5">
               <div class="relative w-16 h-16 sm:w-28 sm:h-28 flex items-center justify-center">
                 ${awayHead ? `<img src="${escapeHtml(awayHead)}" onerror="this.style.display='none'" alt="${escapeHtml(ev?.awayLeaderName || awayAbbr)}" class="hidden md:block absolute -left-10 bottom-0 w-24 h-24 object-contain opacity-80 drop-shadow-2xl" />` : ''}
@@ -5788,6 +5788,26 @@
 
           <div class="relative z-10 w-full flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div class="max-w-2xl space-y-2.5">
+              ${(!hero?.isVod && hero?.sportsEvent) ? (() => {
+                const ev = hero.sportsEvent;
+                const aLogo = safeImgSrc(ev.awayLogo);
+                const hLogo = safeImgSrc(ev.homeLogo);
+                const aAbbr = escapeHtml(ev.awayAbbr || String(ev.awayTeam || 'AWY').slice(0, 3).toUpperCase());
+                const hAbbr = escapeHtml(ev.homeAbbr || String(ev.homeTeam || 'HOM').slice(0, 3).toUpperCase());
+                const mid = ev.isLive ? `${escapeHtml(String(ev.awayScore ?? 0))} – ${escapeHtml(String(ev.homeScore ?? 0))}` : 'VS';
+                return `
+                  <div id="mobileSportsMatchupRow" class="flex sm:hidden items-center gap-2.5 pb-1">
+                    <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-black/55 border border-white/10">
+                      ${aLogo ? `<img src="${escapeHtml(aLogo)}" onerror="this.style.display='none'" alt="${aAbbr}" class="w-6 h-6 object-contain" />` : ''}
+                      <span class="text-xs font-mono font-semibold text-white">${aAbbr}</span>
+                    </div>
+                    <span class="text-[11px] font-mono font-semibold text-[#a1a1a6]">${mid}</span>
+                    <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-black/55 border border-white/10">
+                      ${hLogo ? `<img src="${escapeHtml(hLogo)}" onerror="this.style.display='none'" alt="${hAbbr}" class="w-6 h-6 object-contain" />` : ''}
+                      <span class="text-xs font-mono font-semibold text-white">${hAbbr}</span>
+                    </div>
+                  </div>`;
+              })() : ''}
               <div class="flex flex-wrap items-center gap-2">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0f0f10]/85 border border-white/[0.12] text-[#ededed] text-xs font-medium">
                   ${!hero?.isVod ? '<span class="on-air-dot"></span>' : ''}
