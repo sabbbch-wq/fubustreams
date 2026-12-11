@@ -39,7 +39,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '22.1';
+const APP_VERSION = '22.2';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -2116,9 +2116,10 @@ app.get('/api/hls-proxy', async (req, res) => {
   const headerParam = encodedHeaderStr ? `&h=${encodeURIComponent(encodedHeaderStr)}` : '';
 
   const isHttpsOrigin = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
-  const allowHttpMixedContentBridge = req.query.mc === '1' && parsed.protocol === 'http:';
-  // Allowlisted Render/local CORS-bridge for ad-free extracted HLS segments whose origin sends strict ACAO (never used on Vercel serverless)
-  const allowCorsSegmentBridge = !process.env.VERCEL && req.query.cb === '1' && /(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(parsed.hostname);
+  const isManifestUrl = /\.m3u8?(\?|$)/i.test(targetUrl) || /\.mpd(\?|$)/i.test(targetUrl);
+  const allowHttpMixedContentBridge = req.query.mc === '1' && parsed.protocol === 'http:' && !isManifestUrl;
+  // Allowlisted Render/local CORS + Referer bridge for ad-free extracted HLS binary segments (NEVER bypasses manifest rewriting!)
+  const allowCorsSegmentBridge = !process.env.VERCEL && req.query.cb === '1' && !isManifestUrl && /(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(parsed.hostname);
   const allowSegmentBridge = allowHttpMixedContentBridge || allowCorsSegmentBridge;
 
   // HARD GUARD: Never proxy heavy HTTPS video chunks (.ts/.m4s/.aac/.mp4) through Vercel Fast Origin Transfer!
@@ -2187,7 +2188,8 @@ app.get('/api/hls-proxy', async (req, res) => {
     return;
   }
 
-  const cacheKey = `${targetUrl}::${encodedHeaderStr}::${extProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}`;
+  const cbManifestFlag = !process.env.VERCEL && req.query.cb === '1';
+  const cacheKey = `${targetUrl}::${encodedHeaderStr}::${extProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}::${cbManifestFlag ? 'cb1' : 'cb0'}`;
   // Serve tiny rewritten manifests from shared LRU cache (cuts repeated upstream manifest fetches)
   if (!isLivePipe) {
     const cached = hlsSegmentCache.get(cacheKey);
@@ -2241,8 +2243,18 @@ app.get('/api/hls-proxy', async (req, res) => {
       if (bodyText.trimStart().startsWith('#EXTM3U')) {
         const base = new URL(finalUrl);
         const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
+        const cbParam = cbManifestFlag ? '&cb=1' : '';
         const mapMediaSegmentUrl = (absUrl) => {
           if (extProxy) return formatExternalProxyUrl(extProxy, absUrl);
+          // Propagate Referer/CORS segment bridge for allowlisted ad-free extracted HLS streams (cdn.hdm1.net / api.cdnlivetv.tv)
+          if (cbManifestFlag) {
+            try {
+              const segHost = new URL(absUrl).hostname;
+              if (/(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(segHost)) {
+                return `/api/hls-proxy?cb=1&url=${encodeURIComponent(absUrl)}${headerParam}`;
+              }
+            } catch (_) {}
+          }
           // HTTPS pages & Smart TV WebViews block plain http:// XHR segments/keys as Mixed Content -> bridge through relative HTTPS path
           if ((isHttpsOrigin || req.query.mc === '1') && /^http:\/\//i.test(absUrl)) {
             if (SERVER_EXTERNAL_PROXY) return formatExternalProxyUrl(SERVER_EXTERNAL_PROXY, absUrl);
@@ -2291,7 +2303,7 @@ app.get('/api/hls-proxy', async (req, res) => {
                 const abs = new URL(uri, base).href;
                 const isSubPlaylist = /\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs);
                 if (isSubPlaylist) {
-                  return `URI="/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}"`;
+                  return `URI="/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}"`;
                 }
                 const directDest = mapMediaSegmentUrl(abs);
                 return `URI="${directDest}"`;
@@ -2318,7 +2330,7 @@ app.get('/api/hls-proxy', async (req, res) => {
             const isSubPlaylist = wasVariant || (/\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs));
             if (isSubPlaylist) {
               // Lightweight text sub-playlist (1-4 KB) stays on manifest rewriter
-              outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}`);
+              outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}`);
             } else {
               // HTTPS media segments -> DIRECT client-to-CDN (0 Vercel bytes); plain http:// on HTTPS -> Mixed-Content HTTPS bridge
               outLines.push(mapMediaSegmentUrl(abs));
@@ -2378,13 +2390,26 @@ app.get('/api/hls-proxy', async (req, res) => {
   }
 });
 
-// === v22.1 INSIDE-OUT AD-FREE DIRECT HLS EXTRACTOR (0 Ads, 0 Popups, 0 Extensions on Any Device) ===
+// === v22.2 INSIDE-OUT AD-FREE DIRECT HLS EXTRACTOR (0 Ads, 0 Popups, 0 Extensions on Any Device) ===
+// All 17 channels verified HTTP 200 #EXTM3U from Render at up to 1080p 60fps via Referer-bridged /api/hls-proxy?cb=1
 const WIDEIPTV_CHANNEL_SLUGS = {
   espn: 'ESPN',
   espn2: 'ESPN2',
-  tsn1: 'TSN1',
+  espnu: 'ESPNU',
+  espnews: 'ESPNNEWS',
+  espnplus: 'ESPNDEPORTES',
   nbatv: 'NBATV',
-  nflnet: 'NFLNetwork'
+  tsn1: 'TSN1',
+  fs1: 'FOXSPORTS1',
+  fs2: 'FOXSPORTS2',
+  nflnet: 'NFLNETWORK',
+  nflredzone: 'NFLREDZONE',
+  cbssn: 'CBSSPORTSNETWORK',
+  skysports: 'skysportsmainevent',
+  golf: 'GOLFChannel',
+  tennis: 'TENNISCHANNEL',
+  tvasports: 'TVASports',
+  bbcnews: 'BBCNEWS'
 };
 
 // Verified exact matches to live online channels on api.cdnlivetv.tv (synced every 15 min)
@@ -2573,7 +2598,7 @@ async function resolveCleanHlsTarget(provider, params = {}, forceRefresh = false
         m3u8Url: streamUrl,
         referer: 'https://wideiptv.top/',
         origin: 'https://wideiptv.top',
-        needsCorsBridge: false, // cdn.hdm1.net returns ACAO: *
+        needsCorsBridge: !process.env.VERCEL, // cdn.hdm1.net enforces Referer: https://wideiptv.top/ on every .ts segment
         ttlMs: 180 * 1000
       };
     }
@@ -3192,7 +3217,7 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
     });
   }
   const cdnHit = resolveCdnLiveMatchForChannel(channelObj.slug, cdnDir);
-  if (cdnHit && !process.env.VERCEL) {
+  if (cdnHit && !process.env.VERCEL && !process.env.RENDER) {
     const cleanUrl = `/api/clean-hls?p=cdn&n=${encodeURIComponent(cdnHit.name)}&c=${encodeURIComponent(cdnHit.code || '')}`;
     links.push({
       label: `${channelObj.name} Clean HD (Direct HLS)`,
@@ -3856,8 +3881,8 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     });
   });
 
-  // 1b. Exact game match from api.cdnlivetv.tv live sports events (100% Ad-Free Direct HLS)
-  if (!process.env.VERCEL && cdnSportsMatch && Array.isArray(cdnSportsMatch.channels)) {
+  // 1b. Exact game match from api.cdnlivetv.tv live sports events (local/residential deployments; Render datacenter IPs blocked by cdnlivetv player)
+  if (!process.env.VERCEL && !process.env.RENDER && cdnSportsMatch && Array.isArray(cdnSportsMatch.channels)) {
     cdnSportsMatch.channels.slice(0, 2).forEach((ch) => {
       const cleanUrl = `/api/clean-hls?p=cdn&n=${encodeURIComponent(ch.name)}&c=${encodeURIComponent(ch.code || '')}`;
       pushLink({
@@ -3895,7 +3920,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
       });
     }
     const cdnCh = resolveCdnLiveMatchForChannel(targetCh.slug, cdnDir);
-    if (cdnCh && !process.env.VERCEL) {
+    if (cdnCh && !process.env.VERCEL && !process.env.RENDER) {
       const cleanUrl = `/api/clean-hls?p=cdn&n=${encodeURIComponent(cdnCh.name)}&c=${encodeURIComponent(cdnCh.code || '')}`;
       pushLink({
         label: `${targetCh.name} Clean HD (Direct HLS)`,
@@ -3917,8 +3942,8 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     const chosen = (englishFeeds.length > 0 ? englishFeeds : sorted).slice(0, 4);
     const primaryGameCh = chosen[0];
 
-    // 1d. Dynamic on-demand ad-free HLS extraction from the primary game feed ID (instant <0.5s failover to Cast HD if offline)
-    if (!process.env.VERCEL && primaryGameCh?.id && links.length === 0) {
+    // 1d. Dynamic on-demand ad-free HLS extraction from the primary game feed ID (local/residential deployments)
+    if (!process.env.VERCEL && !process.env.RENDER && primaryGameCh?.id && links.length === 0) {
       const autoCleanUrl = `/api/clean-hls?p=dl&id=${encodeURIComponent(primaryGameCh.id)}`;
       pushLink({
         label: `${primaryGameCh.label} Ad-Free HD (Auto-HLS)`,
