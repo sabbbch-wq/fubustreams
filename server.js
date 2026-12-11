@@ -39,7 +39,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '22.3';
+const APP_VERSION = '22.4';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -1261,35 +1261,123 @@ const VERIFIED_CHANNELS = [
     verifiedHls: []
   },
 
-  // Canadian & French-Canadian
+  // Montreal & Quebec Channels (14 total with RDS/TVA Sports + 10 newly added Montreal/Quebec networks)
   {
-    id: '839', slug: 'rds', name: 'RDS', category: 'Canada',
+    id: '839', slug: 'rds', name: 'RDS', category: 'Quebec',
     badge: 'RDS', color: '#b91c1c', accent: '#1e3a8a',
     aliases: ['rds ca', 'rds'],
     m3uKeys: ['rds ca', 'rds'],
     verifiedHls: []
   },
   {
-    id: '840', slug: 'rds2', name: 'RDS 2', category: 'Canada',
+    id: '840', slug: 'rds2', name: 'RDS 2', category: 'Quebec',
     badge: 'RDS 2', color: '#991b1b', accent: '#0284c7',
     aliases: ['rds 2 ca', 'rds 2', 'rds2'],
     m3uKeys: ['rds 2'],
     verifiedHls: []
   },
   {
-    id: '833', slug: 'tvasports', name: 'TVA Sports', category: 'Canada',
+    id: '841', slug: 'rdsinfo', name: 'RDS Info', category: 'Quebec',
+    badge: 'RDS INFO', color: '#b91c1c', accent: '#38bdf8',
+    aliases: ['rds info ca', 'rds info'],
+    m3uKeys: ['rds info'],
+    verifiedHls: []
+  },
+  {
+    id: '833', slug: 'tvasports', name: 'TVA Sports', category: 'Quebec',
     badge: 'TVA SP', color: '#0369a1', accent: '#38bdf8',
     aliases: ['tva sports', 'tva sports 1'],
     m3uKeys: ['tva sports'],
     verifiedHls: []
   },
   {
-    id: '834', slug: 'tvasports2', name: 'TVA Sports 2', category: 'Canada',
+    id: '834', slug: 'tvasports2', name: 'TVA Sports 2', category: 'Quebec',
     badge: 'TVA SP 2', color: '#075985', accent: '#06b6d4',
     aliases: ['tva sports 2'],
     m3uKeys: ['tva sports 2'],
     verifiedHls: []
   },
+  {
+    id: '', slug: 'icitele', name: 'ICI Télé Montréal', category: 'Quebec',
+    badge: 'ICI TÉLÉ', color: '#dc2626', accent: '#f97316',
+    aliases: ['ici radio-canada tele', 'ici tele montreal', 'radio-canada', 'cbft'],
+    m3uKeys: [],
+    verifiedHls: [
+      { label: 'ICI Télé Montréal 1080p (Direct HLS)', url: 'https://rcavlive-dai.akamaized.net/hls/live/696614/cancbftprem/master.m3u8', exactNetwork: true },
+      { label: 'ICI Radio-Canada Montréal (Backup HLS)', url: 'https://rcavlive.akamaized.net/hls/live/696615/xcancbft/master.m3u8', exactNetwork: true }
+    ]
+  },
+  {
+    id: '', slug: 'icirdi', name: 'ICI RDI', category: 'Quebec',
+    badge: 'ICI RDI', color: '#b91c1c', accent: '#ef4444',
+    aliases: ['ici rdi', 'rdi', 'radio-canada rdi'],
+    m3uKeys: [],
+    verifiedHls: [
+      { label: 'ICI RDI 720p (Direct HLS)', url: 'https://rcavlive.akamaized.net/hls/live/704025/xcanrdi/master.m3u8', exactNetwork: true },
+      { label: 'ICI RDI Canada (Direct CDN HLS)', url: 'https://rcavlive.akamaized.net/hls/live/704026/canrdi/master.m3u8', exactNetwork: true, directCdn: true }
+    ]
+  },
+  {
+    id: '', slug: 'tva', name: 'TVA Montréal', category: 'Quebec',
+    badge: 'TVA', color: '#0284c7', accent: '#38bdf8',
+    aliases: ['tva montreal', 'tva quebec', 'tva cftm', 'tva'],
+    m3uKeys: [],
+    verifiedHls: [
+      { label: 'TVA Montréal HD (Direct CDN HLS)', url: 'https://tvalive-dai01.akamaized.net/Content/HLS/Live/channel(575b93c5-be31-ee34-6285-14620fd14048)/index.m3u8', exactNetwork: true, directCdn: true }
+    ]
+  },
+  {
+    id: '', slug: 'lcn', name: 'LCN (TVA Nouvelles)', category: 'Quebec',
+    badge: 'LCN', color: '#1d4ed8', accent: '#60a5fa',
+    aliases: ['lcn', 'tva nouvelles', 'lcn quebec'],
+    m3uKeys: [],
+    verifiedHls: [
+      { label: 'LCN Nouvelles HD (Direct CDN HLS)', url: 'https://tvalive.akamaized.net/hls/live/2014213/tvan01/tvan01.m3u8', exactNetwork: true, directCdn: true }
+    ]
+  },
+  {
+    id: '835', slug: 'noovo', name: 'Noovo', category: 'Quebec',
+    badge: 'NOOVO', color: '#18181b', accent: '#a855f7',
+    aliases: ['noovo ca', 'noovo', 'noovo montreal', 'cfjp'],
+    m3uKeys: [],
+    verifiedHls: []
+  },
+  {
+    id: '836', slug: 'globalmontreal', name: 'Global Montreal', category: 'Quebec',
+    badge: 'GLOBAL MTL', color: '#dc2626', accent: '#fb7185',
+    aliases: ['global montreal', 'global news montreal', 'global ca', 'ckmi'],
+    m3uKeys: [],
+    verifiedHls: [
+      { label: 'Global News Montreal HD (Direct HLS)', url: 'https://live.corusdigitaldev.com/groupd/live/49a91e7f-1023-430f-8d66-561055f3d0f7/live.isml/.m3u8', exactNetwork: true }
+    ]
+  },
+  {
+    id: '831', slug: 'citytv', name: 'Citytv Montreal', category: 'Quebec',
+    badge: 'CITYTV MTL', color: '#0369a1', accent: '#f97316',
+    aliases: ['citytv', 'citytv montreal', 'citytv ca', 'cjnt'],
+    m3uKeys: [],
+    verifiedHls: []
+  },
+  {
+    id: '', slug: 'savoirmedia', name: 'Savoir média', category: 'Quebec',
+    badge: 'SAVOIR', color: '#0f766e', accent: '#2dd4bf',
+    aliases: ['savoir media', 'savoir média', 'canal savoir', 'cftu'],
+    m3uKeys: [],
+    verifiedHls: [
+      { label: 'Savoir média Montréal (Direct HLS)', url: 'https://hls.savoir.media/live/stream.m3u8', exactNetwork: true }
+    ]
+  },
+  {
+    id: '', slug: 'icimontreal', name: 'ICI Montréal', category: 'Quebec',
+    badge: 'ICI MTL', color: '#0284c7', accent: '#22c55e',
+    aliases: ['ici montreal', 'ici television montreal', 'cfhd'],
+    m3uKeys: [],
+    verifiedHls: [
+      { label: 'ICI Télévision Montréal HD (Direct HLS)', url: 'https://amdici.akamaized.net/hls/live/873426/ICI-Live-Stream/master.m3u8', exactNetwork: true }
+    ]
+  },
+
+  // Canadian National
   {
     id: '832', slug: 'cbc', name: 'CBC Canada', category: 'Canada',
     badge: 'CBC', color: '#dc2626', accent: '#f97316',
@@ -1708,8 +1796,29 @@ const { isBlockedPrivateHost } = extractors;
 
 // Crisp local vector logos so zero Wikimedia 429/404 errors ever occur
 app.get('/api/logo/:slug.svg', (req, res) => {
-  const ch = VERIFIED_CHANNELS.find(c => c.slug === req.params.slug);
-  const label = (ch?.badge || req.params.slug || 'TV').slice(0, 10).toUpperCase();
+  const slug = String(req.params.slug || '');
+  const bespokeWordmarks = {
+    noovo: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="56" viewBox="0 0 160 56">
+      <text x="76" y="40" fill="#ffffff" font-family="Inter,system-ui,-apple-system,sans-serif" font-weight="900" font-size="38" letter-spacing="-1.5" text-anchor="middle">noovo</text>
+      <circle cx="141" cy="36" r="5" fill="#c084fc"/>
+    </svg>`,
+    savoirmedia: `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="56" viewBox="0 0 180 56">
+      <text x="90" y="27" fill="#ffffff" font-family="Inter,system-ui,-apple-system,sans-serif" font-weight="900" font-size="22" letter-spacing="2.2" text-anchor="middle">SAVOIR</text>
+      <text x="90" y="45" fill="#2dd4bf" font-family="Inter,system-ui,-apple-system,sans-serif" font-weight="700" font-size="14" letter-spacing="3.5" text-anchor="middle">média</text>
+    </svg>`,
+    icimontreal: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="56" viewBox="0 0 160 56">
+      <rect x="26" y="7" width="108" height="27" rx="6" fill="#0284c7"/>
+      <text x="80" y="27" fill="#ffffff" font-family="Inter,system-ui,-apple-system,sans-serif" font-weight="900" font-size="21" letter-spacing="3" text-anchor="middle">ICI</text>
+      <text x="80" y="48" fill="#e5e7eb" font-family="Inter,system-ui,-apple-system,sans-serif" font-weight="700" font-size="11" letter-spacing="2.4" text-anchor="middle">MONTRÉAL</text>
+    </svg>`
+  };
+  if (bespokeWordmarks[slug]) {
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
+    return res.send(bespokeWordmarks[slug]);
+  }
+  const ch = VERIFIED_CHANNELS.find(c => c.slug === slug);
+  const label = (ch?.badge || slug || 'TV').slice(0, 10).toUpperCase();
   const c1 = ch?.color || '#312e81';
   const c2 = ch?.accent || '#06b6d4';
   const fontSize = label.length > 7 ? 13 : label.length > 5 ? 16 : 20;
@@ -3117,7 +3226,7 @@ function findMatchingHlsList(channelObj, hlsMap) {
   for (const item of channelObj.verifiedHls || []) {
     if (!seen.has(item.url)) {
       seen.add(item.url);
-      found.push({ label: item.label, url: item.url, exactNetwork: Boolean(item.exactNetwork) });
+      found.push({ label: item.label, url: item.url, exactNetwork: Boolean(item.exactNetwork), directCdn: Boolean(item.directCdn) });
     }
   }
 
@@ -3183,19 +3292,20 @@ app.get('/api/stream-frame', async (req, res) => {
 function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdnDir = null) {
   const links = [];
   const rankedHls = rankHlsItemsByHealth(hlsItems);
-  const proxiedHlsUrls = rankedHls.map(h => `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
+  const targetHlsUrls = rankedHls.map(h => h.directCdn ? h.url : `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
 
-  // 1. Direct verified/community HLS sources routed through /api/hls-proxy (AD-FREE!)
+  // 1. Direct verified/community HLS sources (proxied or CORS-open direct CDN for Canadian geo-native feeds)
   rankedHls.forEach((hlsItem, idx) => {
-    const proxiedUrl = proxiedHlsUrls[idx];
-    const fallbackChain = proxiedHlsUrls.filter((_, fi) => fi !== idx).join('|');
+    const streamUrl = targetHlsUrls[idx];
+    const fallbackChain = targetHlsUrls.filter((_, fi) => fi !== idx).join('|');
     links.push({
       label: hlsItem.label || (idx === 0 ? 'Direct HLS (HD)' : `HLS Backup ${idx + 1}`),
-      url: proxiedUrl,
+      url: streamUrl,
       rawUrl: hlsItem.url,
-      iframeUrl: `/api/hls-player?src=${encodeURIComponent(proxiedUrl)}${fallbackChain ? `&fallbacks=${encodeURIComponent(fallbackChain)}` : ''}`,
+      iframeUrl: `/api/hls-player?src=${encodeURIComponent(streamUrl)}${fallbackChain ? `&fallbacks=${encodeURIComponent(fallbackChain)}` : ''}`,
       directUrl: hlsItem.url,
       isHls: true,
+      directCdn: Boolean(hlsItem.directCdn),
       sourceType: 'hls',
       health: hlsItem.health || { status: 'ready', latencyMs: null }
     });
@@ -3338,8 +3448,15 @@ const REAL_CHANNEL_LOGOS = {
   'spectrum-la': 'countries/united-states/spectrum-sportsnet-us.png',
   rds: 'countries/canada/rds-ca.png',
   rds2: 'countries/canada/rds-2-ca.png',
+  rdsinfo: 'countries/canada/rds-info-ca.png',
   tvasports: 'countries/canada/tva-sports-ca.png',
   tvasports2: 'countries/canada/tva-sports-2-ca.png',
+  icitele: 'countries/canada/ici-tele-ca.png',
+  icirdi: 'countries/canada/ici-rdi-ca.png',
+  tva: 'countries/canada/tva-ca.png',
+  lcn: 'countries/canada/lcn-ca.png',
+  globalmontreal: 'countries/canada/global-montreal-ca.png',
+  citytv: 'countries/canada/city-tv-ca.png',
   cbc: 'countries/canada/cbc-ca.png',
   ctv: 'countries/canada/ctv-ca.png',
   msnbc: 'countries/united-states/msnbc-hz-us.png',
@@ -5130,6 +5247,66 @@ const EPG_DAYPARTS = {
     morning: ['Fox & Friends', 'America’s Newsroom', 'The Faulkner Focus'],
     afternoon: ['Outnumbered', 'America Reports', 'The Five'],
     primetime: ['Special Report', 'Jesse Watters Primetime', 'Hannity', 'Fox News @ Night']
+  },
+  icitele: {
+    overnight: ['Le Téléjournal Montréal (Reprise)', 'Cinéma ICI Télé', 'ICI RDI en direct'],
+    morning: ['ICI RDI Matin', 'Médium large / Matinée', 'Le Téléjournal Midi'],
+    afternoon: ['ICI Télé Après-midi', 'La semaine verte / Enquête', 'Le Téléjournal 18 h'],
+    primetime: ['STAT', 'Indéfendable / Infoman', 'Tout le monde en parle', 'Le Téléjournal 22 h']
+  },
+  icirdi: {
+    overnight: ['Le Téléjournal (Reprise)', 'RDI Nuit en continu', '24•60 (Reprise)'],
+    morning: ['RDI Matin', 'RDI Matin Week-end', 'Mordus de politique'],
+    afternoon: ['RDI Direct', '24•60 en direct', 'Zone Info'],
+    primetime: ['Le Téléjournal avec Céline Galipeau', '24•60', 'Les coulisses du pouvoir']
+  },
+  tva: {
+    overnight: ['TVA Nouvelles Nuit', 'Cinéma TVA', 'Salut Bonjour (Reprise)'],
+    morning: ['Salut Bonjour', 'Ça finit bien la semaine', 'TVA Nouvelles Midi'],
+    afternoon: ['TVA Après-midi', 'La Poule aux œufs d’or', 'TVA Nouvelles 17 h'],
+    primetime: ['Indéfendable', 'Chanteurs masqués / La Voix', 'TVA Nouvelles 22 h']
+  },
+  lcn: {
+    overnight: ['LCN Nuit en continu', 'La Joute (Reprise)', 'TVA Nouvelles (Reprise)'],
+    morning: ['LCN Matin', 'Mario Dumont en direct', 'Le Bilan (Reprise)'],
+    afternoon: ['LCN Maintenant', 'La Joute', 'TVA Nouvelles 17 h'],
+    primetime: ['Le Bilan', 'TVA Nouvelles 22 h', 'LCN Soirée']
+  },
+  noovo: {
+    overnight: ['Noovo Info (Reprise)', 'Cinéma Noovo', 'Un souper presque parfait (Reprise)'],
+    morning: ['Noovo Le Fil Matin', 'Occupation Double (Reprise)', 'Noovo Midi'],
+    afternoon: ['Un souper presque parfait', 'La semaine des 4 Julie', 'Noovo Info 17 h'],
+    primetime: ['Big Brother Célébrités / OD', 'Les Traîtres', 'Noovo Info 22 h']
+  },
+  rdsinfo: {
+    overnight: ['Sports 30 en boucle', 'Le 5 à 7 (Reprise)', 'L’Antichambre (Reprise)'],
+    morning: ['Sports 30 Matin', 'On jase en direct', 'Sports 30 Midi'],
+    afternoon: ['Sports 30 Direct', 'Le 5 à 7', 'Hockey 360'],
+    primetime: ['Sports 30 Soirée', 'L’Antichambre', 'Sports 30 Express']
+  },
+  globalmontreal: {
+    overnight: ['Global News Montreal Replay', 'Global Overnight', 'ET Canada Encore'],
+    morning: ['Global News Morning Montreal', 'The Morning Show', 'Global News at Noon'],
+    afternoon: ['Days of Our Lives', 'Global News Montreal Live', 'Global News at 5:30'],
+    primetime: ['Global News at 6 Montreal', 'Global National', 'Global News at 11 Montreal']
+  },
+  citytv: {
+    overnight: ['CityNews Montreal Encore', 'Late Night on Citytv', 'Citytv Overnight'],
+    morning: ['Breakfast Television Montreal', 'Cityline', 'CityNews at Noon'],
+    afternoon: ['Citytv Afternoon', 'Hudson & Rex', 'CityNews Montreal'],
+    primetime: ['Law & Order Toronto', 'Chicago Fire / Med', 'CityNews Tonight']
+  },
+  savoirmedia: {
+    overnight: ['Documentaires Savoir média', 'Conférences Montréal', 'Science & Société'],
+    morning: ['Savoir Matin', 'Économie & Innovation', 'Histoire du Québec'],
+    afternoon: ['Culture & Idées', 'Université en direct', 'Documentaires Québec'],
+    primetime: ['Grands Entretiens', 'Docu-série Savoir', 'Regards sur Montréal']
+  },
+  icimontreal: {
+    overnight: ['ICI Montréal Nuit', 'Musique & Culture Montréal', 'Rediffusion ICI'],
+    morning: ['Bonjour Montréal', 'Communautés en direct', 'Journal ICI Midi'],
+    afternoon: ['Montréal Multiculturel', 'Magazines ICI', 'ICI Infos Montréal'],
+    primetime: ['Édition du soir Montréal', 'Cinéma du Monde', 'Soirée ICI Montréal']
   }
 };
 
@@ -5655,7 +5832,17 @@ const TVMAZE_NETWORK_TO_SLUG = {
   'espnu': 'espnu',
   'golf channel': 'golf',
   'rds': 'rds',
-  'tva sports': 'tvasports'
+  'rds info': 'rdsinfo',
+  'tva sports': 'tvasports',
+  'ici radio-canada télé': 'icitele',
+  'ici télé': 'icitele',
+  'ici rdi': 'icirdi',
+  'tva': 'tva',
+  'lcn': 'lcn',
+  'noovo': 'noovo',
+  'global': 'globalmontreal',
+  'citytv': 'citytv',
+  'savoir média': 'savoirmedia'
 };
 
 let realEpgCache = { updatedAt: 0, bySlug: {}, sourceCount: 0 };
@@ -6002,7 +6189,7 @@ process.on('unhandledRejection', (reason) => {
 
 if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Fubustreams v${APP_VERSION} (Zero-Origin-Video Direct CDN + 90 Live Channels + EPG) live on http://0.0.0.0:${PORT}`);
+    console.log(`Fubustreams v${APP_VERSION} (Zero-Origin-Video Direct CDN + ${VERIFIED_CHANNELS.length} Live Channels + EPG) live on http://0.0.0.0:${PORT}`);
   });
 }
 

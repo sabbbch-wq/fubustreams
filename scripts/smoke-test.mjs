@@ -29,9 +29,9 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '22.3', `/api/health version is v22.3 (got ${h.version})`);
+assert(h.version === '22.4', `/api/health version is v22.4 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
-assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
+assert(h.channelsCount === 100, `/api/health channelsCount=${h.channelsCount} (exact 100)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
 
 // If private beta access gate is active, verify unauthenticated block + owner unlock
@@ -58,7 +58,7 @@ const slugs = channels.map(c => c.slug);
 const dupSlugs = slugs.filter((s, i) => slugs.indexOf(s) !== i);
 const nonEmptyIds = channels.map(c => c.id).filter(Boolean);
 const dupIds = nonEmptyIds.filter((id, i) => nonEmptyIds.indexOf(id) !== i);
-assert(chRes.status === 200 && channels.length >= 90, `/api/channels returned ${channels.length} channels`);
+assert(chRes.status === 200 && channels.length === 100, `/api/channels returned exact ${channels.length} channels`);
 assert(dupSlugs.length === 0, `Zero duplicate channel slugs`);
 assert(dupIds.length === 0, `Zero duplicate channel DaddyLive IDs (${dupIds.join(', ') || 'none'})`);
 assert(/max-age=/.test(chRes.headers.get('cache-control') || ''), `/api/channels sets Cache-Control`);
@@ -156,7 +156,7 @@ const cnnCh = channels.find(c => c.slug === 'cnn');
 const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
 assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v46') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v46 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v47') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v47 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -236,7 +236,7 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v22.3') &&
+  indexHtmlTxt.includes('Fubustreams v22.4') &&
   indexHtmlTxt.includes('clearTimeout(searchTimer)') &&
   indexHtmlTxt.includes("'KICKOFF'") &&
   indexHtmlTxt.includes('bottom-36') &&
@@ -450,9 +450,15 @@ const wvResolveJson = await wvResolveRes.json();
 const normalizedUa = String(wvResolveJson?.headers?.['User-Agent'] || '');
 assert(wvResolveRes.status === 200 && normalizedUa.includes('Windows NT 10.0') && !/\bwv\b|TV Bro|WebView/i.test(normalizedUa), `/api/resolve-stream strips Android WebView wv/TV Bro tokens to desktop Chrome UA`);
 
-// 11. v22.0 Official 90/90 network realLogo + sports replay/league metadata checks
-const realLogoCount = channels.filter(c => typeof c.realLogo === 'string' && c.realLogo.includes('tv-logo/tv-logos@main/')).length;
-assert(realLogoCount === channels.length, `/api/channels provides official HD realLogo URLs for all ${realLogoCount}/${channels.length} channels`);
+// 11. v22.4 100-channel Montreal/Quebec lineup + official HD logos + sports replay/league metadata checks
+const realLogoCount = channels.filter(c => typeof c.realLogo === 'string' && (c.realLogo.includes('tv-logo/tv-logos@main/') || c.realLogo.startsWith('/api/logo/'))).length;
+const cdnLogoCount = channels.filter(c => typeof c.realLogo === 'string' && c.realLogo.includes('tv-logo/tv-logos@main/')).length;
+assert(realLogoCount === channels.length && cdnLogoCount >= 97, `/api/channels provides official HD realLogo URLs for all ${realLogoCount}/${channels.length} channels (${cdnLogoCount} CDN PNGs + ${realLogoCount - cdnLogoCount} bespoke SVGs)`);
+const qcSlugs = ['icitele', 'icirdi', 'tva', 'lcn', 'noovo', 'rdsinfo', 'globalmontreal', 'citytv', 'savoirmedia', 'icimontreal'];
+const qcPresent = qcSlugs.filter(s => slugs.includes(s));
+assert(qcPresent.length === qcSlugs.length, `All ${qcPresent.length}/10 Montreal & Quebec channels present (${qcPresent.join(', ')})`);
+const qcCatCount = channels.filter(c => c.category === 'Quebec').length;
+assert(qcCatCount >= 14, `Quebec category has ${qcCatCount} Montreal/Quebec channels`);
 const spWithReplayMeta = spEvents.filter(e => e.id === 'nfl-redzone' || (typeof e.replayUrl === 'string' && e.replayUrl.includes('youtube.com/results') && typeof e.leagueLogo === 'string' && e.leagueLogo.includes('espncdn.com'))).length;
 assert(spWithReplayMeta === spEvents.length, `/api/sports provides leagueLogo & Watch Replay links for all ${spWithReplayMeta}/${spEvents.length} games`);
 
