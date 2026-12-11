@@ -39,7 +39,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '22.2';
+const APP_VERSION = '22.3';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -4447,9 +4447,9 @@ const ALLOWED_CINEMETA_GENRES = new Set([
   'Sci-Fi', 'Sport', 'Thriller', 'War', 'Western'
 ]);
 
-function formatCinemetaItem(meta, rankIdx = -1) {
+function formatCinemetaItem(meta, rankIdx = -1, fallbackType = '') {
   if (!meta || !meta.name) return null;
-  const isTv = meta.type === 'series';
+  const isTv = meta.type === 'series' || (!meta.type && fallbackType === 'tv');
   const imdbId = String(meta.imdb_id || meta.id || '').startsWith('tt') ? String(meta.imdb_id || meta.id) : '';
   const tmdbId = meta.moviedb_id ? String(meta.moviedb_id) : '';
   const rawYear = String(meta.year || meta.releaseInfo || '').match(/\d{4}/);
@@ -4506,7 +4506,7 @@ async function fetchLiveCinemetaCatalog(type = 'movie', { skip = 0, genre = '' }
     const data = await fetchJsonWithRetry(url, { timeoutMs: 6500, retries: 1 });
     const metas = Array.isArray(data?.metas) ? data.metas : [];
     const items = metas
-      .map((m, idx) => formatCinemetaItem(m, cleanSkip === 0 && !cleanGenre ? idx : -1))
+      .map((m, idx) => formatCinemetaItem(m, cleanSkip === 0 && !cleanGenre ? idx : -1, cmType === 'series' ? 'tv' : 'movie'))
       .filter(Boolean);
     if (items.length) cinemetaPageCache.set(cacheKey, items);
     return items;
@@ -5852,7 +5852,8 @@ app.get('/api/epg', async (req, res) => {
   }
 
   let realLiveMatchedCount = 0;
-  const maxUpcomingWindowMs = 6 * 60 * 60 * 1000;
+  // Only match real TVMaze/XMLTV upcoming programs within the next 2 hours so 5:00 AM slots never jump ahead to 10:00 AM
+  const maxUpcomingWindowMs = 2 * 60 * 60 * 1000;
   const epg = {};
   for (const ch of VERIFIED_CHANNELS) {
     const baseNow = resolveDaypartProgram(ch, hourIndex, nowDayOfWeek);
@@ -5898,7 +5899,8 @@ app.get('/api/epg', async (req, res) => {
       name: ch.name,
       now: liveGame ? `LIVE: ${liveGame.title}` : (currentProg ? currentProg.title : baseNow),
       nowSubtitle: liveGame ? liveGame.detail : `${stTime} – ${nxTime}`,
-      desc: currentProg?.desc || nextProg?.desc || '',
+      // Never leak an upcoming program's description onto a daypart fallback show (e.g. First Take desc on ESPN Films Encore)
+      desc: liveGame ? '' : (currentProg?.desc || ''),
       next: liveGame ? (nextProg ? nextProg.title : baseNext) : (nextProg ? nextProg.title : baseNext),
       later: laterProg ? laterProg.title : baseLater,
       startTime: stTime,
@@ -5914,6 +5916,7 @@ app.get('/api/epg', async (req, res) => {
   res.json({
     updatedAt: now.toISOString(),
     timeZone: userTimeZone,
+    slots: [startLabel, nextLabel, laterLabel],
     progressPct: defaultProgressPct,
     remainingMins: defaultRemainingMins,
     realScheduleMatched: realLiveMatchedCount,

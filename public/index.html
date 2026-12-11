@@ -315,7 +315,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v22.2</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v22.3</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -364,7 +364,7 @@
   </div>
 
   <!-- FLOATING TOAST BANNER -->
-  <div id="toastBanner" role="status" aria-live="polite" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#232325] toast-enter border border-white/[0.12] text-xs font-medium text-[#ededed] shadow-2xl"></div>
+  <div id="toastBanner" role="status" aria-live="polite" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#232325] toast-enter border border-white/[0.12] text-xs font-medium text-[#ededed] shadow-2xl"></div>
 
   <!-- NETWORK OFFLINE RECOVERY BANNER -->
   <div id="offlineBanner" role="alert" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#19191b] border border-white/[0.12] text-xs font-medium text-[#ededed] shadow-2xl flex items-center gap-2">
@@ -508,7 +508,7 @@
               <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Next channel (])">CH +</button>
               <button id="minimizePlayerBtn" onclick="minimizePlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Minimize player">Mini</button>
               <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Cast to paired TV">Cast to TV</button>
-              <button id="theaterBtn" onclick="toggleTheaterMode()" class="hidden lg:inline-flex items-center px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Theater mode (T)">Theater</button>
+              <button id="theaterBtn" onclick="toggleTheaterMode()" class="hidden md:inline-flex items-center px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Theater mode (T)">Theater</button>
               <button id="pipBtn" onclick="togglePip()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Picture-in-picture (P)">PiP</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium" title="Auto-switch if stream stalls">Failover: On</button>
               <button id="sandboxBtn" onclick="toggleStrictSandbox()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] hover:bg-[#232325] font-medium" title="Strict HTML5 sandbox blocks pop-ups and redirects by default">Sandbox: Strict</button>
@@ -543,26 +543,26 @@
         </div>
 
         <div id="playerSideCol" class="lg:col-span-4 min-w-0 bg-[#19191b] border border-white/[0.08] rounded-xl p-4 flex flex-col gap-4 max-h-[580px] overflow-y-auto no-scrollbar">
-          <div class="grid grid-cols-7 gap-1.5">
-            <button onclick="restartCurrentStream()" class="h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Reload source" aria-label="Reload">
+          <div class="flex items-center gap-1.5">
+            <button onclick="restartCurrentStream()" class="flex-1 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Reload source" aria-label="Reload">
               <svg class="ui-icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             </button>
-            <button onclick="playNextEpisode()" id="nextEpBtn" class="h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Next episode" aria-label="Next episode">
+            <button onclick="playNextEpisode()" id="nextEpBtn" class="hidden flex-1 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Next episode" aria-label="Next episode">
               <svg class="ui-icon" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
             </button>
-            <button onclick="fullscreenPlayer()" class="h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Fullscreen" aria-label="Fullscreen">
+            <button onclick="fullscreenPlayer()" class="flex-1 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Fullscreen" aria-label="Fullscreen">
               <svg class="ui-icon" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
             </button>
-            <button onclick="favoriteCurrentItem()" id="playerFavBtn" class="h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Save to favorites" aria-label="Favorite">
+            <button onclick="favoriteCurrentItem()" id="playerFavBtn" class="flex-1 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Save to favorites" aria-label="Favorite">
               <svg class="ui-icon" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
             </button>
-            <button onclick="shareCurrentItem()" class="h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Copy link" aria-label="Share">
+            <button onclick="shareCurrentItem()" class="flex-1 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Copy link" aria-label="Share">
               <svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>
             </button>
-            <button onclick="addToMultiViewFromCurrent()" class="h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Send to 4-Cam MultiView" aria-label="MultiView">
+            <button onclick="addToMultiViewFromCurrent()" class="flex-1 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Send to 4-Cam MultiView" aria-label="MultiView">
               <svg class="ui-icon" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
             </button>
-            <button onclick="closePlayer()" class="h-8 rounded-lg bg-[#e5484d]/15 hover:bg-[#e5484d] text-[#e5484d] hover:text-white flex items-center justify-center" title="Close player" aria-label="Close">
+            <button onclick="closePlayer()" class="flex-1 h-8 rounded-lg bg-[#e5484d]/15 hover:bg-[#e5484d] text-[#e5484d] hover:text-white flex items-center justify-center" title="Close player" aria-label="Close">
               <svg class="ui-icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>
@@ -1177,29 +1177,42 @@
       }
     }
 
-    // 1-Click Sports Quad MultiView Launcher
+    // 1-Click Sports Quad MultiView Launcher (prioritizes live games + ad-free Direct HLS sports networks)
     function launchSportsQuad(sportFilter = 'ALL') {
-      let pool = sportFilter === 'ALL'
+      const sportPool = sportFilter === 'ALL'
         ? [...state.sports]
-        : state.sports.filter(s =>s.sport === sportFilter);
-      if (!pool.length) pool = [...state.sports];
+        : state.sports.filter(s => s.sport === sportFilter);
+      const livePool = sportPool.filter(s => s.isLive);
       const slots = [null, null, null, null];
-      pool.slice(0, 4).forEach((ev, idx) => {
-        slots[idx] = { title: ev.title, links: ev.links, linkIdx: 0 };
+      const usedSlugs = new Set();
+      livePool.slice(0, 4).forEach((ev, idx) => {
+        const hlsIdx = (ev.links || []).findIndex(l => l.isHls);
+        slots[idx] = { title: ev.title, links: ev.links, linkIdx: hlsIdx >= 0 ? hlsIdx : 0 };
       });
-      // Fill any remaining empty slots with top sports channels (ESPN, ESPN 2, TNT, NBA TV)
-      const fallbackSlugs = ['espn', 'espn2', 'tnt', 'nbatv'];
+      // Fill remaining slots with live Ad-Free Direct HLS sports networks (zero third-party spam embeds)
+      const fallbackSlugs = ['espn', 'tsn1', 'nbatv', 'fs1', 'espn2', 'skysports', 'nflnet', 'cbssn'];
       for (let i = 0; i < 4; i++) {
-        if (!slots[i]) {
-          const ch = state.channels.find(c =>c.slug === fallbackSlugs[i]) || state.channels[i];
-          if (ch) slots[i] = { title: ch.name, links: ch.links, linkIdx: 0 };
+        if (slots[i]) continue;
+        const ch = fallbackSlugs
+          .map(sl => state.channels.find(c => c.slug === sl))
+          .find(c => c && !usedSlugs.has(c.slug)) || state.channels[i];
+        if (ch) {
+          usedSlugs.add(ch.slug);
+          const hlsIdx = (ch.links || []).findIndex(l => l.isHls);
+          slots[i] = { slug: ch.slug, title: ch.name, links: ch.links, linkIdx: hlsIdx >= 0 ? hlsIdx : 0 };
         }
       }
       state.multiViewSlots = slots;
       state.soloAudioSlot = 0;
       saveMultiView();
       switchView('multiview');
-      showToast(`⊞ Sports Quad loaded (${sportFilter === 'ALL' ? 'Top 4 Games' : sportFilter})`, 3200);
+      const liveCount = Math.min(4, livePool.length);
+      const label = liveCount >= 4
+        ? (sportFilter === 'ALL' ? '4 Live Games' : `4 Live ${formatSportLabel(sportFilter)} Games`)
+        : liveCount > 0
+          ? `${liveCount} Live Game${liveCount > 1 ? 's' : ''} + Ad-Free Sports HD`
+          : '4 Live Ad-Free Sports Channels';
+      showToast(`⊞ Sports Quad loaded (${label})`, 3200);
     }
 
     const PRESET_FAV_TEAMS = ['Lakers', 'Raptors', 'Canadiens', 'Chiefs', 'Bills', 'Celtics', 'Knicks', 'Maple Leafs', 'Eagles', 'Cowboys'];
@@ -1581,12 +1594,20 @@
       state.savedChannels = state.savedChannels.filter(s =>s !== slug);
       localStorage.setItem('fubu_saved_channels', JSON.stringify(state.savedChannels));
       saveCustomChannels();
+      if (state.liveCategory !== 'All' && !state.channels.some(c => c.category === state.liveCategory)) {
+        state.liveCategory = 'All';
+        renderView();
+      }
       showToast(`Removed ${ch?.name || 'custom channel'}`);
     }
 
     function clearCustomChannels() {
       state.customChannels = [];
       saveCustomChannels();
+      if (state.liveCategory !== 'All' && !state.channels.some(c => c.category === state.liveCategory)) {
+        state.liveCategory = 'All';
+        renderView();
+      }
       showToast('Cleared all custom M3U channels');
     }
 
@@ -1786,8 +1807,10 @@
       const el = document.getElementById('toastBanner');
       if (!el) return;
       clearTimeout(toastTimer);
-      el.classList.toggle('bottom-20', Boolean(state.playerMinimized));
-      el.classList.toggle('bottom-5', !state.playerMinimized);
+      const min = Boolean(state.playerMinimized);
+      el.classList.remove('bottom-6', 'bottom-5', 'bottom-20', 'bottom-36', 'md:bottom-5', 'md:bottom-20');
+      if (min) el.classList.add('bottom-36', 'md:bottom-20');
+      else el.classList.add('bottom-20', 'md:bottom-5');
       el.textContent = msg;
       el.classList.remove('hidden');
       toastTimer = setTimeout(() =>el.classList.add('hidden'), durationMs);
@@ -2514,6 +2537,11 @@
           toggleCommandPalette(false);
           return;
         }
+        const replayModal = document.getElementById('sportsReplayModal');
+        if (replayModal && !replayModal.classList.contains('hidden')) {
+          closeSportsReplayModal();
+          return;
+        }
         const tvCastModal = document.getElementById('tvCastModal');
         if (tvCastModal && !tvCastModal.classList.contains('hidden')) {
           toggleTvCastModal(false);
@@ -2543,6 +2571,7 @@
 
       const modalOpen = Boolean(
         state.cmdPaletteOpen ||
+        !document.getElementById('sportsReplayModal')?.classList.contains('hidden') ||
         !document.getElementById('tvCastModal')?.classList.contains('hidden') ||
         !document.getElementById('shortcutsModal')?.classList.contains('hidden') ||
         !document.getElementById('drawerOverlay')?.classList.contains('hidden') ||
@@ -2731,39 +2760,47 @@
     async function loadMoreCatalog(type = 'movie', genre = '') {
       if (state.catalogLoadingMore) return;
       const cleanType = type === 'tv' ? 'tv' : 'movie';
-      const skip = genre ? 0 : (state.catalogSkip[cleanType] || 50);
+      let skip = genre ? 0 : (state.catalogSkip[cleanType] || 50);
       state.catalogLoadingMore = true;
       renderView();
       try {
-        const qs = new URLSearchParams({ type: cleanType, skip: String(skip) });
-        if (genre && genre !== 'All') qs.set('genre', genre);
-        const res = await fetch(`/api/catalog/more?${qs.toString()}`);
-        if (!res.ok) throw new Error('Could not load more titles');
-        const data = await res.json();
-        const incoming = Array.isArray(data.items) ? data.items : [];
         const existingKeys = new Set(state.catalog.flatMap(i => [
           i.imdbId ? `imdb:${i.imdbId}` : '',
           `${i.type}:id:${i.id}`,
           `${i.type}:t:${String(i.title || '').toLowerCase().trim()}:${i.year || ''}`
         ]).filter(Boolean));
         let added = 0;
-        for (const item of incoming) {
-          const kImdb = item.imdbId ? `imdb:${item.imdbId}` : '';
-          const kId = `${item.type}:id:${item.id}`;
-          const kTitle = `${item.type}:t:${String(item.title || '').toLowerCase().trim()}:${item.year || ''}`;
-          if ((kImdb && existingKeys.has(kImdb)) || existingKeys.has(kId) || existingKeys.has(kTitle)) continue;
-          if (kImdb) existingKeys.add(kImdb);
-          existingKeys.add(kId);
-          existingKeys.add(kTitle);
-          registerItem(item);
-          state.catalog.push(item);
-          added++;
+        let hasMore = Boolean(state.catalogHasMore?.[cleanType]);
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const qs = new URLSearchParams({ type: cleanType, skip: String(skip) });
+          if (genre && genre !== 'All') qs.set('genre', genre);
+          const res = await fetch(`/api/catalog/more?${qs.toString()}`);
+          if (!res.ok) throw new Error('Could not load more titles');
+          const data = await res.json();
+          const incoming = Array.isArray(data.items) ? data.items : [];
+          for (const rawItem of incoming) {
+            const item = { ...rawItem, type: rawItem.type || cleanType };
+            const kImdb = item.imdbId ? `imdb:${item.imdbId}` : '';
+            const kId = `${item.type}:id:${item.id}`;
+            const kTitle = `${item.type}:t:${String(item.title || '').toLowerCase().trim()}:${item.year || ''}`;
+            if ((kImdb && existingKeys.has(kImdb)) || existingKeys.has(kId) || existingKeys.has(kTitle)) continue;
+            if (kImdb) existingKeys.add(kImdb);
+            existingKeys.add(kId);
+            existingKeys.add(kTitle);
+            registerItem(item);
+            state.catalog.push(item);
+            added++;
+          }
+          hasMore = Boolean(data.hasMore);
+          if (!genre) {
+            skip = Number(data.nextSkip) || (skip + 50);
+            state.catalogSkip[cleanType] = skip;
+            state.catalogHasMore[cleanType] = hasMore;
+          }
+          if (added > 0 || genre || !hasMore || skip >= 450) break;
         }
-        if (!genre) {
-          state.catalogSkip[cleanType] = Number(data.nextSkip) || (skip + 50);
-          state.catalogHasMore[cleanType] = Boolean(data.hasMore);
-        }
-        state.catalogVisibleLimit = Math.max(state.catalogVisibleLimit || 48, state.catalog.length);
+        const totalForType = state.catalog.filter(c => c.type === cleanType).length;
+        state.catalogVisibleLimit = Math.max(state.catalogVisibleLimit || 48, totalForType);
         showToast(added > 0 ? `Loaded ${added} more ${cleanType === 'tv' ? 'TV series' : 'movies'}` : 'All titles from this page are already loaded', 2600);
       } catch (err) {
         showToast(`Catalog load failed: ${err.message}`, 3000);
@@ -3702,7 +3739,7 @@
       document.getElementById('chPlusBtn').classList.toggle('hidden', cur.kind !== 'live');
       document.getElementById('chPrevBtn').classList.toggle('hidden', cur.kind !== 'live');
       document.getElementById('miniGuideBtn').classList.toggle('hidden', cur.kind !== 'live');
-      document.getElementById('skipIntroBtn').classList.toggle('hidden', cur.kind !== 'vod');
+      document.getElementById('skipIntroBtn').classList.toggle('hidden', !isTvVod);
       document.getElementById('autoNextPillBtn').classList.toggle('hidden', !isTvVod);
       document.getElementById('quickNextEpBtn').classList.toggle('hidden', !isTvVod);
       document.getElementById('upNextCountdownBtn').classList.toggle('hidden', !isTvVod);
@@ -3737,9 +3774,8 @@
 
       const nextEpBtn = document.getElementById('nextEpBtn');
       if (nextEpBtn) {
+        nextEpBtn.classList.add('hidden');
         nextEpBtn.disabled = !isTvVod;
-        nextEpBtn.classList.toggle('opacity-35', !isTvVod);
-        nextEpBtn.classList.toggle('cursor-not-allowed', !isTvVod);
       }
 
       if (cur.kind === 'live') {
@@ -4284,6 +4320,12 @@
     }
 
     function switchView(view) {
+      if ((view === 'movies' || view === 'series') && state.view !== view) {
+        state.filterGenre = 'All';
+        state.filterCountry = 'All';
+        state.filterYear = 'All';
+        state.catalogVisibleLimit = 48;
+      }
       state.view = view;
       renderView();
     }
@@ -4702,8 +4744,8 @@
                 <div class="font-medium text-sm text-[#a1a1a6]">Installable PWA App Mode (Pixel, Laptop & TCL Google TV)</div>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${pwaInstalled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[#232325] text-[#a1a1a6]'}">${pwaInstalled ? 'INSTALLED' : 'READY'}</span>
               </div>
-              <p class="text-xs text-[#a1a1a6]">Run Fubustreams full-screen with instant shell caching and home-screen shortcuts. Server Mode: <span class="font-medium text-white">${state.healthInfo.mode}</span></p>
-              ${state.healthInfo.lanUrl && !state.healthInfo.isVercel ? `<p class="text-xs text-emerald-400 font-mono">Open on your TCL TV or Phone WiFi: ${state.healthInfo.lanUrl}</p>` : ''}
+              <p class="text-xs text-[#a1a1a6]">Run Fubustreams full-screen with instant shell caching and home-screen shortcuts. Server Mode: <span class="font-medium text-white">${escapeHtml(state.healthInfo.mode || 'Cloud')}</span></p>
+              ${state.healthInfo.lanUrl && !state.healthInfo.isVercel && !state.healthInfo.isRender ? `<p class="text-xs text-emerald-400 font-mono">Open on your TCL TV or Phone WiFi: ${escapeHtml(state.healthInfo.lanUrl)}</p>` : ''}
               <div class="flex flex-wrap gap-2 pt-1">
                 <button onclick="triggerPwaInstall()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold shadow">Install Fubustreams App</button>
                 <span class="text-[11px] text-[#85858b] self-center">On Pixel Chrome: Menu (⋮) → "Add to Home screen"</span>
@@ -4716,7 +4758,6 @@
                   <div class="font-medium text-sm text-amber-300">Live Sports Alerts & Favorite Teams</div>
                   <p class="text-xs text-[#85858b] mt-0.5">Active game reminders: <span class="font-medium text-white">${state.gameAlerts.length}</span> • Browser Notifications: <span class="font-medium text-[#a1a1a6]">${'Notification' in window ? Notification.permission : 'unsupported'}</span></p>
                 </div>
-                <button onclick="simulateGameAlert()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 hover:bg-amber-500 hover:text-black text-amber-200 text-xs font-medium">Test Alert</button>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 ${[...new Set([...PRESET_FAV_TEAMS, ...state.favoriteTeams])].map(team => {
@@ -4864,7 +4905,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div class="font-medium text-sm text-[#a1a1a6]">Data Saver / Max Stream Quality (hls.js Cap)</div>
-                  <div class="text-xs text-[#85858b]">Caps HLS adaptive bitrate on mobile &amp; TV (480p uses up to 60% less data; segments stream direct-to-CDN with zero Vercel video proxying).</div>
+                  <div class="text-xs text-[#85858b]">Caps HLS adaptive bitrate on mobile &amp; TV (480p uses up to 60% less data; CORS-open segments stream direct-to-CDN with minimal origin proxying).</div>
                 </div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">DIRECT CDN</span>
               </div>
@@ -4885,7 +4926,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="font-medium text-sm text-[#a1a1a6]">Optional External Stream Proxy Worker (Zero Vercel Bandwidth)</div>
+                <div class="font-medium text-sm text-[#a1a1a6]">Optional External Stream Proxy Worker (Zero Origin Bandwidth)</div>
                 <button onclick="copyCloudflareWorkerCode()" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#232325] text-[11px] font-medium text-[#a1a1a6]">Copy Free CF Worker Code</button>
               </div>
               <p class="text-xs text-[#85858b]">All CORS-open HLS video segments (<code class="text-[#a1a1a6]">.ts/.m4s</code>) already stream straight from upstream CDNs to your browser. For streams that strictly block browser CORS headers, optionally paste your own free Cloudflare Worker URL (e.g. <code class="text-white">https://my-proxy.workers.dev/?url=</code>).</p>
@@ -4900,34 +4941,34 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v22.2)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v22.3)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Liquid Glass UI </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Stats-for-Nerds HUD </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">MediaSession + WakeLock </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">WebAudio Compressor </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">Zero-Origin Video Direct CDN </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">EasyList/Hagezi Ad-Scrubber v2 </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">AdGuard Anti-Hijack + Sandbox </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">hls.js ABR ${window.Hls ? '' : '—'}</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">mpegts.js (.ts) ${window.mpegts ? '' : '—'}</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Shaka Player (.mpd) ${window.shaka ? '' : '—'}</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">Fuse.js Fuzzy ${window.Fuse ? '' : '—'}</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">SortableJS Touch ${window.Sortable ? '' : '—'}</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">LZ-String Sync ${window.LZString ? '' : '—'}</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Workbox SWR + ETag </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">In-Flight Coalescing + Server-Timing </span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Liquid Glass UI</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Stats-for-Nerds HUD</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">MediaSession + WakeLock</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">WebAudio Compressor</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">Direct CDN &amp; Ad-Free HLS</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">EasyList/Hagezi Ad-Scrubber v2</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">AdGuard Anti-Hijack + Sandbox</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">hls.js ABR</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">mpegts.js (.ts)</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Shaka Player (.mpd)</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">Fuse.js Fuzzy</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">SortableJS Touch</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">LZ-String Sync</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Workbox SWR + ETag</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">In-Flight Coalescing + Server-Timing</span>
                 <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">LRU Manifest Cache (${state.healthInfo.engines?.lruCache?.hits || 0} hits)</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Helmet + Rate Limit </span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-amber-300">${state.healthInfo.storageBackend || 'Vercel Blob'} </span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Helmet + Rate Limit</span>
+                <span class="px-2 py-0.5 rounded bg-[#232325] text-amber-300">${escapeHtml(state.healthInfo.storageBackend || 'Cloud Store')}</span>
               </div>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="font-medium text-sm text-[#a1a1a6]">Residential Cloudflare Tunnel URL (Anti-AWS Block)</div>
-              <p class="text-xs text-[#85858b]">When watching away from home on Vercel, enter your home PC's Cloudflare Tunnel URL (e.g. <code class="text-white">https://xxxx.trycloudflare.com</code>) to route Residential Tunnel links through your home IP.</p>
+              <div class="font-medium text-sm text-[#a1a1a6]">Residential Cloudflare Tunnel URL (Anti-Datacenter Block)</div>
+              <p class="text-xs text-[#85858b]">When watching away from home on cloud hosting, enter your home PC's Cloudflare Tunnel URL (e.g. <code class="text-white">https://xxxx.trycloudflare.com</code>) to route Residential Tunnel links through your home IP.</p>
               <div class="flex flex-wrap gap-2">
                 <input id="tunnelInput" type="url" value="${state.tunnelUrl}" placeholder="https://your-tunnel.trycloudflare.com"
                   class="flex-1 bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
@@ -4976,7 +5017,7 @@
               <p class="text-xs text-[#85858b] leading-relaxed">Fubustreams already blocks 100% of pop-ups with strict HTML5 sandboxing and prioritizes ad-free Direct HLS streams. To also kill in-frame banners inside third-party sports embeds on Android/Pixel or TCL Google TV, set your device <b>Private DNS</b> to:</p>
               <div class="flex flex-wrap items-center gap-2">
                 <code class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/10 text-xs font-mono font-medium text-[#a1a1a6]">dns.adguard-dns.com</code>
-                <button onclick="navigator.clipboard?.writeText('dns.adguard-dns.com'); showToast('Copied dns.adguard-dns.com — paste in Private DNS settings')" class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-black text-xs font-medium text-[#a1a1a6]">Copy DNS</button>
+                <button onclick="navigator.clipboard?.writeText('dns.adguard-dns.com'); showToast('Copied dns.adguard-dns.com — paste in Private DNS settings')" class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.12] hover:bg-[#2d2d30] hover:text-white text-xs font-medium text-[#ededed]">Copy DNS</button>
                 <span class="text-[11px] text-[#85858b]">On laptop Chrome/Edge: use uBlock Origin or Brave.</span>
               </div>
             </div>
@@ -4985,10 +5026,11 @@
       }
 
       if (state.view === 'tvguide') {
-        const sampleEpg = Object.values(state.epg)[0];
-        const slots = sampleEpg
-          ? [sampleEpg.startTime, sampleEpg.nextTime, sampleEpg.laterTime]
-          : (() => { const h = new Date().getHours(); return [`${h}:00`, `${(h + 1) % 24}:00`, `${(h + 2) % 24}:00`]; })();
+        const fmtLocalHour = (d) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+        const nowFloor = Math.floor(Date.now() / 3600000) * 3600000;
+        const slots = Array.isArray(state.epgSlots) && state.epgSlots.length === 3
+          ? state.epgSlots
+          : [fmtLocalHour(new Date(nowFloor)), fmtLocalHour(new Date(nowFloor + 3600000)), fmtLocalHour(new Date(nowFloor + 7200000))];
         const cats = ['All', ...new Set(state.channels.map(c =>c.category))];
         const filteredCh = state.epgCategory === 'All' ? state.channels : state.channels.filter(c =>c.category === state.epgCategory);
 
@@ -5010,7 +5052,7 @@
                 <button tabindex="0" onclick="playChannelByIndex(${globalIdx})" class="w-full text-left p-3.5 rounded-xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
-                      <span class="text-[#85858b] font-mono text-xs tabular-nums shrink-0">${escapeHtml(ch.id)}</span>
+                      <span class="text-[#85858b] font-mono text-xs tabular-nums shrink-0">${escapeHtml(ch.id || `#${globalIdx + 1}`)}</span>
                       <img src="${escapeHtml(ch.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(ch.name)}" class="h-5 w-10 object-contain shrink-0" />
                       <span class="font-medium text-sm text-[#ededed] truncate">${escapeHtml(ch.name)}</span>
                     </div>
@@ -5052,7 +5094,7 @@
                     <tr tabindex="0" role="button" onclick="playChannelByIndex(${globalIdx})" class="group hover:bg-[#232325] cursor-pointer">
                       <td class="p-3.5 align-middle">
                         <div class="flex items-center gap-3">
-                          <span class="text-[#85858b] font-mono tabular-nums w-8 shrink-0">${escapeHtml(ch.id)}</span>
+                          <span class="text-[#85858b] font-mono tabular-nums w-8 shrink-0">${escapeHtml(ch.id || `#${globalIdx + 1}`)}</span>
                           <img src="${escapeHtml(ch.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(ch.name)}" class="h-6 w-12 object-contain shrink-0" />
                           <span class="font-medium text-[#ededed] whitespace-nowrap">${escapeHtml(ch.name)}</span>
                         </div>
@@ -5193,7 +5235,14 @@
                 </div>
                 <div class="lg:col-span-4 bg-[#19191b]/85  p-4 rounded-xl border border-white/10 text-xs space-y-2">
                   <div><span class="text-[#85858b]  font-medium block">Actors</span><span class="text-[#ededed]">${escapeHtml((item.cast || []).join(', '))}</span></div>
-                  <div><span class="text-[#85858b]  font-medium block">Creator / Network</span><span class="text-[#a1a1a6] font-semibold">${escapeHtml(item.creator || item.network || 'TV')} • ${escapeHtml(item.network || 'TV')}</span></div>
+                  <div><span class="text-[#85858b]  font-medium block">Creator / Network</span><span class="text-[#a1a1a6] font-semibold">${(() => {
+                    const c = String(item.creator || '').trim();
+                    const n = String(item.network || '').trim();
+                    const parts = [];
+                    if (c) parts.push(c);
+                    if (n && n.toLowerCase() !== c.toLowerCase()) parts.push(n);
+                    return escapeHtml(parts.length ? parts.join(' • ') : 'TV');
+                  })()}</span></div>
                 </div>
               </div>
             </section>
@@ -5444,6 +5493,7 @@
 
       if (state.view === 'livetv') {
         const categories = ['All', ...new Set(state.channels.map(c =>c.category))];
+        if (!categories.includes(state.liveCategory)) state.liveCategory = 'All';
         const filtered = state.channels.filter(c =>
           (state.liveCategory === 'All' || c.category === state.liveCategory) &&
           c.name.toLowerCase().includes(state.channelSearch.toLowerCase())
@@ -5462,7 +5512,7 @@
                     class="px-3 h-8 rounded-lg text-xs font-medium border flex items-center gap-1.5 ${state.showCustomImportPanel ? 'nav-active' : 'bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] border-white/[0.08]'}">
                     ${uiIcon('plus')}<span>Add M3U${state.customChannels.length ? ` (${state.customChannels.length})` : ''}</span>
                   </button>
-                  ${state.channelOrder.length ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 h-8 rounded-lg bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-xs font-medium text-[#a1a1a6]">Reset order</button>` : ''}
+                  ${state.channelOrder.length && !state.reorderMode ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 h-8 rounded-lg bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-xs font-medium text-[#a1a1a6]">Reset order</button>` : ''}
                 </div>
                 <div class="relative w-full md:w-72">
                   <span class="text-[#85858b] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">${uiIcon('search')}</span>
@@ -5470,7 +5520,7 @@
                     class="w-full h-10 bg-[#19191b] border border-white/[0.10] rounded-full pl-10 pr-4 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
                 </div>
               </div>
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <div class="flex md:flex-wrap items-center gap-1.5 overflow-x-auto md:overflow-visible no-scrollbar pb-0.5">
                 ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="shrink-0 px-3.5 h-8 rounded-full text-xs font-medium border ${state.liveCategory === cat ? 'nav-active' : 'border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6]'}">${cat}</button>`).join('')}
               </div>
             </div>
@@ -5605,7 +5655,7 @@
                 ` : `
                   <div class="space-y-1 text-xs">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-[#85858b] font-mono text-[11px]">${ev.sport === 'NHL HOCKEY' ? 'PUCK DROP' : 'TIP OFF'}</span>
+                      <span class="text-[#85858b] font-mono text-[11px]">${ev.sport === 'NHL HOCKEY' ? 'PUCK DROP' : ev.sport === 'NFL FOOTBALL' ? 'KICKOFF' : 'TIP OFF'}</span>
                       <span class="font-mono tabular-nums text-[#ededed] font-medium">${escapeHtml(tipOffStr)}</span>
                     </div>
                     <div class="flex items-center justify-between gap-2">
@@ -5648,7 +5698,7 @@
                   ${safeAwayLogo ? `<img src="${escapeHtml(safeAwayLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.awayTeam || '')}" class="w-10 h-10 object-contain" />` : `<span class="text-sm font-bold text-[#ededed]">${escapeHtml(ev.awayAbbr || '')}</span>`}
                 </div>
                 <div class="text-sm font-bold tracking-wide ${awayWon ? 'text-white' : 'text-[#a1a1a6]'}">${escapeHtml(ev.awayAbbr || '')}</div>
-                <div class="text-[10px] text-[#85858b] uppercase truncate max-w-full">${escapeHtml(ev.awayFull || ev.awayTeam || '')}</div>
+                <div class="text-[10px] text-[#85858b] uppercase line-clamp-2 leading-tight max-w-full">${escapeHtml(ev.awayFull || ev.awayTeam || '')}</div>
               </div>
 
               <div class="flex flex-col items-center justify-center shrink-0">
@@ -5665,14 +5715,14 @@
                   ${safeHomeLogo ? `<img src="${escapeHtml(safeHomeLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.homeTeam || '')}" class="w-10 h-10 object-contain" />` : `<span class="text-sm font-bold text-[#ededed]">${escapeHtml(ev.homeAbbr || '')}</span>`}
                 </div>
                 <div class="text-sm font-bold tracking-wide ${homeWon ? 'text-white' : 'text-[#a1a1a6]'}">${escapeHtml(ev.homeAbbr || '')}</div>
-                <div class="text-[10px] text-[#85858b] uppercase truncate max-w-full">${escapeHtml(ev.homeFull || ev.homeTeam || '')}</div>
+                <div class="text-[10px] text-[#85858b] uppercase line-clamp-2 leading-tight max-w-full">${escapeHtml(ev.homeFull || ev.homeTeam || '')}</div>
               </div>
             </div>
 
             <div class="p-4 space-y-3">
               <div class="space-y-1.5 text-xs">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[#85858b] font-mono text-[11px]">${ev.sport === 'NHL HOCKEY' ? 'PUCK DROP' : 'TIP OFF'}</span>
+                  <span class="text-[#85858b] font-mono text-[11px]">${ev.sport === 'NHL HOCKEY' ? 'PUCK DROP' : ev.sport === 'NFL FOOTBALL' ? 'KICKOFF' : 'TIP OFF'}</span>
                   <span class="font-mono tabular-nums text-[#ededed] font-medium">${escapeHtml(tipOffStr)}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2">
@@ -5737,7 +5787,7 @@
 
             ${visibleSports.length === 0 ? `
               <div class="p-8 rounded-2xl bg-[#19191b] border border-white/[0.08] text-center text-sm text-[#85858b] space-y-3">
-                <div>${state.sportsFavOnly ? 'No games match your favorite teams right now.' : `No ${statusFilter === 'all' ? '' : statusFilter + ' '}${formatSportLabel(state.sportsFilter)} games on today's slate.`}</div>
+                <div>${state.sportsFavOnly ? 'No games match your favorite teams right now.' : `No ${statusFilter === 'all' ? '' : statusFilter + ' '}${state.sportsFilter === 'ALL' ? '' : formatSportLabel(state.sportsFilter) + ' '}games on today's slate.`}</div>
                 <button onclick="state.sportsFavOnly=false;state.sportsFilter='ALL';state.sportsStatusFilter='all';renderView()" class="px-4 h-9 rounded-lg btn-primary text-xs font-medium">Show all games</button>
               </div>
             ` : `
@@ -5850,13 +5900,14 @@
 
         ${(() => {
           const liveTrending = [];
-          state.sports.slice(0, 3).forEach((ev, idx) => {
+          state.sports.filter(ev => ev.isLive).slice(0, 3).forEach(ev => {
+            const idx = state.sports.findIndex(x => x.id === ev.id);
             liveTrending.push({
-              isLive: ev.isLive,
-              badge: ev.isLive ? `Live • ${ev.sport.split(' ')[0]}` : ev.sport.split(' ')[0],
+              isLive: true,
+              badge: `Live • ${ev.sport.split(' ')[0]}`,
               title: ev.title,
               subtitle: `${ev.network || 'TV'} • ${ev.score || ev.time}`,
-              progress: ev.isLive ? 62 : 12,
+              progress: 62,
               onclick: `playSportsByIndex(${idx})`
             });
           });
@@ -5938,7 +5989,7 @@
             <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Live TV channels</h2>
             <button onclick="switchView('livetv')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap shrink-0">View all (${state.channels.length})</button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">${renderChannelCards(state.channels.slice(0, 8))}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">${renderChannelCards(state.channels.slice(0, 8))}</div>
         </section>
 
         <section>
@@ -6060,18 +6111,18 @@
           <div class="hidden sm:flex absolute right-10 top-8 bottom-10 items-center gap-7">
             <div class="flex flex-col items-center gap-1.5">
               <div class="relative w-16 h-16 sm:w-28 sm:h-28 flex items-center justify-center">
-                ${awayHead ? `<img src="${escapeHtml(awayHead)}" onerror="this.style.display='none'" alt="${escapeHtml(ev?.awayLeaderName || awayAbbr)}" class="hidden md:block absolute -left-10 bottom-0 w-24 h-24 object-contain opacity-80 drop-shadow-2xl" />` : ''}
+                ${awayHead ? `<img src="${escapeHtml(awayHead)}" onerror="this.style.display='none'" alt="${escapeHtml(ev?.awayLeaderName || awayAbbr)}" class="hidden md:block absolute -left-14 bottom-0 w-24 h-24 object-contain opacity-75 drop-shadow-2xl" />` : ''}
                 ${awayLogo ? `<img src="${escapeHtml(awayLogo)}" onerror="this.style.display='none'" alt="${awayAbbr}" class="relative z-10 w-14 h-14 sm:w-24 sm:h-24 object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.75)]" />` : ''}
               </div>
-              <div class="text-[11px] sm:text-xs font-mono font-semibold tracking-wider text-white/90 bg-black/50 px-2 py-0.5 rounded">${awayAbbr}${ev?.awayRecord ? ` <span class="text-[#a1a1a6] font-normal">${escapeHtml(ev.awayRecord)}</span>` : ''}</div>
+              <div class="text-[11px] sm:text-xs font-mono font-semibold tracking-wider text-white bg-black/75 border border-white/15 px-2.5 py-0.5 rounded-md shadow">${awayAbbr}${ev?.awayRecord ? ` <span class="text-[#ededed]/85 font-normal">${escapeHtml(ev.awayRecord)}</span>` : ''}</div>
             </div>
-            <div class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg bg-black/65 border border-white/15 font-mono font-semibold text-xs sm:text-base text-[#ededed] tabular-nums shadow-xl">${scoreBadge}</div>
+            <div class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg bg-black/75 border border-white/15 font-mono font-semibold text-xs sm:text-base text-white tabular-nums shadow-xl">${scoreBadge}</div>
             <div class="flex flex-col items-center gap-1.5">
               <div class="relative w-16 h-16 sm:w-28 sm:h-28 flex items-center justify-center">
-                ${homeHead ? `<img src="${escapeHtml(homeHead)}" onerror="this.style.display='none'" alt="${escapeHtml(ev?.homeLeaderName || homeAbbr)}" class="hidden md:block absolute -right-10 bottom-0 w-24 h-24 object-contain opacity-80 drop-shadow-2xl" />` : ''}
+                ${homeHead ? `<img src="${escapeHtml(homeHead)}" onerror="this.style.display='none'" alt="${escapeHtml(ev?.homeLeaderName || homeAbbr)}" class="hidden md:block absolute -right-14 bottom-0 w-24 h-24 object-contain opacity-75 drop-shadow-2xl" />` : ''}
                 ${homeLogo ? `<img src="${escapeHtml(homeLogo)}" onerror="this.style.display='none'" alt="${homeAbbr}" class="relative z-10 w-14 h-14 sm:w-24 sm:h-24 object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.75)]" />` : ''}
               </div>
-              <div class="text-[11px] sm:text-xs font-mono font-semibold tracking-wider text-white/90 bg-black/50 px-2 py-0.5 rounded">${homeAbbr}${ev?.homeRecord ? ` <span class="text-[#a1a1a6] font-normal">${escapeHtml(ev.homeRecord)}</span>` : ''}</div>
+              <div class="text-[11px] sm:text-xs font-mono font-semibold tracking-wider text-white bg-black/75 border border-white/15 px-2.5 py-0.5 rounded-md shadow">${homeAbbr}${ev?.homeRecord ? ` <span class="text-[#ededed]/85 font-normal">${escapeHtml(ev.homeRecord)}</span>` : ''}</div>
             </div>
           </div>
           <div class="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/55 to-transparent"></div>
@@ -6341,6 +6392,7 @@
             ${allowReorder ? `
               <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-black/55 text-[10px] font-mono ${ch.isCustom ? 'text-emerald-300' : 'text-[#85858b]'}">${ch.isCustom ? 'M3U' : `#${globalIdx + 1}`}</span>
               <div class="absolute top-2 right-2 flex items-center gap-1">
+                ${ch.isCustom ? `<button onclick="removeCustomChannel('${safeSlug}', event)" title="Remove ${safeName}" aria-label="Remove ${safeName}" class="w-7 h-7 rounded-lg flex items-center justify-center bg-black/60 hover:bg-[#e5484d] text-[#e5484d] hover:text-white">${uiIcon('trash')}</button>` : ''}
                 <button onclick="toggleSavedChannel('${safeSlug}', event)" title="${isSaved ? 'Remove from Saved Channels' : 'Save to My Stuff'}" aria-label="Save ${safeName}"
                   class="w-7 h-7 rounded-lg flex items-center justify-center bg-black/55 hover:bg-[#2d2d30] text-[#ededed]">${uiIcon(isSaved ? 'heartFilled' : 'heart')}</button>
                 <button onclick="pinChannelToTop('${safeSlug}', event)" title="Pin ${safeName} to top" aria-label="Pin ${safeName} to top" class="w-7 h-7 rounded-lg flex items-center justify-center ${isPinned ? 'btn-primary' : 'bg-black/55 hover:bg-[#2d2d30] text-[#a1a1a6]'}">${uiIcon('pin')}</button>
@@ -6536,6 +6588,7 @@
 
     async function submitFullSearch(e) {
       e.preventDefault();
+      clearTimeout(searchTimer);
       const q = searchInput.value.trim();
       if (!q) return;
       searchDropdown.classList.add('hidden');
@@ -6544,11 +6597,19 @@
       state.view = 'search';
       renderView();
       const reqId = ++searchRequestSeq;
-      const results = await runSearchQuery(q);
-      if (reqId !== searchRequestSeq) return;
-      state.searchResults = results;
-      state.searchLoading = false;
-      renderView();
+      try {
+        const results = await runSearchQuery(q);
+        if (reqId !== searchRequestSeq) return;
+        state.searchResults = results;
+      } catch (_) {
+        if (reqId !== searchRequestSeq) return;
+        state.searchResults = { matchedChannels: [], matchedSports: [], allVod: [] };
+      } finally {
+        if (reqId === searchRequestSeq) {
+          state.searchLoading = false;
+          renderView();
+        }
+      }
     }
 
     searchInput.addEventListener('input', (e) => {
@@ -6560,6 +6621,7 @@
         return;
       }
       searchTimer = setTimeout(async () => {
+        if (state.view === 'search' && state.searchLoading) return;
         const reqId = ++searchRequestSeq;
         const { matchedChannels, matchedSports, allVod } = await runSearchQuery(q);
         if (reqId !== searchRequestSeq || searchInput.value.trim() !== q) return;
@@ -6639,6 +6701,7 @@
         const data = await res.json();
         if (data.epg) {
           state.epg = data.epg;
+          state.epgSlots = Array.isArray(data.slots) && data.slots.length === 3 ? data.slots : null;
           state.epgRealMatched = Number(data.realScheduleMatched || 0);
           if (state.miniGuideOpen) renderMiniGuide();
           if (state.currentStream?.kind === 'live' && state.currentStream.slug && state.epg[state.currentStream.slug]) {

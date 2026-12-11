@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '22.2', `/api/health version is v22.2 (got ${h.version})`);
+assert(h.version === '22.3', `/api/health version is v22.3 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -156,7 +156,7 @@ const cnnCh = channels.find(c => c.slug === 'cnn');
 const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
 assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v45') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v45 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v46') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v46 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -236,7 +236,11 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v22.2') &&
+  indexHtmlTxt.includes('Fubustreams v22.3') &&
+  indexHtmlTxt.includes('clearTimeout(searchTimer)') &&
+  indexHtmlTxt.includes("'KICKOFF'") &&
+  indexHtmlTxt.includes('bottom-36') &&
+  indexHtmlTxt.includes('closeSportsReplayModal()') &&
   indexHtmlTxt.includes('/api/clean-hls') &&
   indexHtmlTxt.includes('adFreeExtracted') &&
   indexHtmlTxt.includes('mobileBottomNav') &&
@@ -394,6 +398,8 @@ const expectedAmPm = expectedTorHour.split(' ')[1];
 const betStart = String(epgData?.epg?.bet?.startTime || '');
 assert(epgRes.status === 200 && !leakedEspnPlus && !leakedPreGame, `/api/epg keeps ESPN+ & future scheduled games off ON NOW (ESPN now="${espnNow}")`);
 assert(epgData.timeZone === 'America/Toronto' && betStart.startsWith(`${expectedHourPart}:`) && betStart.includes(expectedAmPm), `/api/epg honors client timezone America/Toronto (slot="${betStart}")`);
+assert(Array.isArray(epgData.slots) && epgData.slots.length === 3 && epgData.slots[0].startsWith(`${expectedHourPart}:`), `/api/epg returns canonical consecutive hourly slots (${JSON.stringify(epgData.slots)})`);
+assert(!(epgData?.epg?.espn?.now === 'ESPN Films Encore' && /first take/i.test(epgData?.epg?.espn?.desc || '')), `/api/epg never leaks upcoming show description onto daypart fallback`);
 const torHour24 = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', hour12: false }).format(new Date())) % 24;
 const torWeekday = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', weekday: 'short' }).format(new Date());
 const badNoonOffHours = torHour24 !== 12 && [epgData?.epg?.sportsnet1?.now, epgData?.epg?.sportsnet1?.next].some(t => /at noon/i.test(t || ''));
@@ -460,8 +466,9 @@ assert(cleanTsn1Res.status === 200 && cleanTsn1Txt.trimStart().startsWith('#EXTM
 if (tsn1ChildLine) {
   const childRes = await apiFetch(`${base}${tsn1ChildLine}`);
   const childTxt = await childRes.text();
-  const tsSegLine = childTxt.split('\n').map(l => l.trim()).find(l => l.startsWith('/api/hls-proxy?cb=1&'));
-  assert(childRes.status === 200 && childTxt.trimStart().startsWith('#EXTM3U') && Boolean(tsSegLine), `TSN1 child playlist rewrites every .ts segment through Referer-bridged /api/hls-proxy?cb=1`);
+  const tsSegLines = childTxt.split('\n').map(l => l.trim()).filter(l => l.startsWith('/api/hls-proxy?cb=1&'));
+  const tsSegLine = tsSegLines[tsSegLines.length - 1] || '';
+  assert(childRes.status === 200 && childTxt.trimStart().startsWith('#EXTM3U') && Boolean(tsSegLine), `TSN1 child playlist rewrites every .ts segment through Referer-bridged /api/hls-proxy?cb=1 (${tsSegLines.length} live segments)`);
   if (tsSegLine) {
     const segTestRes = await apiFetch(`${base}${tsSegLine}`);
     const segTestBuf = Buffer.from(await segTestRes.arrayBuffer());
