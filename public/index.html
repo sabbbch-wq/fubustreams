@@ -315,7 +315,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v22.0</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v22.1</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -3793,7 +3793,9 @@
       const cur = state.currentStream;
       document.getElementById('serverLinksContainer').innerHTML = cur.links.map((link, i) => {
         const ms = link.health?.latencyMs;
-        const typeBadge = link.isHls
+        const typeBadge = link.adFreeExtracted
+          ? `<span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-[#4cc38a]/15 text-[#4cc38a] font-mono shrink-0">Ad-Free</span>`
+          : link.isHls
           ? `<span class="ml-auto text-[11px] font-mono text-[#4cc38a] shrink-0">HLS</span>`
           : (link.sandboxSafe || link.sourceType === 'clean-embed')
           ? `<span class="ml-auto text-[11px] font-mono text-[#a1a1a6] shrink-0">Clean</span>`
@@ -3926,7 +3928,7 @@
       cur.activeIdx = idx;
       let finalUrl = resolveStreamUrl(linkObj);
       const rawExternalUrl = linkObj.directUrl || linkObj.url || '';
-      const isDirectHlsUrl = Boolean(linkObj.isHls || /\.m3u8(\?|$)/i.test(rawExternalUrl) || finalUrl.startsWith('/api/hls-proxy'));
+      const isDirectHlsUrl = Boolean(linkObj.isHls || /\.m3u8(\?|$)/i.test(rawExternalUrl) || finalUrl.startsWith('/api/hls-proxy') || finalUrl.startsWith('/api/clean-hls'));
       if (state.shieldTier === 'guarded' && !isDirectHlsUrl && /^https?:\/\//i.test(rawExternalUrl) && !finalUrl.startsWith('/api/stream-frame')) {
         finalUrl = `/api/stream-frame?url=${encodeURIComponent(rawExternalUrl)}`;
       }
@@ -4092,6 +4094,12 @@
               hlsInstance.on(Hls.Events.LEVEL_SWITCHED, () =>updateStatsHud());
               hlsInstance.on(Hls.Events.ERROR, (_, data) => {
                 if (!data.fatal || state.currentStream !== cur || cur.activeIdx !== idx) return;
+                const httpCode = Number(data.response?.code || 0);
+                // Instant failover (< 0.5s) when an extracted HLS source reports 403/404/502/503 offline
+                if (data.details === 'manifestLoadError' && httpCode >= 400) {
+                  triggerFailover(cur, idx, `Source offline (${httpCode})`);
+                  return;
+                }
                 if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
                   networkRetries++;
                   setStreamStatus(`Recovering network (${networkRetries}/2)...`, false);
@@ -4892,7 +4900,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v22.0)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v22.1)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">

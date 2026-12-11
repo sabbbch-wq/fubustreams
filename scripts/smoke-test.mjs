@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '22.0', `/api/health version is v22.0 (got ${h.version})`);
+assert(h.version === '22.1', `/api/health version is v22.1 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -156,7 +156,7 @@ const cnnCh = channels.find(c => c.slug === 'cnn');
 const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
 assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v43') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v43 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v44') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v44 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -236,7 +236,9 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v22.0') &&
+  indexHtmlTxt.includes('Fubustreams v22.1') &&
+  indexHtmlTxt.includes('/api/clean-hls') &&
+  indexHtmlTxt.includes('adFreeExtracted') &&
   indexHtmlTxt.includes('mobileBottomNav') &&
   indexHtmlTxt.includes('homeSportsMatchupRail') &&
   indexHtmlTxt.includes('matchup-split-right') &&
@@ -447,6 +449,22 @@ const realLogoCount = channels.filter(c => typeof c.realLogo === 'string' && c.r
 assert(realLogoCount === channels.length, `/api/channels provides official HD realLogo URLs for all ${realLogoCount}/${channels.length} channels`);
 const spWithReplayMeta = spEvents.filter(e => e.id === 'nfl-redzone' || (typeof e.replayUrl === 'string' && e.replayUrl.includes('youtube.com/results') && typeof e.leagueLogo === 'string' && e.leagueLogo.includes('espncdn.com'))).length;
 assert(spWithReplayMeta === spEvents.length, `/api/sports provides leagueLogo & Watch Replay links for all ${spWithReplayMeta}/${spEvents.length} games`);
+
+// 12. v22.1 Inside-out Ad-Free Direct HLS extraction (/api/clean-hls + CORS segment bridge)
+const adFreeChannels = channels.filter(c => (c.links || []).some(l => l.adFreeExtracted && String(l.url || '').startsWith('/api/clean-hls')));
+assert(adFreeChannels.length >= 25, `/api/channels equips ${adFreeChannels.length} major networks with server-extracted Ad-Free Direct HLS`);
+const cleanEspnRes = await apiFetch(`${base}/api/clean-hls?p=wideiptv&slug=ESPN`);
+const cleanEspnTxt = await cleanEspnRes.text();
+assert(cleanEspnRes.status === 200 && cleanEspnTxt.trimStart().startsWith('#EXTM3U'), `/api/clean-hls (wideiptv ESPN) returns live ad-free #EXTM3U (HTTP ${cleanEspnRes.status})`);
+const cleanCdnRes = await apiFetch(`${base}/api/clean-hls?p=cdn&n=${encodeURIComponent('TNT US')}&c=`);
+const cleanCdnTxt = await cleanCdnRes.text();
+const cdnSegLine = cleanCdnTxt.split('\n').map(l => l.trim()).find(l => l.startsWith('/api/hls-proxy?cb=1&'));
+assert(cleanCdnRes.status === 200 && cleanCdnTxt.trimStart().startsWith('#EXTM3U') && Boolean(cdnSegLine), `/api/clean-hls (cdnlivetv TNT US) returns live ad-free #EXTM3U with CORS-bridged segments`);
+if (cdnSegLine) {
+  const segTestRes = await apiFetch(`${base}${cdnSegLine}`);
+  const segTestBuf = Buffer.from(await segTestRes.arrayBuffer());
+  assert(segTestRes.status === 200 && segTestRes.headers.get('access-control-allow-origin') === '*' && segTestBuf.length > 50000, `CORS-bridged TNT US MPEG-TS video segment streams cleanly (${segTestBuf.length} bytes, ACAO=*, 0 ads)`);
+}
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);
