@@ -120,10 +120,17 @@
     #playerSection button:focus-visible,
     #playerSection select:focus-visible,
     #serverLinksContainer button:focus-visible,
-    #channelGrid > div:focus-visible {
+    #channelGrid > div:focus-visible,
+    .sports-matchup-card:focus-visible {
       z-index: 15;
       border-color: rgba(237, 237, 237, 0.55) !important;
       box-shadow: 0 0 0 3px rgba(76, 195, 138, 0.35);
+    }
+    .matchup-split-right {
+      clip-path: polygon(54% 0, 100% 0, 100% 100%, 42% 100%);
+    }
+    .mobile-bottom-nav {
+      padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
     }
     .ui-icon {
       width: 16px;
@@ -284,7 +291,7 @@
       </div>
     </div>
 
-    <div id="topNavPills" class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2 border-t border-white/[0.06] flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+    <div id="topNavPills" class="hidden md:flex max-w-[1600px] mx-auto px-4 sm:px-6 py-2 border-t border-white/[0.06] items-center gap-1 overflow-x-auto no-scrollbar"></div>
 
     <div id="sportsTicker" class="bg-[#0f0f10] border-t border-white/[0.06] px-4 sm:px-6 py-2 flex items-center gap-3 overflow-x-auto no-scrollbar text-xs">
       <span class="font-medium text-[#85858b] shrink-0 flex items-center gap-1.5"><span class="on-air-dot"></span><span>Scores</span></span>
@@ -308,7 +315,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.10</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v22.0</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -600,7 +607,7 @@
   </section>
 
   <!-- FLOATING MINIMIZED MINI-PLAYER BAR -->
-  <div id="miniPlayerBar" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-40 rounded-xl bg-[#19191b] border border-white/[0.12] p-3 shadow-2xl flex items-center justify-between gap-3">
+  <div id="miniPlayerBar" class="hidden fixed bottom-20 md:bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-40 rounded-xl bg-[#19191b] border border-white/[0.12] p-3 shadow-2xl flex items-center justify-between gap-3">
     <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="expandMiniPlayer()">
       <span class="on-air-dot"></span>
       <div class="min-w-0">
@@ -616,7 +623,17 @@
     </div>
   </div>
 
-  <main id="mainContent" class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-6 pb-16 space-y-8"></main>
+  <main id="mainContent" class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-24 md:pb-16 space-y-8"></main>
+
+  <!-- NATIVE-FEEL MOBILE BOTTOM TAB BAR (< md) -->
+  <nav id="mobileBottomNav" aria-label="Mobile navigation" class="md:hidden fixed bottom-0 left-0 right-0 z-40 surface-bar border-t border-white/[0.08] mobile-bottom-nav">
+    <div id="mobileBottomNavList" class="grid grid-cols-5 items-center max-w-md mx-auto px-1 pt-1.5"></div>
+  </nav>
+
+  <!-- GAME REPLAY & HIGHLIGHTS MODAL -->
+  <div id="sportsReplayModal" role="dialog" aria-modal="true" aria-label="Game replay and highlights" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)closeSportsReplayModal()">
+    <div id="sportsReplayModalBody" class="w-full max-w-md rounded-2xl bg-[#19191b] border border-white/[0.10] p-5 shadow-2xl space-y-4"></div>
+  </div>
 
   <!-- PRIVATE BETA INVITE ACCESS GATE OVERLAY -->
   <div id="inviteGateOverlay" role="dialog" aria-modal="true" aria-label="Private beta access" class="hidden fixed inset-0 z-[120] bg-[#141415] flex items-center justify-center p-4">
@@ -670,6 +687,8 @@
       plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
       chevronLeft: '<path d="m15 18-6-6 6-6"/>',
       chevronRight: '<path d="m9 18 6-6-6-6"/>',
+      replay: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
       settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>'
     };
     function uiIcon(name) {
@@ -696,6 +715,7 @@
       liveCategory: 'All',
       sports: [],
       sportsFilter: 'ALL',
+      sportsStatusFilter: 'all',
       catalog: [],
       healthInfo: { mode: 'Connecting...', lanUrl: '' },
       auth: { gateEnabled: false, authenticated: true, role: 'local', label: '', code: '', deviceCount: 0, maxDevices: 2, canAdmin: false },
@@ -2896,6 +2916,118 @@
           <span>${n.label}</span>
         </button>
       `).join('');
+
+      const mobileNavEl = document.getElementById('mobileBottomNavList');
+      if (mobileNavEl) {
+        const mobileTabs = [
+          { id: 'home', label: 'Home', icon: 'home' },
+          { id: 'sports', label: 'Sports', icon: 'sports' },
+          { id: 'livetv', label: 'Live TV', icon: 'tv' },
+          { id: 'movies', label: 'Movies', icon: 'movies' },
+          { id: 'tvguide', label: 'Guide', icon: 'guide' }
+        ];
+        mobileNavEl.innerHTML = mobileTabs.map(t => {
+          const active = state.view === t.id || (t.id === 'movies' && state.view === 'series');
+          return `
+          <button onclick="switchView('${t.id}')" aria-label="${t.label}"
+            class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-medium ${active ? 'text-[#ededed]' : 'text-[#85858b]'}">
+            <span class="relative flex items-center justify-center w-8 h-6 rounded-full ${active ? 'bg-[#232325] text-[#4cc38a]' : ''}">
+              ${uiIcon(t.icon)}
+              ${t.id === 'sports' && state.sports.some(s => s.isLive) ? '<span class="w-1.5 h-1.5 rounded-full bg-[#e5484d] absolute top-0.5 right-1"></span>' : ''}
+            </span>
+            <span>${t.label}</span>
+          </button>`;
+        }).join('');
+      }
+    }
+
+    function formatTipOffClock(ev) {
+      if (ev?.startTimeIso) {
+        try {
+          const dt = new Date(ev.startTimeIso);
+          if (!Number.isNaN(dt.getTime())) {
+            const mo = dt.getMonth() + 1;
+            const dy = dt.getDate();
+            const yr = String(dt.getFullYear()).slice(-2);
+            const tm = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(dt);
+            return `${mo}/${dy}/${yr} ${tm}`;
+          }
+        } catch (_) {}
+      }
+      return ev?.time || 'Today';
+    }
+
+    function openSportsReplayModal(spIdx, e) {
+      if (e) e.stopPropagation();
+      const ev = state.sports[spIdx];
+      if (!ev) return;
+      const modal = document.getElementById('sportsReplayModal');
+      const body = document.getElementById('sportsReplayModalBody');
+      if (!modal || !body) return;
+      const safeAwayLogo = safeImgSrc(ev.awayLogo);
+      const safeHomeLogo = safeImgSrc(ev.homeLogo);
+      const safeReplayUrl = /^https?:\/\//i.test(ev.replayUrl || '') ? ev.replayUrl : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ev.awayFull || ev.awayTeam} vs ${ev.homeFull || ev.homeTeam} full game highlights`)}`;
+      const safeRecapUrl = /^https?:\/\//i.test(ev.espnRecapUrl || '') ? ev.espnRecapUrl : '';
+      const leagueShort = (ev.sport || '').split(' ')[0] || 'SPORTS';
+      const hasBox = Array.isArray(ev.awayLinescores) && ev.awayLinescores.length > 0;
+      const pLabel = ev.sport === 'NHL HOCKEY' ? 'P' : 'Q';
+      body.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-[#232325] text-[11px] font-mono text-[#ededed]">${ev.isFinal ? 'FINAL' : (ev.isLive ? 'LIVE' : 'REPLAY')}</span>
+            <span class="text-xs font-mono text-[#85858b]">${escapeHtml(leagueShort)}</span>
+          </div>
+          <button onclick="closeSportsReplayModal()" class="w-8 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" aria-label="Close replay modal">${uiIcon('x')}</button>
+        </div>
+        <div class="rounded-xl bg-[#141415] border border-white/[0.06] p-4 flex items-center justify-between gap-3">
+          <div class="flex flex-col items-center text-center w-24">
+            ${safeAwayLogo ? `<img src="${escapeHtml(safeAwayLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.awayTeam || '')}" class="w-12 h-12 object-contain mb-1.5" />` : ''}
+            <div class="text-xs font-semibold text-[#ededed]">${escapeHtml(ev.awayAbbr || '')}</div>
+            <div class="text-[10px] text-[#85858b] truncate max-w-full">${escapeHtml(ev.awayTeam || '')}</div>
+          </div>
+          <div class="text-center">
+            <div class="text-2xl font-mono font-semibold tabular-nums text-[#ededed]">${escapeHtml(String(ev.awayScore ?? 0))} <span class="text-[#85858b]">–</span> ${escapeHtml(String(ev.homeScore ?? 0))}</div>
+            <div class="text-[11px] font-mono text-[#85858b] mt-1">${escapeHtml(formatTipOffClock(ev))}</div>
+          </div>
+          <div class="flex flex-col items-center text-center w-24">
+            ${safeHomeLogo ? `<img src="${escapeHtml(safeHomeLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.homeTeam || '')}" class="w-12 h-12 object-contain mb-1.5" />` : ''}
+            <div class="text-xs font-semibold text-[#ededed]">${escapeHtml(ev.homeAbbr || '')}</div>
+            <div class="text-[10px] text-[#85858b] truncate max-w-full">${escapeHtml(ev.homeTeam || '')}</div>
+          </div>
+        </div>
+        ${hasBox ? `
+          <div class="rounded-lg bg-[#141415] border border-white/[0.06] p-2.5 overflow-x-auto no-scrollbar">
+            <table class="w-full text-[11px] font-mono tabular-nums text-center text-[#a1a1a6]">
+              <thead><tr class="text-[#85858b]"><th class="text-left font-normal">Team</th>${ev.awayLinescores.map((_, pi) => `<th class="font-normal">${pi < (pLabel === 'P' ? 3 : 4) ? pLabel + (pi + 1) : 'OT'}</th>`).join('')}<th class="text-[#ededed] font-medium">T</th></tr></thead>
+              <tbody>
+                <tr><td class="text-left font-medium text-[#ededed]">${escapeHtml(ev.awayAbbr || 'AWY')}</td>${ev.awayLinescores.map(v => `<td>${escapeHtml(String(v ?? ''))}</td>`).join('')}<td class="font-semibold text-[#ededed]">${escapeHtml(String(ev.awayScore ?? ''))}</td></tr>
+                <tr><td class="text-left font-medium text-[#ededed]">${escapeHtml(ev.homeAbbr || 'HOM')}</td>${(ev.homeLinescores || []).map(v => `<td>${escapeHtml(String(v ?? ''))}</td>`).join('')}<td class="font-semibold text-[#ededed]">${escapeHtml(String(ev.homeScore ?? ''))}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+        <div class="space-y-2">
+          <a href="${escapeHtml(safeReplayUrl)}" target="_blank" rel="noopener noreferrer"
+            class="w-full h-11 px-4 rounded-xl btn-primary text-sm font-medium flex items-center justify-center gap-2">
+            ${uiIcon('replay')}<span>Watch Full Game Highlights</span>
+          </a>
+          ${safeRecapUrl ? `
+            <a href="${escapeHtml(safeRecapUrl)}" target="_blank" rel="noopener noreferrer"
+              class="w-full h-10 px-4 rounded-xl bg-[#232325] hover:bg-[#2d2d30] border border-white/[0.08] text-[#ededed] text-xs font-medium flex items-center justify-center gap-2">
+              ${uiIcon('info')}<span>ESPN Box Score &amp; Game Recap</span>
+            </a>
+          ` : ''}
+          <button onclick="closeSportsReplayModal(); playSportsByIndex(${spIdx});"
+            class="w-full h-10 px-4 rounded-xl bg-[#141415] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] text-xs font-medium flex items-center justify-center gap-2">
+            ${uiIcon('play')}<span>Watch ${escapeHtml(ev.network || 'Broadcast')} Channel</span>
+          </button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function closeSportsReplayModal() {
+      document.getElementById('sportsReplayModal')?.classList.add('hidden');
     }
 
     function updateHeaderBadges() {
@@ -4760,7 +4892,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.10)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v22.0)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -5310,23 +5442,28 @@
         );
         main.innerHTML = `
           <div class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <h1 class="text-2xl font-semibold text-[#ededed]">Live TV <span class="text-sm font-mono text-[#85858b] font-normal ml-1">(<span id="liveChannelHeadingCount">${filtered.length}</span>)</span></h1>
-                <button id="toggleReorderBtn" onclick="state.reorderMode=!state.reorderMode;renderView()"
-                  class="px-3 h-8 rounded-lg text-xs font-medium border flex items-center gap-1.5 ${state.reorderMode ? 'nav-active' : 'bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] border-white/[0.08]'}">
-                  ${uiIcon('arrows')}<span>${state.reorderMode ? 'Done reordering' : 'Reorder / Pin'}</span>
-                </button>
-                <button id="toggleCustomImportBtn" onclick="state.showCustomImportPanel=!state.showCustomImportPanel;renderView()"
-                  class="px-3 h-8 rounded-lg text-xs font-medium border flex items-center gap-1.5 ${state.showCustomImportPanel ? 'nav-active' : 'bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] border-white/[0.08]'}">
-                  ${uiIcon('plus')}<span>Add M3U${state.customChannels.length ? ` (${state.customChannels.length})` : ''}</span>
-                </button>
-                ${state.channelOrder.length ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 h-8 rounded-lg bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-xs font-medium text-[#a1a1a6]">Reset order</button>` : ''}
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 class="text-2xl font-semibold text-[#ededed]">Live TV <span class="text-sm font-mono text-[#85858b] font-normal ml-1">(<span id="liveChannelHeadingCount">${filtered.length}</span>)</span></h1>
+                  <button id="toggleReorderBtn" onclick="state.reorderMode=!state.reorderMode;renderView()"
+                    class="px-3 h-8 rounded-lg text-xs font-medium border flex items-center gap-1.5 ${state.reorderMode ? 'nav-active' : 'bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] border-white/[0.08]'}">
+                    ${uiIcon('arrows')}<span>${state.reorderMode ? 'Done reordering' : 'Reorder / Pin'}</span>
+                  </button>
+                  <button id="toggleCustomImportBtn" onclick="state.showCustomImportPanel=!state.showCustomImportPanel;renderView()"
+                    class="px-3 h-8 rounded-lg text-xs font-medium border flex items-center gap-1.5 ${state.showCustomImportPanel ? 'nav-active' : 'bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] border-white/[0.08]'}">
+                    ${uiIcon('plus')}<span>Add M3U${state.customChannels.length ? ` (${state.customChannels.length})` : ''}</span>
+                  </button>
+                  ${state.channelOrder.length ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 h-8 rounded-lg bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-xs font-medium text-[#a1a1a6]">Reset order</button>` : ''}
+                </div>
+                <div class="relative w-full md:w-72">
+                  <span class="text-[#85858b] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">${uiIcon('search')}</span>
+                  <input id="liveChannelSearchInput" type="text" value="${escapeHtml(state.channelSearch)}" oninput="onLiveChannelSearchInput(this.value)" placeholder="Search channels..."
+                    class="w-full h-10 bg-[#19191b] border border-white/[0.10] rounded-full pl-10 pr-4 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
+                </div>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <input id="liveChannelSearchInput" type="text" value="${escapeHtml(state.channelSearch)}" oninput="onLiveChannelSearchInput(this.value)" placeholder="Filter channels"
-                  class="h-8 bg-[#19191b] border border-white/[0.08] rounded-lg px-3 text-xs text-[#ededed] placeholder-[#85858b]" />
-                ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.liveCategory === cat ? 'nav-active' : 'border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6]'}">${cat}</button>`).join('')}
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                ${categories.map(cat => `<button onclick="filterChannels('${cat}')" class="shrink-0 px-3.5 h-8 rounded-full text-xs font-medium border ${state.liveCategory === cat ? 'nav-active' : 'border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6]'}">${cat}</button>`).join('')}
               </div>
             </div>
             ${state.showCustomImportPanel ? `
@@ -5354,7 +5491,7 @@
                 <button onclick="resetChannelOrder()" class="px-3 h-7 rounded-md bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] font-medium shrink-0">Reset default</button>
               </div>
             ` : ''}
-            <div id="channelGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">${renderChannelCards(filtered, true)}</div>
+            <div id="channelGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">${renderChannelCards(filtered, true)}</div>
           </div>`;
         initChannelSortable();
         return;
@@ -5362,20 +5499,35 @@
 
       if (state.view === 'sports') {
         const sportTypes = [...new Set(['ALL', 'NBA BASKETBALL', 'NHL HOCKEY', 'NFL FOOTBALL', ...state.sports.map(s =>s.sport)])];
-        const formatSportLabel = (st) => st === 'ALL' ? 'All' : st === 'NBA BASKETBALL' ? 'NBA Basketball' : st === 'NHL HOCKEY' ? 'NHL Hockey' : st === 'NFL FOOTBALL' ? 'NFL Football' : st;
+        const formatSportLabel = (st) => st === 'ALL' ? 'All' : st === 'NBA BASKETBALL' ? 'NBA' : st === 'NHL HOCKEY' ? 'NHL' : st === 'NFL FOOTBALL' ? 'NFL' : st;
         let filteredSports = state.sportsFilter === 'ALL' ? [...state.sports] : state.sports.filter(s =>s.sport === state.sportsFilter);
         if (state.sportsFavOnly && state.favoriteTeams.length) {
           filteredSports = filteredSports.filter(ev =>matchesFavoriteTeam(ev));
         }
+        const statusRank = (e) => e.isLive ? 0 : e.isFinal ? 2 : 1;
         filteredSports.sort((a, b) => {
           const favDiff = Number(matchesFavoriteTeam(b)) - Number(matchesFavoriteTeam(a));
           if (favDiff !== 0) return favDiff;
-          return Number(b.isLive) - Number(a.isLive);
+          return statusRank(a) - statusRank(b);
         });
-        const liveGames = filteredSports.filter(ev => ev.isLive);
-        const upcomingGames = filteredSports.filter(ev => !ev.isLive);
+        const allLiveCount = filteredSports.filter(ev => ev.isLive).length;
+        const allUpCount = filteredSports.filter(ev => !ev.isLive && !ev.isFinal).length;
+        const allFinalCount = filteredSports.filter(ev => ev.isFinal).length;
 
-        const renderSportsCard = (ev, compact = false) => {
+        const statusFilter = state.sportsStatusFilter || 'all';
+        const visibleSports = statusFilter === 'live'
+          ? filteredSports.filter(ev => ev.isLive)
+          : statusFilter === 'upcoming'
+          ? filteredSports.filter(ev => !ev.isLive && !ev.isFinal)
+          : statusFilter === 'final'
+          ? filteredSports.filter(ev => ev.isFinal)
+          : filteredSports;
+
+        const liveGames = visibleSports.filter(ev => ev.isLive);
+        const upcomingGames = visibleSports.filter(ev => !ev.isLive && !ev.isFinal);
+        const finalGames = visibleSports.filter(ev => ev.isFinal);
+
+        const renderDiagonalMatchupCard = (ev, compact = false) => {
           const spIdx = state.sports.findIndex(x =>x.id === ev.id);
           const isFavTeam = matchesFavoriteTeam(ev);
           const alertOn = isGameAlertOn(ev.id);
@@ -5383,40 +5535,57 @@
           const pLabel = ev.sport === 'NHL HOCKEY' ? 'P' : 'Q';
           const safeAwayLogo = safeImgSrc(ev.awayLogo);
           const safeHomeLogo = safeImgSrc(ev.homeLogo);
+          const safeLeagueLogo = safeImgSrc(ev.leagueLogo);
           const safeGameId = escapeHtml(String(ev.id || ''));
+          const awayCol = /^#[0-9a-f]{6}$/i.test(ev.awayColor || '') ? ev.awayColor : '#1d4ed8';
+          const homeCol = /^#[0-9a-f]{6}$/i.test(ev.homeColor || '') ? ev.homeColor : '#0f766e';
+          const leagueShort = formatSportLabel(ev.sport);
+          const tipOffStr = formatTipOffClock(ev);
           return `
-          <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-4 rounded-xl bg-[#19191b] border ${isFavTeam ? 'border-white/25' : 'border-white/[0.08]'} hover:border-white/20 flex flex-col justify-between gap-3">
-            <div class="space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
-                <div class="flex items-center gap-2 flex-wrap">
-                  ${ev.isLive ? '<span class="on-air-dot"></span>' : ''}
-                  <span class="font-medium text-[#a1a1a6]">${escapeHtml(formatSportLabel(ev.sport))}</span>
-                  ${ev.matchVerified && ev.isLive ? `<span class="px-1.5 py-0.5 rounded bg-[#4cc38a]/15 text-[#4cc38a] text-[11px] font-mono">${escapeHtml(ev.verifiedFeed || 'Verified')}</span>` : ''}
-                  ${isFavTeam ? '<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#ededed] text-[10px] font-mono">Fav</span>' : ''}
-                  ${ev.isOvertime ? '<span class="px-1.5 py-0.5 rounded bg-[#e5484d]/20 text-[#e5484d] text-[10px] font-mono">OT</span>' : ev.isCloseLate ? '<span class="px-1.5 py-0.5 rounded bg-[#e5484d]/15 text-[#e5484d] text-[10px] font-mono">Close</span>' : ''}
+          <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="sports-matchup-card cursor-pointer rounded-2xl overflow-hidden bg-[#19191b] border ${isFavTeam ? 'border-white/30' : 'border-white/[0.08]'} hover:border-white/25 flex flex-col justify-between transition">
+            <!-- DIAGONAL SPLIT-COLOR TEAM MATCHUP STAGE -->
+            <div class="relative h-36 sm:h-40 w-full overflow-hidden select-none" style="background: linear-gradient(135deg, ${awayCol} 0%, #0f1014 100%);">
+              <div class="absolute inset-0 matchup-split-right" style="background: linear-gradient(135deg, ${homeCol} 0%, #0f1014 100%);"></div>
+              <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/30"></div>
+              <div class="relative z-10 h-full px-4 py-3 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    ${safeLeagueLogo ? `<img src="${escapeHtml(safeLeagueLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(leagueShort)}" class="w-5 h-5 object-contain drop-shadow" />` : ''}
+                    ${ev.isLive ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/65 border border-white/15 text-[10px] font-mono font-semibold text-white"><span class="on-air-dot"></span>LIVE</span>` : ''}
+                    ${ev.isOvertime ? '<span class="px-1.5 py-0.5 rounded-full bg-[#e5484d] text-white text-[10px] font-mono font-semibold">OT</span>' : ev.isCloseLate ? '<span class="px-1.5 py-0.5 rounded-full bg-[#e5484d]/90 text-white text-[10px] font-mono font-semibold">CLOSE</span>' : ''}
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-black/70 border border-white/15 text-[11px] font-mono tabular-nums text-white/95">${escapeHtml(ev.isLive ? (ev.time || 'LIVE') : tipOffStr)}</span>
                 </div>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[11px] font-mono text-[#a1a1a6]">${escapeHtml(ev.network || 'TV')}</span>
+                <div class="flex items-center justify-around gap-3 my-auto">
+                  <div class="flex flex-col items-center">
+                    ${safeAwayLogo ? `<img src="${escapeHtml(safeAwayLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.awayTeam || '')}" class="w-14 h-14 sm:w-16 sm:h-16 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)]" />` : `<span class="text-lg font-bold text-white">${escapeHtml(ev.awayAbbr || '')}</span>`}
+                  </div>
+                  ${ev.isLive ? `
+                    <div class="px-3 py-1 rounded-xl bg-black/65 border border-white/15 font-mono font-semibold text-xl sm:text-2xl tabular-nums text-white shadow-lg">
+                      ${ev.id === 'nfl-redzone' ? 'LIVE' : `${escapeHtml(String(ev.awayScore ?? 0))} <span class="text-white/50">–</span> ${escapeHtml(String(ev.homeScore ?? 0))}`}
+                    </div>
+                  ` : `
+                    <span class="px-2.5 py-0.5 rounded-full bg-black/50 border border-white/15 text-[11px] font-mono font-semibold text-white/85">VS</span>
+                  `}
+                  <div class="flex flex-col items-center">
+                    ${safeHomeLogo ? `<img src="${escapeHtml(safeHomeLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.homeTeam || '')}" class="w-14 h-14 sm:w-16 sm:h-16 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)]" />` : `<span class="text-lg font-bold text-white">${escapeHtml(ev.homeAbbr || '')}</span>`}
+                  </div>
+                </div>
+                <div class="flex items-end justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-sm sm:text-[15px] font-semibold text-white truncate drop-shadow">${escapeHtml(`${ev.awayTeam || ''} vs. ${ev.homeTeam || ''}`)}</div>
+                    <div class="text-[11px] font-mono text-white/75 truncate">${escapeHtml(leagueShort)}${ev.network ? ` • ${escapeHtml(ev.network)}` : ''}</div>
+                  </div>
+                  ${ev.matchVerified && ev.isLive ? `<span class="px-1.5 py-0.5 rounded bg-[#4cc38a]/25 border border-[#4cc38a]/40 text-[#4cc38a] text-[10px] font-mono shrink-0">${escapeHtml(ev.verifiedFeed || 'HD')}</span>` : ''}
+                </div>
               </div>
+            </div>
 
-              <div class="space-y-2 bg-[#141415] rounded-lg p-3 border border-white/[0.06]">
-                <div class="flex items-center justify-between gap-2 text-sm">
-                  <div class="flex items-center gap-2 min-w-0">
-                    ${safeAwayLogo ? `<img src="${escapeHtml(safeAwayLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.awayTeam || '')}" class="w-6 h-6 object-contain shrink-0" />` : ''}
-                    <span class="font-medium text-[#ededed] truncate">${escapeHtml(ev.awayTeam || String(ev.title || '').split('@')[0]?.trim() || '')}</span>
-                    ${ev.awayRecord ? `<span class="text-[11px] text-[#a1a1a6] font-mono tabular-nums shrink-0">(${escapeHtml(ev.awayRecord)})</span>` : ''}
-                  </div>
-                  <span class="font-mono font-semibold text-base tabular-nums ${ev.isLive ? 'text-[#ededed]' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? (ev.isLive ? 'Live' : 'HD') : (ev.isLive ? escapeHtml(String(ev.awayScore ?? '')) : '—')}</span>
-                </div>
-                <div class="flex items-center justify-between gap-2 text-sm">
-                  <div class="flex items-center gap-2 min-w-0">
-                    ${safeHomeLogo ? `<img src="${escapeHtml(safeHomeLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.homeTeam || '')}" class="w-6 h-6 object-contain shrink-0" />` : ''}
-                    <span class="font-medium text-[#ededed] truncate">${escapeHtml(ev.homeTeam || String(ev.title || '').split('@')[1]?.trim() || '')}</span>
-                    ${ev.homeRecord ? `<span class="text-[11px] text-[#a1a1a6] font-mono tabular-nums shrink-0">(${escapeHtml(ev.homeRecord)})</span>` : ''}
-                  </div>
-                  <span class="font-mono font-semibold text-base tabular-nums ${ev.isLive ? 'text-[#ededed]' : 'text-[#85858b]'}">${ev.id === 'nfl-redzone' ? 'TV' : (ev.isLive ? escapeHtml(String(ev.homeScore ?? '')) : '—')}</span>
-                </div>
+            <!-- CLEAN INFO & FULL-WIDTH TOUCH ACTIONS -->
+            <div class="p-3.5 space-y-3 flex-1 flex flex-col justify-between">
+              <div class="space-y-2">
                 ${hasBox ? `
-                  <div class="pt-2 mt-1 border-t border-white/[0.06] overflow-x-auto no-scrollbar">
+                  <div class="rounded-lg bg-[#141415] border border-white/[0.06] px-2.5 py-2 overflow-x-auto no-scrollbar">
                     <table class="w-full text-[11px] font-mono tabular-nums text-center text-[#a1a1a6]">
                       <thead><tr class="text-[#85858b]"><th class="text-left font-normal">Team</th>${ev.awayLinescores.map((_, pi) => `<th class="font-normal">${pi < (pLabel === 'P' ? 3 : 4) ? pLabel + (pi + 1) : 'OT'}</th>`).join('')}<th class="text-[#ededed] font-medium">T</th></tr></thead>
                       <tbody>
@@ -5425,63 +5594,143 @@
                       </tbody>
                     </table>
                   </div>
-                ` : ''}
+                ` : `
+                  <div class="space-y-1 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[#85858b] font-mono text-[11px]">${ev.sport === 'NHL HOCKEY' ? 'PUCK DROP' : 'TIP OFF'}</span>
+                      <span class="font-mono tabular-nums text-[#ededed] font-medium">${escapeHtml(tipOffStr)}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[#85858b] font-mono text-[11px]">BROADCAST</span>
+                      <span class="font-mono text-[#4cc38a] truncate max-w-[60%]">${escapeHtml(ev.network || leagueShort)}</span>
+                    </div>
+                  </div>
+                `}
               </div>
 
-              <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-mono tabular-nums ${ev.isLive ? 'text-[#4cc38a] font-medium' : 'text-[#a1a1a6]'} truncate">${escapeHtml(ev.time || ev.score || '')}</span>
-                ${ev.venue ? `<span class="text-[#85858b] truncate max-w-[52%]">${escapeHtml(ev.venue)}</span>` : ''}
+              <div class="flex items-center gap-2 pt-1">
+                <button onclick="event.stopPropagation(); playSportsByIndex(${spIdx})" class="flex-1 h-10 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 ${compact ? 'bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] border border-white/[0.10]' : 'btn-primary'}">
+                  <span class="${compact ? 'text-[#4cc38a]' : ''}">${uiIcon('play')}</span>
+                  <span>${compact ? `Watch Now (${ev.links.length})` : `Watch Now (${ev.links.length})`}</span>
+                </button>
+                ${state.tvRemoteTargetCode ? `<button data-game-id="${safeGameId}" onclick="event.stopPropagation(); sendTvCommand('play_sports', { gameId: this.dataset.gameId })" class="px-3 h-10 rounded-xl bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] text-xs font-medium shrink-0" title="Cast game to TV">TV</button>` : ''}
+                <button data-game-id="${safeGameId}" onclick="toggleGameAlert(this.dataset.gameId, event)"
+                  class="px-3 h-10 rounded-xl text-xs font-medium border shrink-0 flex items-center gap-1.5 ${alertOn ? 'nav-active text-[#ededed]' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] border-white/[0.08]'}"
+                  title="Notify at tip-off, close finish, and overtime">
+                  ${uiIcon('bell')}<span class="hidden sm:inline">${alertOn ? 'Alert on' : 'Remind'}</span>
+                </button>
               </div>
             </div>
-            <div class="flex items-center gap-2">
-              <button onclick="event.stopPropagation(); playSportsByIndex(${spIdx})" class="flex-1 h-8 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 ${compact ? 'bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] border border-white/[0.08]' : 'btn-primary'}">${uiIcon('play')}<span>${compact ? `Preview (${ev.links.length})` : `Watch (${ev.links.length})`}</span></button>
-              ${state.tvRemoteTargetCode ? `<button data-game-id="${safeGameId}" onclick="event.stopPropagation(); sendTvCommand('play_sports', { gameId: this.dataset.gameId })" class="px-2.5 h-8 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] text-xs font-medium shrink-0" title="Cast game to TV">TV</button>` : ''}
-              <button data-game-id="${safeGameId}" onclick="toggleGameAlert(this.dataset.gameId, event)"
-                class="px-3 h-8 rounded-lg text-xs font-medium border shrink-0 flex items-center gap-1.5 ${alertOn ? 'nav-active text-[#ededed]' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] border-white/[0.08]'}"
-                title="Notify at tip-off, close finish, and overtime">
-                ${uiIcon('bell')}<span>${alertOn ? 'Alert on' : 'Remind me'}</span>
-              </button>
+          </div>`;
+        };
+
+        const renderFinalScorecard = (ev) => {
+          const spIdx = state.sports.findIndex(x => x.id === ev.id);
+          const safeAwayLogo = safeImgSrc(ev.awayLogo);
+          const safeHomeLogo = safeImgSrc(ev.homeLogo);
+          const leagueShort = formatSportLabel(ev.sport);
+          const tipOffStr = formatTipOffClock(ev);
+          const awayWon = Number(ev.awayScore) > Number(ev.homeScore);
+          const homeWon = Number(ev.homeScore) > Number(ev.awayScore);
+          return `
+          <div tabindex="0" onclick="openSportsReplayModal(${spIdx})" class="sports-matchup-card cursor-pointer rounded-2xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 overflow-hidden flex flex-col justify-between">
+            <div class="p-4 sm:p-5 bg-[#151517] border-b border-white/[0.06] flex items-center justify-between gap-2">
+              <div class="flex flex-col items-center text-center w-[30%] min-w-0">
+                <div class="w-14 h-14 rounded-2xl bg-[#202024] border border-white/[0.08] flex items-center justify-center p-2 mb-2">
+                  ${safeAwayLogo ? `<img src="${escapeHtml(safeAwayLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.awayTeam || '')}" class="w-10 h-10 object-contain" />` : `<span class="text-sm font-bold text-[#ededed]">${escapeHtml(ev.awayAbbr || '')}</span>`}
+                </div>
+                <div class="text-sm font-bold tracking-wide ${awayWon ? 'text-white' : 'text-[#a1a1a6]'}">${escapeHtml(ev.awayAbbr || '')}</div>
+                <div class="text-[10px] text-[#85858b] uppercase truncate max-w-full">${escapeHtml(ev.awayFull || ev.awayTeam || '')}</div>
+              </div>
+
+              <div class="flex flex-col items-center justify-center shrink-0">
+                <div class="text-2xl sm:text-3xl font-mono font-bold tabular-nums tracking-tight text-[#ededed] ${state.spoilerMode ? 'spoiler-blur' : ''}">
+                  <span class="${awayWon ? 'text-white' : 'text-[#85858b]'}">${escapeHtml(String(ev.awayScore ?? 0))}</span>
+                  <span class="text-[#85858b] mx-1">–</span>
+                  <span class="${homeWon ? 'text-white' : 'text-[#85858b]'}">${escapeHtml(String(ev.homeScore ?? 0))}</span>
+                </div>
+                <span class="mt-2 px-3 py-0.5 rounded-md bg-[#232325] border border-white/[0.10] text-[10px] font-mono font-semibold tracking-wider text-[#a1a1a6]">FINAL</span>
+              </div>
+
+              <div class="flex flex-col items-center text-center w-[30%] min-w-0">
+                <div class="w-14 h-14 rounded-2xl bg-[#202024] border border-white/[0.08] flex items-center justify-center p-2 mb-2">
+                  ${safeHomeLogo ? `<img src="${escapeHtml(safeHomeLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.homeTeam || '')}" class="w-10 h-10 object-contain" />` : `<span class="text-sm font-bold text-[#ededed]">${escapeHtml(ev.homeAbbr || '')}</span>`}
+                </div>
+                <div class="text-sm font-bold tracking-wide ${homeWon ? 'text-white' : 'text-[#a1a1a6]'}">${escapeHtml(ev.homeAbbr || '')}</div>
+                <div class="text-[10px] text-[#85858b] uppercase truncate max-w-full">${escapeHtml(ev.homeFull || ev.homeTeam || '')}</div>
+              </div>
+            </div>
+
+            <div class="p-4 space-y-3">
+              <div class="space-y-1.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[#85858b] font-mono text-[11px]">${ev.sport === 'NHL HOCKEY' ? 'PUCK DROP' : 'TIP OFF'}</span>
+                  <span class="font-mono tabular-nums text-[#ededed] font-medium">${escapeHtml(tipOffStr)}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[#85858b] font-mono text-[11px]">LEAGUE</span>
+                  <span class="font-mono font-semibold text-amber-400">${escapeHtml(leagueShort)}</span>
+                </div>
+              </div>
+
+              <div class="space-y-2 pt-1">
+                <button onclick="event.stopPropagation(); playSportsByIndex(${spIdx})"
+                  class="w-full h-10 px-4 rounded-xl bg-[#232325] hover:bg-[#2d2d30] border border-white/[0.08] text-[#ededed] text-xs font-semibold flex items-center justify-center gap-2">
+                  <span class="text-[#4cc38a]">${uiIcon('play')}</span><span>Watch Now</span>
+                </button>
+                <button onclick="openSportsReplayModal(${spIdx}, event)"
+                  class="w-full h-10 px-4 rounded-xl bg-[#141415] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] text-xs font-semibold flex items-center justify-center gap-2">
+                  <span class="text-sky-400">${uiIcon('replay')}</span><span>Watch Replay</span>
+                </button>
+              </div>
             </div>
           </div>`;
         };
 
         main.innerHTML = `
-          <div class="space-y-6">
+          <div class="space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 class="text-2xl font-semibold text-[#ededed]">Live Sports</h1>
-                <p class="text-xs text-[#85858b] mt-0.5">Real-time scoreboards and broadcast feeds. Click Remind me for tip-off and overtime alerts.</p>
+                <p class="text-xs text-[#85858b] mt-0.5">Live streams, diagonal matchup cards, final scores, and full-game replays.</p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 ${sportTypes.map(st => `
                   <button onclick="state.sportsFilter='${st}';renderView()"
-                    class="px-3 h-8 rounded-lg text-xs font-medium border ${state.sportsFilter === st ? 'nav-active' : 'border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6]'}">
+                    class="px-3.5 h-8 rounded-full text-xs font-medium border ${state.sportsFilter === st ? 'nav-active' : 'border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6]'}">
                     ${formatSportLabel(st)}
                   </button>
                 `).join('')}
-                <button id="launchSportsQuadBtn" onclick="launchSportsQuad(state.sportsFilter)" class="px-3 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] border border-white/[0.12] text-[#ededed] text-xs font-medium flex items-center gap-1.5" title="Load top 4 games into 4-Cam MultiView">${uiIcon('grid')}<span>Sports Quad</span></button>
+                <button id="launchSportsQuadBtn" onclick="launchSportsQuad(state.sportsFilter)" class="px-3 h-8 rounded-full bg-[#232325] hover:bg-[#2d2d30] border border-white/[0.12] text-[#ededed] text-xs font-medium flex items-center gap-1.5" title="Load top 4 games into 4-Cam MultiView">${uiIcon('grid')}<span>Sports Quad</span></button>
               </div>
             </div>
 
-            <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-wrap items-center gap-1.5 text-xs">
-              <span class="font-medium text-[#a1a1a6] mr-1">Favorite teams</span>
-              ${state.favoriteTeams.length ? `
-                <button id="favTeamsFilterPill" onclick="state.sportsFavOnly=!state.sportsFavOnly;renderView()"
-                  class="px-2.5 h-7 rounded-md font-medium border ${state.sportsFavOnly ? 'nav-active' : 'bg-[#232325] border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed]'}">
-                  ${state.sportsFavOnly ? 'My teams only' : `Filter (${state.favoriteTeams.length})`}
-                </button>
-              ` : ''}
-              ${[...new Set([...PRESET_FAV_TEAMS.slice(0, 6), ...state.favoriteTeams])].map(team => {
-                const active = state.favoriteTeams.some(t =>t.toLowerCase() === team.toLowerCase());
-                return `<button onclick="toggleFavoriteTeam('${team.replace(/'/g, "\\'")}')"
-                  class="px-2.5 h-7 rounded-md font-medium border ${active ? 'nav-active text-[#ededed]' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6]'}">${active ? '' : '+ '}${team}</button>`;
-              }).join('')}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="inline-flex bg-[#19191b] p-1 rounded-xl border border-white/[0.08] text-xs font-medium">
+                <button onclick="state.sportsStatusFilter='all';renderView()" class="px-3 h-7 rounded-lg ${statusFilter === 'all' ? 'nav-active' : 'text-[#85858b] hover:text-[#ededed]'}">All (${filteredSports.length})</button>
+                <button onclick="state.sportsStatusFilter='live';renderView()" class="px-3 h-7 rounded-lg flex items-center gap-1.5 ${statusFilter === 'live' ? 'nav-active' : 'text-[#85858b] hover:text-[#ededed]'}">${allLiveCount > 0 ? '<span class="on-air-dot"></span>' : ''}Live (${allLiveCount})</button>
+                <button onclick="state.sportsStatusFilter='upcoming';renderView()" class="px-3 h-7 rounded-lg ${statusFilter === 'upcoming' ? 'nav-active' : 'text-[#85858b] hover:text-[#ededed]'}">Upcoming (${allUpCount})</button>
+                <button onclick="state.sportsStatusFilter='final';renderView()" class="px-3 h-7 rounded-lg ${statusFilter === 'final' ? 'nav-active' : 'text-[#85858b] hover:text-[#ededed]'}">Final (${allFinalCount})</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                ${state.favoriteTeams.length ? `
+                  <button id="favTeamsFilterPill" onclick="state.sportsFavOnly=!state.sportsFavOnly;renderView()"
+                    class="px-2.5 h-7 rounded-md font-medium border ${state.sportsFavOnly ? 'nav-active' : 'bg-[#232325] border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed]'}">
+                    ${state.sportsFavOnly ? 'My teams only' : `My teams (${state.favoriteTeams.length})`}
+                  </button>
+                ` : ''}
+                ${[...new Set([...PRESET_FAV_TEAMS.slice(0, 6), ...state.favoriteTeams])].map(team => {
+                  const active = state.favoriteTeams.some(t =>t.toLowerCase() === team.toLowerCase());
+                  return `<button onclick="toggleFavoriteTeam('${team.replace(/'/g, "\\'")}')"
+                    class="px-2.5 h-7 rounded-md font-medium border ${active ? 'nav-active text-[#ededed]' : 'bg-[#19191b] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6]'}">${active ? '' : '+ '}${team}</button>`;
+                }).join('')}
+              </div>
             </div>
 
-            ${filteredSports.length === 0 ? `
+            ${visibleSports.length === 0 ? `
               <div class="p-8 rounded-2xl bg-[#19191b] border border-white/[0.08] text-center text-sm text-[#85858b] space-y-3">
-                <div>${state.sportsFavOnly ? 'No live or upcoming games match your favorite teams right now.' : `No live or scheduled ${formatSportLabel(state.sportsFilter)} games on today's slate.`}</div>
-                <button onclick="state.sportsFavOnly=false;state.sportsFilter='ALL';renderView()" class="px-4 h-9 rounded-lg btn-primary text-xs font-medium">Show all games</button>
+                <div>${state.sportsFavOnly ? 'No games match your favorite teams right now.' : `No ${statusFilter === 'all' ? '' : statusFilter + ' '}${formatSportLabel(state.sportsFilter)} games on today's slate.`}</div>
+                <button onclick="state.sportsFavOnly=false;state.sportsFilter='ALL';state.sportsStatusFilter='all';renderView()" class="px-4 h-9 rounded-lg btn-primary text-xs font-medium">Show all games</button>
               </div>
             ` : `
               ${liveGames.length ? `
@@ -5492,7 +5741,7 @@
                     <span class="text-xs font-mono text-[#85858b] tabular-nums">(${liveGames.length})</span>
                   </div>
                   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    ${liveGames.map(ev => renderSportsCard(ev, false)).join('')}
+                    ${liveGames.map(ev => renderDiagonalMatchupCard(ev, false)).join('')}
                   </div>
                 </section>
               ` : ''}
@@ -5500,11 +5749,23 @@
               ${upcomingGames.length ? `
                 <section class="space-y-3">
                   <div class="flex items-center gap-2">
-                    <h2 class="text-base font-medium text-[#a1a1a6]">Upcoming schedule</h2>
+                    <h2 class="text-base font-medium text-[#a1a1a6]">Upcoming matchups</h2>
                     <span class="text-xs font-mono text-[#85858b] tabular-nums">(${upcomingGames.length})</span>
                   </div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    ${upcomingGames.map(ev => renderSportsCard(ev, true)).join('')}
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${upcomingGames.map(ev => renderDiagonalMatchupCard(ev, true)).join('')}
+                  </div>
+                </section>
+              ` : ''}
+
+              ${finalGames.length ? `
+                <section id="finalGamesSection" class="space-y-3">
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-base font-medium text-[#a1a1a6]">Final scores &amp; replays</h2>
+                    <span class="text-xs font-mono text-[#85858b] tabular-nums">(${finalGames.length})</span>
+                  </div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${finalGames.map(ev => renderFinalScorecard(ev)).join('')}
                   </div>
                 </section>
               ` : ''}
@@ -5528,6 +5789,56 @@
 
       main.innerHTML = `
         ${renderSpotlightSectionHtml(hero, spotlightSlides)}
+
+        ${state.sports.length ? `
+          <section id="homeSportsMatchupRail">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed] flex items-center gap-2">
+                ${state.sports.some(s => s.isLive) ? '<span class="on-air-dot"></span>' : ''}
+                <span>Sports matchups</span>
+              </h2>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="switchView('sports')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">All games (${state.sports.length})</button>
+                <div class="hidden sm:flex items-center gap-1">
+                  <button onclick="scrollCarousel('homeSportsCarousel', -520)" aria-label="Scroll matchups left" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
+                  <button onclick="scrollCarousel('homeSportsCarousel', 520)" aria-label="Scroll matchups right" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
+                </div>
+              </div>
+            </div>
+            <div id="homeSportsCarousel" class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth">
+              ${state.sports.slice(0, 10).map((ev, idx) => {
+                const awayCol = /^#[0-9a-f]{6}$/i.test(ev.awayColor || '') ? ev.awayColor : '#1d4ed8';
+                const homeCol = /^#[0-9a-f]{6}$/i.test(ev.homeColor || '') ? ev.homeColor : '#0f766e';
+                const safeAwayLogo = safeImgSrc(ev.awayLogo);
+                const safeHomeLogo = safeImgSrc(ev.homeLogo);
+                const safeLeagueLogo = safeImgSrc(ev.leagueLogo);
+                const leagueShort = (ev.sport || '').split(' ')[0] || 'SPORTS';
+                const pillTxt = ev.isLive ? (ev.time || 'LIVE') : ev.isFinal ? `FINAL ${ev.awayScore}-${ev.homeScore}` : formatTipOffClock(ev);
+                return `
+                <button tabindex="0" onclick="${ev.isFinal ? `openSportsReplayModal(${idx})` : `playSportsByIndex(${idx})`}"
+                  class="sports-matchup-card shrink-0 w-[290px] sm:w-[320px] h-44 rounded-2xl overflow-hidden relative border border-white/[0.10] hover:border-white/30 text-left select-none"
+                  style="background: linear-gradient(135deg, ${awayCol} 0%, #0f1014 100%);">
+                  <div class="absolute inset-0 matchup-split-right" style="background: linear-gradient(135deg, ${homeCol} 0%, #0f1014 100%);"></div>
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/25"></div>
+                  <div class="relative z-10 h-full p-3.5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                      ${safeLeagueLogo ? `<img src="${escapeHtml(safeLeagueLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(leagueShort)}" class="w-5 h-5 object-contain drop-shadow" />` : `<span class="text-[11px] font-mono font-semibold text-white/90">${escapeHtml(leagueShort)}</span>`}
+                      <span class="px-2.5 py-0.5 rounded-full bg-black/70 border border-white/15 text-[11px] font-mono tabular-nums text-white flex items-center gap-1.5">${ev.isLive ? '<span class="on-air-dot"></span>' : ''}${escapeHtml(pillTxt)}</span>
+                    </div>
+                    <div class="flex items-center justify-around gap-3 my-auto">
+                      ${safeAwayLogo ? `<img src="${escapeHtml(safeAwayLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.awayTeam || '')}" class="w-16 h-16 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)]" />` : `<span class="text-lg font-bold text-white">${escapeHtml(ev.awayAbbr || '')}</span>`}
+                      ${safeHomeLogo ? `<img src="${escapeHtml(safeHomeLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.homeTeam || '')}" class="w-16 h-16 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)]" />` : `<span class="text-lg font-bold text-white">${escapeHtml(ev.homeAbbr || '')}</span>`}
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold text-white truncate drop-shadow">${escapeHtml(`${ev.awayTeam || ''} vs. ${ev.homeTeam || ''}`)}</div>
+                      <div class="text-[11px] font-mono text-white/80 truncate">${escapeHtml(leagueShort)}${ev.isLive ? ` • ${escapeHtml(ev.score || '')}` : ''}</div>
+                    </div>
+                  </div>
+                </button>`;
+              }).join('')}
+            </div>
+          </section>
+        ` : ''}
 
         ${(() => {
           const liveTrending = [];
@@ -5619,7 +5930,7 @@
             <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Live TV channels</h2>
             <button onclick="switchView('livetv')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap shrink-0">View all (${state.channels.length})</button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">${renderChannelCards(state.channels.slice(0, 8))}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">${renderChannelCards(state.channels.slice(0, 8))}</div>
         </section>
 
         <section>
@@ -6012,45 +6323,58 @@
         const isSaved = isChannelSaved(ch.slug);
         const safeSlug = escapeHtml(ch.slug);
         const safeName = escapeHtml(ch.name);
+        const primaryLogo = safeImgSrc(ch.realLogo) || safeImgSrc(ch.logo) || '';
+        const fallbackLogo = safeImgSrc(ch.logo) || '';
         return `
         <div tabindex="0" role="button" data-ch-slug="${safeSlug}" onclick="playChannelByIndex(${globalIdx})"
-          class="relative cursor-pointer p-3 rounded-xl bg-[#19191b] border ${isPinned ? 'border-white/20' : ch.isCustom ? 'border-emerald-500/35' : 'border-white/10'} hover:border-white/20 transition flex flex-col items-center text-center gap-1.5 group">
-          ${allowReorder ? `
-            <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[9px] font-mono ${ch.isCustom ? 'text-emerald-300' : 'text-[#85858b]'}">${ch.isCustom ? 'M3U' : `#${globalIdx + 1}`}</span>
-            <div class="absolute top-1.5 right-1.5 flex items-center gap-1">
-              <button onclick="toggleSavedChannel('${safeSlug}', event)" title="${isSaved ? 'Remove from Saved Channels' : 'Save to My Stuff'}" aria-label="Save ${safeName}"
-                class="w-6 h-6 rounded-md flex items-center justify-center text-[11px] bg-[#232325]/90 hover:bg-[#2d2d30]">${uiIcon(isSaved ? 'heartFilled' : 'heart')}</button>
-              <button onclick="pinChannelToTop('${safeSlug}', event)" title="Pin ${safeName} to top" aria-label="Pin ${safeName} to top" class="w-6 h-6 rounded-md flex items-center justify-center ${isPinned ? 'btn-primary' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}">${uiIcon('pin')}</button>
-            </div>
-          ` : ''}
-          <div class="h-8 flex items-center justify-center ${allowReorder ? 'mt-3' : ''}">
-            <img src="${escapeHtml(ch.logo)}" onerror="this.style.display='none'" alt="${safeName}" class="max-h-8 max-w-[85px] object-contain brightness-110" />
+          class="relative cursor-pointer rounded-2xl overflow-hidden bg-[#19191b] border ${isPinned ? 'border-white/25' : ch.isCustom ? 'border-emerald-500/35' : 'border-white/[0.08]'} hover:border-white/25 transition flex flex-col group">
+          <!-- BROADCAST LOGO STAGE -->
+          <div class="relative h-24 sm:h-28 w-full bg-gradient-to-b from-[#212125] to-[#17171a] border-b border-white/[0.06] flex items-center justify-center px-5 py-3">
+            ${allowReorder ? `
+              <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-black/55 text-[10px] font-mono ${ch.isCustom ? 'text-emerald-300' : 'text-[#85858b]'}">${ch.isCustom ? 'M3U' : `#${globalIdx + 1}`}</span>
+              <div class="absolute top-2 right-2 flex items-center gap-1">
+                <button onclick="toggleSavedChannel('${safeSlug}', event)" title="${isSaved ? 'Remove from Saved Channels' : 'Save to My Stuff'}" aria-label="Save ${safeName}"
+                  class="w-7 h-7 rounded-lg flex items-center justify-center bg-black/55 hover:bg-[#2d2d30] text-[#ededed]">${uiIcon(isSaved ? 'heartFilled' : 'heart')}</button>
+                <button onclick="pinChannelToTop('${safeSlug}', event)" title="Pin ${safeName} to top" aria-label="Pin ${safeName} to top" class="w-7 h-7 rounded-lg flex items-center justify-center ${isPinned ? 'btn-primary' : 'bg-black/55 hover:bg-[#2d2d30] text-[#a1a1a6]'}">${uiIcon('pin')}</button>
+              </div>
+            ` : (hasHls ? `<span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-[#4cc38a]/15 border border-[#4cc38a]/30 text-[9px] font-mono text-[#4cc38a]">HD</span>` : '')}
+            <img src="${escapeHtml(primaryLogo)}" onerror="this.onerror=null;this.src='${escapeHtml(fallbackLogo)}'" loading="lazy" alt="${safeName}"
+              class="max-h-14 sm:max-h-16 max-w-[76%] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] group-hover:scale-[1.03] transition-transform" />
           </div>
-          <div class="text-xs font-medium truncate w-full">${safeName}</div>
-          ${epgInfo ? `
-            <div class="w-full text-left space-y-1 pt-0.5">
-              <div class="text-[10px] font-semibold text-[#a1a1a6] truncate" title="${escapeHtml(epgInfo.now)}">${escapeHtml(epgInfo.now)}</div>
-              <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden">
-                <div class="h-full btn-primary" style="width:${Math.max(0, Math.min(100, Number(epgInfo.progressPct) || 0))}%"></div>
+
+          <!-- CLEAN FOOTER WITH EPG + TACTILE PLAY BUTTON -->
+          <div class="p-3 flex-1 flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs sm:text-[13px] font-semibold text-[#ededed] truncate">${safeName}</div>
+                <div class="text-[11px] text-[#85858b] truncate mt-0.5" title="${escapeHtml(epgInfo ? epgInfo.now : `${ch.links.length} Sources`)}">
+                  ${epgInfo ? escapeHtml(epgInfo.now) : `${hasHls ? 'Direct HLS • ' : ''}${ch.links.length} sources`}
+                </div>
               </div>
-              <div class="flex items-center justify-between text-[9px] text-[#85858b]">
-                <span class="truncate max-w-[68%]">Next: ${escapeHtml(epgInfo.next)}</span>
-                <span class="font-mono text-emerald-400 shrink-0">${Number(epgInfo.remainingMins) || 0}m</span>
+              <span class="w-9 h-9 rounded-xl bg-[#232325] border border-white/[0.08] text-[#4cc38a] group-hover:bg-[#4cc38a] group-hover:text-[#0f0f10] flex items-center justify-center shrink-0 transition-colors" aria-hidden="true">
+                ${uiIcon('play')}
+              </span>
+            </div>
+            ${epgInfo ? `
+              <div class="space-y-1">
+                <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden">
+                  <div class="h-full bg-[#4cc38a]" style="width:${Math.max(4, Math.min(100, Number(epgInfo.progressPct) || 0))}%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-[#85858b]">
+                  <span class="truncate max-w-[72%]">Next: ${escapeHtml(epgInfo.next)}</span>
+                  <span class="font-mono text-[#4cc38a] shrink-0 tabular-nums">${Number(epgInfo.remainingMins) || 0}m</span>
+                </div>
               </div>
-            </div>
-          ` : `
-            <span class="text-[10px] px-2 py-0.5 rounded-full ${hasHls ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[#232325] text-[#a1a1a6]'} font-semibold">
-              ${hasHls ? '● HLS + ' : ''}${ch.links.length} Sources
-            </span>
-          `}
-          ${allowReorder && state.reorderMode ? `
-            <div class="w-full pt-1.5 mt-0.5 border-t border-white/10 grid ${ch.isCustom ? 'grid-cols-4' : 'grid-cols-3'} gap-1">
-              <button onclick="pinChannelToTop('${safeSlug}', event)" title="Pin to #1" class="py-1 rounded bg-[#232325] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-[10px] font-semibold">Top</button>
-              <button onclick="moveChannelBy('${safeSlug}', -1, event)" ${isFirst ? 'disabled' : ''} title="Move Up" class="py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-white text-[10px] font-semibold ${isFirst ? 'opacity-30 cursor-not-allowed' : ''}">↑</button>
-              <button onclick="moveChannelBy('${safeSlug}', 1, event)" ${isLast ? 'disabled' : ''} title="Move Down" class="py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-white text-[10px] font-semibold ${isLast ? 'opacity-30 cursor-not-allowed' : ''}">↓</button>
-              ${ch.isCustom ? `<button onclick="removeCustomChannel('${safeSlug}', event)" aria-label="Remove ${safeName}" title="Remove custom channel" class="py-1 rounded bg-[#e5484d]/15 hover:bg-[#e5484d] text-[#e5484d] hover:text-white text-xs font-medium flex items-center justify-center">${uiIcon('trash')}</button>` : ''}
-            </div>
-          ` : ''}
+            ` : ''}
+            ${allowReorder && state.reorderMode ? `
+              <div class="w-full pt-2 mt-0.5 border-t border-white/10 grid ${ch.isCustom ? 'grid-cols-4' : 'grid-cols-3'} gap-1">
+                <button onclick="pinChannelToTop('${safeSlug}', event)" title="Pin to #1" class="py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-[10px] font-semibold">Top</button>
+                <button onclick="moveChannelBy('${safeSlug}', -1, event)" ${isFirst ? 'disabled' : ''} title="Move Up" class="py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-white text-[10px] font-semibold ${isFirst ? 'opacity-30 cursor-not-allowed' : ''}">↑</button>
+                <button onclick="moveChannelBy('${safeSlug}', 1, event)" ${isLast ? 'disabled' : ''} title="Move Down" class="py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-white text-[10px] font-semibold ${isLast ? 'opacity-30 cursor-not-allowed' : ''}">↓</button>
+                ${ch.isCustom ? `<button onclick="removeCustomChannel('${safeSlug}', event)" aria-label="Remove ${safeName}" title="Remove custom channel" class="py-1.5 rounded-lg bg-[#e5484d]/15 hover:bg-[#e5484d] text-[#e5484d] hover:text-white text-xs font-medium flex items-center justify-center">${uiIcon('trash')}</button>` : ''}
+              </div>
+            ` : ''}
+          </div>
         </div>`;
       }).join('');
     }

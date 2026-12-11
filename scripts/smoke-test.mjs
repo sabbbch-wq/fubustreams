@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.10', `/api/health version is v21.10 (got ${h.version})`);
+assert(h.version === '22.0', `/api/health version is v22.0 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -156,7 +156,7 @@ const cnnCh = channels.find(c => c.slug === 'cnn');
 const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
 assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v42') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v42 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v43') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v43 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -236,7 +236,11 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v21.10') &&
+  indexHtmlTxt.includes('Fubustreams v22.0') &&
+  indexHtmlTxt.includes('mobileBottomNav') &&
+  indexHtmlTxt.includes('homeSportsMatchupRail') &&
+  indexHtmlTxt.includes('matchup-split-right') &&
+  indexHtmlTxt.includes('openSportsReplayModal') &&
   indexHtmlTxt.includes('IS_SMART_TV_WEBVIEW') &&
   indexHtmlTxt.includes('enableWorker: !IS_SMART_TV_WEBVIEW') &&
   indexHtmlTxt.includes('x5-playsinline="true"') &&
@@ -257,7 +261,7 @@ assert(
   !indexHtmlTxt.includes('>${item.title}<') &&
   !indexHtmlTxt.includes('>${ep.number}. ${ep.name}<') &&
   !indexHtmlTxt.includes('>${link.label}<'),
-  `index.html includes v21.10 Smart TV WebView player, D-pad focus, dynamic ESPN matchup banner, proxy-smart shield, live Top 10 & XSS escaping`
+  `index.html includes v22.0 Broadcast Stage UI, diagonal sports matchups, FINAL replays, mobile bottom nav, WebView player & XSS escaping`
 );
 
 // 7f. v21.6 Live Top 10 charts & zero-bloat paginated catalog checks
@@ -437,6 +441,12 @@ const wvResolveRes = await apiFetch(`${base}/api/resolve-stream`, {
 const wvResolveJson = await wvResolveRes.json();
 const normalizedUa = String(wvResolveJson?.headers?.['User-Agent'] || '');
 assert(wvResolveRes.status === 200 && normalizedUa.includes('Windows NT 10.0') && !/\bwv\b|TV Bro|WebView/i.test(normalizedUa), `/api/resolve-stream strips Android WebView wv/TV Bro tokens to desktop Chrome UA`);
+
+// 11. v22.0 Official 90/90 network realLogo + sports replay/league metadata checks
+const realLogoCount = channels.filter(c => typeof c.realLogo === 'string' && c.realLogo.includes('tv-logo/tv-logos@main/')).length;
+assert(realLogoCount === channels.length, `/api/channels provides official HD realLogo URLs for all ${realLogoCount}/${channels.length} channels`);
+const spWithReplayMeta = spEvents.filter(e => e.id === 'nfl-redzone' || (typeof e.replayUrl === 'string' && e.replayUrl.includes('youtube.com/results') && typeof e.leagueLogo === 'string' && e.leagueLogo.includes('espncdn.com'))).length;
+assert(spWithReplayMeta === spEvents.length, `/api/sports provides leagueLogo & Watch Replay links for all ${spWithReplayMeta}/${spEvents.length} games`);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);

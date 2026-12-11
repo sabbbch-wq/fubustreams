@@ -39,7 +39,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.10';
+const APP_VERSION = '22.0';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -2830,6 +2830,101 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = []) {
   return links;
 }
 
+// Verified 90/90 official broadcast network logos from tv-logo/tv-logos via jsDelivr CDN (with /api/logo/:slug.svg fallback)
+const TV_LOGO_CDN = 'https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/';
+const REAL_CHANNEL_LOGOS = {
+  espn: 'countries/united-states/espn-us.png',
+  espn2: 'countries/united-states/espn-2-us.png',
+  tnt: 'countries/united-states/tnt-us.png',
+  nbatv: 'countries/united-states/nba-tv-us.png',
+  tsn1: 'countries/canada/tsn-1-ca.png',
+  tsn2: 'countries/canada/tsn-2-ca.png',
+  tsn3: 'countries/canada/tsn-3-ca.png',
+  tsn4: 'countries/canada/tsn-4-ca.png',
+  tsn5: 'countries/canada/tsn-5-ca.png',
+  sportsnet: 'countries/canada/sportsnet-ontario-ca.png',
+  sportsnet1: 'countries/canada/sportsnet-one-ca.png',
+  sportsnet360: 'countries/canada/sportsnet-360-ca.png',
+  skysports: 'countries/united-kingdom/sky-sports-main-event-uk.png',
+  fs1: 'countries/united-states/fox-sports-1-us.png',
+  yes: 'countries/united-states/yes-network-us.png',
+  msg: 'countries/united-states/msg-us.png',
+  abc: 'countries/united-states/abc-us.png',
+  cbs: 'countries/united-states/cbs-logo-white-us.png',
+  nbc: 'countries/united-states/nbc-us.png',
+  fox: 'countries/united-states/fox-us.png',
+  disney: 'countries/united-states/disney-channel-us.png',
+  disneyxd: 'countries/united-states/disney-xd-us.png',
+  disneyjr: 'countries/united-states/disney-jr-us.png',
+  cartoonnetwork: 'countries/united-states/cartoon-network-us.png',
+  nickelodeon: 'countries/united-states/nickelodeon-us.png',
+  nicktoons: 'countries/united-states/nick-toons-us.png',
+  adultswim: 'countries/united-states/adult-swim-us.png',
+  bet: 'countries/united-states/bet-us.png',
+  hgtv: 'countries/united-states/hgtv-us.png',
+  foodnetwork: 'countries/united-states/food-network-us.png',
+  id: 'countries/united-states/investigation-discovery-us.png',
+  hallmark: 'countries/united-states/hallmark-channel-us.png',
+  amc: 'countries/united-states/amc-us.png',
+  hbo: 'countries/united-states/hbo-us.png',
+  cnn: 'countries/united-states/cnn-us.png',
+  cnbc: 'countries/united-states/cnbc-us.png',
+  foxnews: 'countries/united-states/fox-news-us.png',
+  espnplus: 'countries/united-states/espn-deportes-us.png',
+  espnu: 'countries/united-states/espn-u-us.png',
+  espnews: 'countries/united-states/espnews-us.png',
+  fs2: 'countries/united-states/fox-sports-2-us.png',
+  nflnet: 'countries/united-states/nfl-network-us.png',
+  nflredzone: 'countries/united-states/nfl-red-zone-us.png',
+  mlbnet: 'countries/united-states/mlb-network-us.png',
+  nhlnet: 'countries/united-states/nhl-network-us.png',
+  cbssn: 'countries/united-states/cbs-sports-network-us.png',
+  golf: 'countries/united-states/nbc-golf-channel-us.png',
+  tennis: 'countries/united-states/tennis-channel-us.png',
+  'sn-east': 'countries/canada/sportsnet-east-ca.png',
+  'sn-west': 'countries/canada/sportsnet-west-ca.png',
+  nesn: 'countries/united-states/nesn-us.png',
+  'nbcs-boston': 'countries/united-states/nbcsn-boston-us.png',
+  'nbcs-bayarea': 'countries/united-states/nbcsn-bay-area-us.png',
+  'spectrum-la': 'countries/united-states/spectrum-sportsnet-us.png',
+  rds: 'countries/canada/rds-ca.png',
+  rds2: 'countries/canada/rds-2-ca.png',
+  tvasports: 'countries/canada/tva-sports-ca.png',
+  tvasports2: 'countries/canada/tva-sports-2-ca.png',
+  cbc: 'countries/canada/cbc-ca.png',
+  ctv: 'countries/canada/ctv-ca.png',
+  msnbc: 'countries/united-states/msnbc-hz-us.png',
+  bbcnews: 'countries/united-kingdom/bbc-news-uk.png',
+  bloomberg: 'countries/united-states/bloomberg-television-us.png',
+  skynews: 'countries/united-kingdom/sky-news-uk.png',
+  cw: 'countries/united-states/the-cw-us.png',
+  fx: 'countries/united-states/fx-us.png',
+  fxx: 'countries/united-states/fxx-us.png',
+  usa: 'countries/united-states/usa-us.png',
+  bravo: 'countries/united-states/bravo-us.png',
+  syfy: 'countries/united-states/syfy-us.png',
+  comedycentral: 'countries/united-states/comedy-central-us.png',
+  paramount: 'countries/united-states/paramount-network-us.png',
+  ae: 'countries/united-states/a-and-e-us.png',
+  tbs: 'countries/united-states/tbs-us.png',
+  trutv: 'countries/united-states/tru-tv-us.png',
+  lifetime: 'countries/united-states/lifetime-us.png',
+  tlc: 'countries/united-states/tlc-us.png',
+  discovery: 'countries/united-states/discovery-channel-us.png',
+  history: 'countries/united-states/history-channel-us.png',
+  natgeo: 'countries/united-states/national-geographic-us.png',
+  animalplanet: 'countries/united-states/animal-planet-us.png',
+  hbo2: 'countries/canada/hbo-2-ca.png',
+  showtime: 'countries/united-states/showtime-us.png',
+  starz: 'countries/united-states/starz-us.png',
+  cinemax: 'countries/united-states/cinemax-us.png',
+  tcm: 'countries/united-states/tcm-us.png',
+  nickjr: 'countries/united-states/nick-jr-us.png',
+  mtv: 'countries/united-states/mtv-us.png',
+  vh1: 'countries/united-states/vh1-us.png',
+  cmt: 'countries/united-states/cmt-us.png'
+};
+
 app.get('/api/channels', async (req, res) => {
   // Never probe all HLS streams on serverless cold starts (zero wasted origin bandwidth)
   const [{ map, activeDomain }, hlsMap] = await Promise.all([
@@ -2845,6 +2940,7 @@ app.get('/api/channels', async (req, res) => {
       name: ch.name,
       category: ch.category,
       logo: `/api/logo/${ch.slug}.svg`,
+      realLogo: REAL_CHANNEL_LOGOS[ch.slug] ? `${TV_LOGO_CDN}${REAL_CHANNEL_LOGOS[ch.slug]}` : `/api/logo/${ch.slug}.svg`,
       links: buildChannelLinks(ch, exactId, activeDomain, hlsItems)
     };
   });
@@ -3519,11 +3615,13 @@ app.get('/api/sports', async (req, res) => {
 
   for (const lg of espnLeagues) {
     const defaultCh = getChannelBySlug(lg.defaultSlug) || espnCh;
+    const leagueCode = lg.sport === 'NBA BASKETBALL' ? 'nba' : lg.sport === 'NHL HOCKEY' ? 'nhl' : 'nfl';
+    const leagueLogo = `https://a.espncdn.com/i/teamlogos/leagues/500/${leagueCode}.png`;
     for (const ev of lg.events || []) {
       const comp = ev.competitions?.[0];
       if (!comp) continue;
       const statusState = ev.status?.type?.state || 'pre';
-      if (statusState === 'post') continue;
+      const isFinal = statusState === 'post';
 
       const away = comp.competitors?.find(c => c.homeAway === 'away');
       const home = comp.competitors?.find(c => c.homeAway === 'home');
@@ -3577,15 +3675,25 @@ app.get('/api/sports', async (req, res) => {
       };
       const awayLead = away?.leaders?.[0]?.leaders?.[0] || null;
       const homeLead = home?.leaders?.[0]?.leaders?.[0] || null;
+      const replayQuery = `${awayFull} vs ${homeFull} ${leagueCode.toUpperCase()} full game highlights`;
+      const replayUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(replayQuery)}`;
+      const espnRecapUrl = `https://www.espn.com/${leagueCode}/game/_/gameId/${encodeURIComponent(String(ev.id || ''))}`;
 
       liveEvents.push({
         id: String(ev.id),
         state: statusState,
         isLive: statusState === 'in',
+        isFinal,
+        startTimeIso: ev.date || '',
+        leagueLogo,
+        replayUrl,
+        espnRecapUrl,
         period: periodNum,
         displayClock: ev.status?.displayClock || '',
         awayTeam: awayName,
         homeTeam: homeName,
+        awayFull,
+        homeFull,
         awayAbbr: away?.team?.abbreviation || awayName.slice(0, 3).toUpperCase(),
         homeAbbr: home?.team?.abbreviation || homeName.slice(0, 3).toUpperCase(),
         awayLogo: away?.team?.logo || '',
@@ -3615,7 +3723,7 @@ app.get('/api/sports', async (req, res) => {
         verifiedFeed: gameStreamInfo.verifiedFeed,
         time: shortDetail,
         title: `${awayName} @ ${homeName}`,
-        score: statusState === 'in' ? `${away?.team?.abbreviation} ${awayScore} - ${homeScore} ${home?.team?.abbreviation}` : shortDetail,
+        score: (statusState === 'in' || isFinal) ? `${away?.team?.abbreviation} ${awayScore} - ${homeScore} ${home?.team?.abbreviation}` : shortDetail,
         links: gameStreamInfo.links
       });
     }
@@ -3668,7 +3776,8 @@ app.get('/api/sports', async (req, res) => {
     });
   }
 
-  liveEvents.sort((a, b) => Number(b.isLive) - Number(a.isLive));
+  const stateRank = (e) => (e.isLive ? 0 : e.isFinal ? 2 : 1);
+  liveEvents.sort((a, b) => stateRank(a) - stateRank(b));
 
   if (liveEvents.length > 0) return res.json({ events: liveEvents });
 
