@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '21.9', `/api/health version is v21.9 (got ${h.version})`);
+assert(h.version === '21.10', `/api/health version is v21.10 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount >= 90, `/api/health channelsCount=${h.channelsCount} (>= 90)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -156,7 +156,7 @@ const cnnCh = channels.find(c => c.slug === 'cnn');
 const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
 assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v41') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v41 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v42') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v42 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -236,7 +236,11 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v21.9') &&
+  indexHtmlTxt.includes('Fubustreams v21.10') &&
+  indexHtmlTxt.includes('IS_SMART_TV_WEBVIEW') &&
+  indexHtmlTxt.includes('enableWorker: !IS_SMART_TV_WEBVIEW') &&
+  indexHtmlTxt.includes('x5-playsinline="true"') &&
+  !indexHtmlTxt.includes('id="mainIframe" class="w-full h-full border-0"\n              sandbox=') &&
   !indexHtmlTxt.includes('onChannelDragStart') &&
   !indexHtmlTxt.includes('zlive.st/embed/') &&
   !indexHtmlTxt.includes('.skeleton-shimmer') &&
@@ -253,7 +257,7 @@ assert(
   !indexHtmlTxt.includes('>${item.title}<') &&
   !indexHtmlTxt.includes('>${ep.number}. ${ep.name}<') &&
   !indexHtmlTxt.includes('>${link.label}<'),
-  `index.html includes v21.9 unbloated UI, dynamic ESPN matchup banner, proxy-smart shield, live Top 10 & XSS escaping`
+  `index.html includes v21.10 Smart TV WebView player, D-pad focus, dynamic ESPN matchup banner, proxy-smart shield, live Top 10 & XSS escaping`
 );
 
 // 7f. v21.6 Live Top 10 charts & zero-bloat paginated catalog checks
@@ -404,6 +408,35 @@ const scrubBody = scrubHtml.split(/<\/head>/i)[1] || scrubHtml;
 assert(daddyScrub.status === 200 && strippedHdr >= 2 && !/profitableratecpmnetwork|cogwayskerb|livenswhacked|llvpn\.com/i.test(scrubBody), `/api/stream-frame strips ${strippedHdr} DaddyLive ad scripts cleanly (0 ad scripts left in body)`);
 assert(scrubCsp.includes('sandbox') && !scrubCsp.includes('allow-same-origin'), `/api/stream-frame isolates fetched HTML in opaque sandbox CSP ("${scrubCsp}")`);
 assert(scrubHtml.includes('makeMemStorage') && scrubHtml.includes('neutralizeOverlays') && scrubHtml.includes('closed: false'), `/api/stream-frame injects Aetherly in-memory Storage shim, fake window.open & overlay neutralizer`);
+
+// 10. Smart TV / Android WebView compatibility checks (CORS preflight, X-Frame-Options stripping, wv UA stripping, WebView hls.js)
+const optRes = await fetch(`${base}/api/hls-proxy`, { method: 'OPTIONS' });
+assert(optRes.status === 204 && optRes.headers.get('access-control-allow-origin') === '*' && !optRes.headers.get('x-frame-options'), `/api/hls-proxy handles CORS OPTIONS preflight cleanly (HTTP ${optRes.status}, ACAO=*)`);
+
+const hlsPlayerRes = await apiFetch(`${base}/api/hls-player?src=${encodeURIComponent('/api/hls-proxy?url=https://www.bloomberg.com/media-manifest/streams/us.m3u8')}`);
+const hlsPlayerHtml = await hlsPlayerRes.text();
+assert(
+  hlsPlayerRes.status === 200 &&
+  hlsPlayerRes.headers.get('access-control-allow-origin') === '*' &&
+  !hlsPlayerRes.headers.get('x-frame-options') &&
+  !hlsPlayerRes.headers.get('content-security-policy') &&
+  hlsPlayerHtml.includes('enableWorker: !isAndroidWebView') &&
+  hlsPlayerHtml.includes('x5-playsinline="true"'),
+  `/api/hls-player strips X-Frame-Options/CSP, sets ACAO=*, and enables Android WebView hls.js compatibility`
+);
+
+const wvResolveRes = await apiFetch(`${base}/api/resolve-stream`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    url: 'https://www.bloomberg.com/media-manifest/streams/us.m3u8',
+    headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 11; TCL Google TV; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/114.0.0.0 Safari/537.36 TV Bro' },
+    probe: false
+  })
+});
+const wvResolveJson = await wvResolveRes.json();
+const normalizedUa = String(wvResolveJson?.headers?.['User-Agent'] || '');
+assert(wvResolveRes.status === 200 && normalizedUa.includes('Windows NT 10.0') && !/\bwv\b|TV Bro|WebView/i.test(normalizedUa), `/api/resolve-stream strips Android WebView wv/TV Bro tokens to desktop Chrome UA`);
 
 console.log(`\nRESULTS: ${passed} passed, ${failed} failed\n`);
 if (failed > 0) process.exit(1);

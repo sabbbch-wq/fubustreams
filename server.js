@@ -39,7 +39,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.9';
+const APP_VERSION = '21.10';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -2053,8 +2053,28 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
   return { html, strippedCount };
 }
 
+// Normalize proxy/embed responses for Smart TV / Android System WebView compatibility
+function applyStreamProxyCorsHeaders(res, { stripCsp = true } = {}) {
+  res.removeHeader('X-Frame-Options');
+  res.removeHeader('Cross-Origin-Resource-Policy');
+  if (stripCsp) {
+    res.removeHeader('Content-Security-Policy');
+    res.removeHeader('Content-Security-Policy-Report-Only');
+  }
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Range, Origin, Referer, User-Agent, Content-Type, Accept, Authorization, X-Requested-With');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges, Content-Type, X-Fubu-Cache, X-Fubu-Origin-Offload, X-Fubu-Ads-Stripped, X-Fubu-Shield-Version');
+}
+
+app.options(['/api/hls-proxy', '/api/hls-player', '/api/stream-frame'], (req, res) => {
+  applyStreamProxyCorsHeaders(res, { stripCsp: true });
+  return res.status(204).end();
+});
+
 // Zero-Bandwidth Manifest-Only HLS Rewriter (NEVER pipes heavy .ts/.m4s/.aac video bytes through Vercel!)
 app.get('/api/hls-proxy', async (req, res) => {
+  applyStreamProxyCorsHeaders(res, { stripCsp: true });
   const rawUrlParam = typeof req.query.url === 'string' ? req.query.url.trim() : '';
   const { url: targetUrl, headers: pipeHeaders } = extractors.parseStreamInput(rawUrlParam);
   const isLivePipe = req.query.live === '1';
@@ -2094,15 +2114,12 @@ app.get('/api/hls-proxy', async (req, res) => {
   const encodedHeaderStr = extractors.encodeHeaderParam(customHeaders);
   const headerParam = encodedHeaderStr ? `&h=${encodeURIComponent(encodedHeaderStr)}` : '';
 
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-
   const isHttpsOrigin = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
   const allowHttpMixedContentBridge = req.query.mc === '1' && parsed.protocol === 'http:';
 
   // HARD GUARD: Never proxy heavy HTTPS video chunks (.ts/.m4s/.aac/.mp4) through Vercel Fast Origin Transfer!
   // Exception: Plain http:// segments explicitly tagged mc=1 (HTTPS Mixed-Content bridge) when no extProxy is set,
-  // because HTTPS browsers block direct http:// XHR fetches (fixes ESPN, ESPN 2, NBA TV, FS1, Disney, Food Network, etc.).
+  // because HTTPS browsers and Smart TV WebViews block direct http:// XHR fetches (fixes ESPN, ESPN 2, NBA TV, FS1, Disney, Food Network, etc.).
   if ((isBinaryMediaSegmentUrl(targetUrl) && !allowHttpMixedContentBridge) || (isLivePipe && process.env.VERCEL)) {
     const dest = extProxy ? formatExternalProxyUrl(extProxy, targetUrl) : targetUrl;
     res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
@@ -2110,9 +2127,46 @@ app.get('/api/hls-proxy', async (req, res) => {
     return res.redirect(302, dest);
   }
 
-  // Plain-HTTP Mixed-Content HTTPS bridge for live .ts/.m4s/.aac segments (strictly http://, DNS+redirect SSRF-checked, 15 MB cap)
-  if (allowHttpMixedContentBridge && isBinaryMediaSegmentUrl(targetUrl)) {
+  // Plain-HTTP Mixed-Content HTTPS bridge for live .ts/.m4s/.aac/.key segments (strictly http://, DNS+redirect SSRF-checked, 15 MB cap)
+  const pipeMixedContentResponse = async (mcRes) => {
     const MAX_MC_SEGMENT_BYTES = 15 * 1024 * 1024;
+    if (!mcRes.ok) {
+      try { await mcRes.body?.cancel(); } catch (_) {}
+      return res.status(mcRes.status).send(`Upstream HTTP ${mcRes.status}`);
+    }
+    const declaredLen = Number(mcRes.headers.get('content-length') || 0);
+    if (declaredLen > MAX_MC_SEGMENT_BYTES) {
+      try { await mcRes.body?.cancel(); } catch (_) {}
+      return res.status(413).send('Segment exceeds 15 MB limit');
+    }
+    const ct = mcRes.headers.get('content-type') || 'video/MP2T';
+    const acceptRanges = mcRes.headers.get('accept-ranges');
+    res.setHeader('Content-Type', ct);
+    if (declaredLen > 0) res.setHeader('Content-Length', String(declaredLen));
+    if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
+    res.setHeader('X-Fubu-Origin-Offload', 'MIXED-CONTENT-HTTPS-BRIDGE');
+    setApiCacheControl(res, 'public, max-age=15, s-maxage=15', 15);
+    if (mcRes.body) {
+      const nodeStream = Readable.fromWeb(mcRes.body);
+      let streamedBytes = 0;
+      const limiter = new Transform({
+        transform(chunk, _enc, cb) {
+          streamedBytes += chunk.length;
+          if (streamedBytes > MAX_MC_SEGMENT_BYTES) {
+            nodeStream.destroy();
+            return cb(new Error('Segment exceeded 15 MB cap'));
+          }
+          cb(null, chunk);
+        }
+      });
+      req.on('close', () => nodeStream.destroy());
+      pipeline(nodeStream, limiter, res, () => {});
+      return;
+    }
+    return res.status(502).send('Upstream segment stream unavailable');
+  };
+
+  if (allowHttpMixedContentBridge && isBinaryMediaSegmentUrl(targetUrl)) {
     try {
       const mcRes = await extractors.safeFetch(targetUrl, {
         headers: upstreamHeaders,
@@ -2120,37 +2174,7 @@ app.get('/api/hls-proxy', async (req, res) => {
         maxRedirects: 3,
         isBlockedPrivateHost
       });
-      if (!mcRes.ok) {
-        try { await mcRes.body?.cancel(); } catch (_) {}
-        return res.status(mcRes.status).send(`Upstream HTTP ${mcRes.status}`);
-      }
-      const declaredLen = Number(mcRes.headers.get('content-length') || 0);
-      if (declaredLen > MAX_MC_SEGMENT_BYTES) {
-        try { await mcRes.body?.cancel(); } catch (_) {}
-        return res.status(413).send('Segment exceeds 15 MB limit');
-      }
-      const ct = mcRes.headers.get('content-type') || 'video/MP2T';
-      res.setHeader('Content-Type', ct);
-      res.setHeader('X-Fubu-Origin-Offload', 'MIXED-CONTENT-HTTPS-BRIDGE');
-      setApiCacheControl(res, 'public, max-age=15, s-maxage=15', 15);
-      if (mcRes.body) {
-        const nodeStream = Readable.fromWeb(mcRes.body);
-        let streamedBytes = 0;
-        const limiter = new Transform({
-          transform(chunk, _enc, cb) {
-            streamedBytes += chunk.length;
-            if (streamedBytes > MAX_MC_SEGMENT_BYTES) {
-              nodeStream.destroy();
-              return cb(new Error('Segment exceeded 15 MB cap'));
-            }
-            cb(null, chunk);
-          }
-        });
-        req.on('close', () => nodeStream.destroy());
-        pipeline(nodeStream, limiter, res, () => {});
-        return;
-      }
-      return res.status(502).send('Upstream segment stream unavailable');
+      return await pipeMixedContentResponse(mcRes);
     } catch (err) {
       if (err?.status === 403 || err?.name === 'SsrfBlockedError') {
         if (!res.headersSent) return res.status(403).send(err.message || 'Forbidden host');
@@ -2216,8 +2240,8 @@ app.get('/api/hls-proxy', async (req, res) => {
         const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
         const mapMediaSegmentUrl = (absUrl) => {
           if (extProxy) return formatExternalProxyUrl(extProxy, absUrl);
-          // HTTPS pages block plain http:// XHR segments as Mixed Content -> offload to FUBU_EXTERNAL_PROXY (Cloudflare Worker) if set, else HTTPS bridge
-          if (isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
+          // HTTPS pages & Smart TV WebViews block plain http:// XHR segments/keys as Mixed Content -> bridge through relative HTTPS path
+          if ((isHttpsOrigin || req.query.mc === '1') && /^http:\/\//i.test(absUrl)) {
             if (SERVER_EXTERNAL_PROXY) return formatExternalProxyUrl(SERVER_EXTERNAL_PROXY, absUrl);
             return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}`;
           }
@@ -2334,6 +2358,11 @@ app.get('/api/hls-proxy', async (req, res) => {
       return res.send(outBuf);
     }
 
+    // If a plain http:// encryption key or extensionless binary segment was requested via mc=1, bridge it over HTTPS instead of 302-redirecting to http://
+    if (allowHttpMixedContentBridge && /^http:\/\//i.test(finalUrl)) {
+      return await pipeMixedContentResponse(upstream);
+    }
+
     // Any other non-manifest binary payload redirects directly to upstream CDN (or extProxy) so Vercel never transfers video chunks
     const directDest = extProxy ? formatExternalProxyUrl(extProxy, finalUrl) : finalUrl;
     res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
@@ -2346,8 +2375,9 @@ app.get('/api/hls-proxy', async (req, res) => {
   }
 });
 
-// Resilient HLS iframe player (used by 4-Cam MultiView) with full hls.js error recovery, mid-stream stall guard & instant postMessage mute
+// Resilient HLS iframe player (used by 4-Cam MultiView) with full hls.js error recovery, Smart TV WebView support, mid-stream stall guard & instant postMessage mute
 app.get('/api/hls-player', (req, res) => {
+  applyStreamProxyCorsHeaders(res, { stripCsp: true });
   const src = typeof req.query.src === 'string' ? req.query.src : '';
   const fallbacks = typeof req.query.fallbacks === 'string' ? req.query.fallbacks.split('|').filter(Boolean) : [];
   const sources = [src, ...fallbacks].filter(Boolean);
@@ -2364,13 +2394,14 @@ app.get('/api/hls-player', (req, res) => {
     #status.hide{opacity:0}
   </style></head>
   <body>
-    <video id="v" controls autoplay ${muted ? 'muted' : ''} playsinline webkit-playsinline crossorigin="anonymous"></video>
+    <video id="v" controls autoplay ${muted ? 'muted' : ''} playsinline webkit-playsinline x5-playsinline="true" crossorigin="anonymous"></video>
     <div id="status">Connecting...</div>
     <script>
       const v = document.getElementById('v');
       const statusEl = document.getElementById('status');
       const sources = ${safeJsonForScript(sources)};
       const maxQuality = ${maxQuality};
+      const isAndroidWebView = /;\\s*wv\\b|\\bWebView\\b|TV\\s*Bro|BrowseHere|Android TV|GoogleTV|AFT|TCL|BRAVIA|Web0S|Tizen|SmartTV/i.test(navigator.userAgent || '');
       let idx = 0, hls = null, netRetries = 0, mediaRetries = 0, watchdog = null, stallTimer = null, retryTimer = null, stableTimer = null;
 
       function clearTimers() {
@@ -2454,14 +2485,14 @@ app.get('/api/hls-player', (req, res) => {
 
         if (window.Hls && Hls.isSupported()) {
           hls = new Hls({
-            enableWorker: true,
+            enableWorker: !isAndroidWebView,
             lowLatencyMode: false,
             capLevelToPlayerSize: true,
             startFragPrefetch: true,
             maxBufferHole: 0.5,
-            manifestLoadingTimeOut: 8000,
+            manifestLoadingTimeOut: isAndroidWebView ? 12000 : 8000,
             manifestLoadingMaxRetry: 2,
-            fragLoadingTimeOut: 10000,
+            fragLoadingTimeOut: isAndroidWebView ? 15000 : 10000,
             fragLoadingMaxRetry: 2,
             xhrSetup: (xhr, reqUrl) => {
               try {
@@ -2687,6 +2718,7 @@ function findMatchingHlsList(channelObj, hlsMap) {
 }
 
 app.get('/api/stream-frame', async (req, res) => {
+  applyStreamProxyCorsHeaders(res, { stripCsp: false });
   res.setHeader('X-Fubu-Shield-Version', '2.0');
   const targetUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
   if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
@@ -2703,7 +2735,7 @@ app.get('/api/stream-frame', async (req, res) => {
       maxRedirects: 3,
       isBlockedPrivateHost,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        'User-Agent': extractors.DEFAULT_UA,
         'Referer': `${origin}/`,
         'Origin': origin
       }
@@ -2711,10 +2743,8 @@ app.get('/api/stream-frame', async (req, res) => {
     if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
     const rawHtml = await readBoundedText(upstream, 2 * 1024 * 1024);
     const { html, strippedCount } = cleanStreamHtml(rawHtml, origin);
-    res.removeHeader('X-Frame-Options');
     // Force an opaque sandboxed origin (no allow-same-origin) so third-party embed scripts can NEVER access Fubustreams cookies, localStorage, or /api/admin/*
     res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-presentation');
-    res.setHeader('Access-Control-Expose-Headers', 'X-Fubu-Ads-Stripped, X-Fubu-Shield-Version');
     res.setHeader('X-Fubu-Ads-Stripped', String(strippedCount));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
