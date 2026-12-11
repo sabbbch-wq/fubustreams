@@ -91,14 +91,6 @@
       transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), opacity 150ms var(--ease), transform 150ms var(--ease);
     }
     button:active:not(:disabled) { transform: scale(0.98); }
-    @keyframes skeletonFade {
-      0%, 100% { opacity: 0.45; }
-      50% { opacity: 0.85; }
-    }
-    .skeleton-shimmer {
-      background-color: var(--surface-2);
-      animation: skeletonFade 1.4s var(--ease) infinite;
-    }
     @keyframes toastEnter {
       from { opacity: 0; transform: translate(-50%, 8px); }
       to { opacity: 1; transform: translate(-50%, 0); }
@@ -310,7 +302,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.8</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v21.9</div>
       <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
     </div>
   </aside>
@@ -778,7 +770,6 @@
       playerMinimized: false,
       showCustomImportPanel: false,
       reorderMode: false,
-      draggedSlug: '',
       cloudPin: localStorage.getItem('fubu_cloud_pin') || '',
       profileName: localStorage.getItem('fubu_profile_name') || '',
       xmltvUrl: localStorage.getItem('fubu_xmltv_url') || '',
@@ -1761,35 +1752,6 @@
       if (state.miniGuideOpen) renderMiniGuide();
       showToast('↺ Live TV channel lineup reset to default order');
       renderView();
-    }
-
-    function onChannelDragStart(slug, e) {
-      state.draggedSlug = slug;
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', slug);
-      }
-    }
-
-    function onChannelDragOver(e) {
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    }
-
-    function onChannelDrop(targetSlug, e) {
-      e.preventDefault();
-      const sourceSlug = state.draggedSlug || e.dataTransfer?.getData('text/plain');
-      state.draggedSlug = '';
-      if (!sourceSlug || sourceSlug === targetSlug) return;
-      const slugs = state.channels.map(c =>c.slug);
-      const fromIdx = slugs.indexOf(sourceSlug);
-      const toIdx = slugs.indexOf(targetSlug);
-      if (fromIdx < 0 || toIdx < 0) return;
-      slugs.splice(fromIdx, 1);
-      slugs.splice(toIdx, 0, sourceSlug);
-      saveChannelOrder(slugs);
-      const ch = state.channels.find(c =>c.slug === sourceSlug);
-      showToast(`⇅ Moved ${ch?.name || sourceSlug} to #${toIdx + 1}`);
     }
 
     let toastTimer = null;
@@ -4772,7 +4734,7 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.8)</div>
+                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v21.9)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
               </div>
               <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
@@ -4845,7 +4807,7 @@
                 <div class="font-medium text-sm text-emerald-300">Zero-Ad Device Mode (Blocks Third-Party Iframe Banners)</div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-medium text-emerald-300">100% Free</span>
               </div>
-              <p class="text-xs text-[#85858b] leading-relaxed">Fubustreams already blocks 100% of pop-ups with strict HTML5 sandboxing and prioritizes ad-free Direct HLS &amp; ZLive streams. To also kill in-frame banners inside third-party sports embeds on Android/Pixel or TCL Google TV, set your device <b>Private DNS</b> to:</p>
+              <p class="text-xs text-[#85858b] leading-relaxed">Fubustreams already blocks 100% of pop-ups with strict HTML5 sandboxing and prioritizes ad-free Direct HLS streams. To also kill in-frame banners inside third-party sports embeds on Android/Pixel or TCL Google TV, set your device <b>Private DNS</b> to:</p>
               <div class="flex flex-wrap items-center gap-2">
                 <code class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/10 text-xs font-mono font-medium text-[#a1a1a6]">dns.adguard-dns.com</code>
                 <button onclick="navigator.clipboard?.writeText('dns.adguard-dns.com'); showToast('Copied dns.adguard-dns.com — paste in Private DNS settings')" class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-black text-xs font-medium text-[#a1a1a6]">Copy DNS</button>
@@ -6083,8 +6045,6 @@
         if (state.maxQuality && state.maxQuality !== 'auto' && !frameSrc.includes('maxQuality=')) {
           frameSrc += `&maxQuality=${encodeURIComponent(state.maxQuality)}`;
         }
-      } else if (frameSrc && frameSrc.includes('zlive.st/embed/') && shouldMute && !frameSrc.includes('muted=')) {
-        frameSrc += (frameSrc.includes('?') ? '&' : '?') + 'muted=1';
       }
       return `
       <div id="mvSlotCard-${idx}" class="bg-[#19191b] rounded-xl border ${isSolo ? 'border-white/25 shadow-lg' : 'border-white/[0.08]'} overflow-hidden flex flex-col">
@@ -6146,8 +6106,6 @@
         }
         if (frame && frame.dataset.hlsFrame === '1' && frame.contentWindow) {
           try { frame.contentWindow.postMessage({ type: 'fubu_mv_mute', muted: shouldMute }, window.location.origin); } catch (_) {}
-        } else if (frame && frame.src && frame.src.includes('zlive.st/embed/')) {
-          updateMultiViewSlotInPlace(i);
         }
       }
     }

@@ -39,7 +39,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '21.8';
+const APP_VERSION = '21.9';
 const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
 const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
@@ -797,19 +797,7 @@ let sportsScheduleCache = {
   redzone: null
 };
 
-// Active ZLive embed domains & official https://zlive.st/api Embed API query params
-const ZLIVE_MIRRORS = [
-  'https://zlive.st'
-];
-const ZLIVE_EMBED_QUERY = 'accent=06b6d4&bg=000000&autoplay=1&brand=0&title=0&controls=auto&fullscreen=1&quality=1&golive=1';
-function formatZliveEmbedUrl(rawUrl = '') {
-  if (!rawUrl) return '';
-  if (rawUrl.includes('accent=')) return rawUrl;
-  const sep = rawUrl.includes('?') ? '&' : '?';
-  return `${rawUrl}${sep}${ZLIVE_EMBED_QUERY}`;
-}
-
-// Verified Channel Directory: accurate DaddyLive IDs, ZLive slugs, brand colors, and live-verified HLS streams
+// Verified Channel Directory: accurate DaddyLive IDs, brand colors, and live-verified HLS streams
 const VERIFIED_CHANNELS = [
   // Sports & RSNs
   {
@@ -817,7 +805,6 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPN', color: '#dc2626', accent: '#991b1b',
     aliases: ['espn usa', 'espn hd', 'espn'],
     m3uKeys: ['espn', 'espn 1'],
-    zliveSlugs: ['espn-backup', 'auto-espn'],
     verifiedHls: [
       { label: 'ESPN HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-HD/index.m3u8', exactNetwork: true }
     ]
@@ -827,7 +814,6 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPN2', color: '#b91c1c', accent: '#7f1d1d',
     aliases: ['espn2 usa', 'espn2', 'espn 2'],
     m3uKeys: ['espn 2', 'espn2'],
-    zliveSlugs: ['auto-espn2'],
     verifiedHls: [
       { label: 'ESPN 2 HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-2-HD/index.m3u8', exactNetwork: true }
     ]
@@ -837,7 +823,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TNT', color: '#e11d48', accent: '#881337',
     aliases: ['tnt usa', 'tnt'],
     m3uKeys: ['tnt usa'],
-    zliveSlugs: ['auto-tnt', 'auto-tnt-sports-1'],
     verifiedHls: []
   },
   {
@@ -845,7 +830,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NBA TV', color: '#1d4ed8', accent: '#dc2626',
     aliases: ['nba tv usa', 'nba tv', 'nbatv'],
     m3uKeys: ['nba tv', 'nbatv'],
-    zliveSlugs: ['auto-nba-tv'],
     verifiedHls: [
       { label: 'NBA TV HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_NBA/index.m3u8', exactNetwork: true }
     ]
@@ -855,7 +839,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 1', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn1', 'tsn 1'],
     m3uKeys: ['tsn 1', 'tsn1'],
-    zliveSlugs: ['auto-tsn1'],
     verifiedHls: []
   },
   {
@@ -863,7 +846,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 2', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn2', 'tsn 2'],
     m3uKeys: ['tsn 2', 'tsn2'],
-    zliveSlugs: ['auto-tsn2'],
     verifiedHls: []
   },
   {
@@ -871,7 +853,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 3', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn3', 'tsn 3'],
     m3uKeys: ['tsn 3', 'tsn3'],
-    zliveSlugs: ['auto-tsn3'],
     verifiedHls: []
   },
   {
@@ -879,7 +860,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 4', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn4', 'tsn 4'],
     m3uKeys: ['tsn 4', 'tsn4'],
-    zliveSlugs: ['TSN4', 'auto-tsn4'],
     verifiedHls: []
   },
   {
@@ -887,7 +867,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 5', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn5', 'tsn 5'],
     m3uKeys: ['tsn 5', 'tsn5'],
-    zliveSlugs: ['auto-tsn5'],
     verifiedHls: []
   },
   {
@@ -895,7 +874,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SN ONT', color: '#2563eb', accent: '#f59e0b',
     aliases: ['sportsnet ontario', 'sportsnet', 'sn ontario'],
     m3uKeys: ['sportsnet ontario', 'sportsnet'],
-    zliveSlugs: ['auto-sportsnet-ontario'],
     verifiedHls: []
   },
   {
@@ -903,7 +881,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SN ONE', color: '#1d4ed8', accent: '#fbbf24',
     aliases: ['sportsnet one', 'sn1'],
     m3uKeys: ['sportsnet one'],
-    zliveSlugs: ['auto-sportsnet-one'],
     verifiedHls: []
   },
   {
@@ -911,7 +888,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SN 360', color: '#1e40af', accent: '#ef4444',
     aliases: ['sportsnet 360', 'sn360'],
     m3uKeys: ['sportsnet 360'],
-    zliveSlugs: ['auto-sportsnet-360'],
     verifiedHls: []
   },
   {
@@ -919,7 +895,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SKY ME', color: '#0284c7', accent: '#dc2626',
     aliases: ['sky sports main event', 'sky sports'],
     m3uKeys: ['sky sports main event', 'sky sports'],
-    zliveSlugs: ['skysportsmainevent1', 'auto-sky-sports-main-event'],
     verifiedHls: []
   },
   {
@@ -927,7 +902,6 @@ const VERIFIED_CHANNELS = [
     badge: 'FS1', color: '#0369a1', accent: '#1e293b',
     aliases: ['fox sports 1 usa', 'fox sports 1', 'fs1'],
     m3uKeys: ['fox sports 1', 'fs1'],
-    zliveSlugs: ['auto-fox-sports-1'],
     verifiedHls: [
       { label: 'FS1 US HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/FOX-SPORTS-1/index.m3u8', exactNetwork: true }
     ]
@@ -937,7 +911,6 @@ const VERIFIED_CHANNELS = [
     badge: 'YES', color: '#1d4ed8', accent: '#38bdf8',
     aliases: ['yes network usa', 'yes network'],
     m3uKeys: ['yes network'],
-    zliveSlugs: [],
     verifiedHls: [
       { label: 'YES Network HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_YES_NETWORK/index.m3u8', exactNetwork: true }
     ]
@@ -947,7 +920,6 @@ const VERIFIED_CHANNELS = [
     badge: 'MSG', color: '#2563eb', accent: '#f97316',
     aliases: ['msg usa', 'msg network', 'msg'],
     m3uKeys: ['msg'],
-    zliveSlugs: [],
     verifiedHls: []
   },
 
@@ -957,7 +929,6 @@ const VERIFIED_CHANNELS = [
     badge: 'ABC', color: '#111827', accent: '#38bdf8',
     aliases: ['abc usa', 'abc ny usa', 'wabc'],
     m3uKeys: ['abc news live', 'abc'],
-    zliveSlugs: ['auto-abc'],
     verifiedHls: [
       { label: 'ABC News Live 1080p (HLS)', url: 'https://abcnews-livestreams.akamaized.net/out/v1/42a9b78d0a1f4b6599bbdfb1ae512bc4/abcn-live-01-cmaf-manifest/abcn-live-01-index.m3u8' },
       { label: 'ABC Local 1080p (Backup HLS)', url: 'https://amg01942-amg01942c6-stirr-us-10178.playouts.now.amagi.tv/playlist.m3u8' }
@@ -968,7 +939,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CBS', color: '#1e3a8a', accent: '#60a5fa',
     aliases: ['cbs usa', 'cbsny usa', 'wcbs'],
     m3uKeys: ['cbs', 'cbs news'],
-    zliveSlugs: ['auto-cbs'],
     verifiedHls: [
       { label: 'CBS Live HD (Direct HLS)', url: 'https://content.uplynk.com/channel/d1f868588ae5476dadaeff450170a183.m3u8' },
       { label: 'CBS Local 1080p (Backup HLS)', url: 'https://amg01438-amg01438c32-vizio-us-10898.playouts.now.amagi.tv/playlist.m3u8' }
@@ -979,7 +949,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NBC', color: '#7c3aed', accent: '#f59e0b',
     aliases: ['nbc usa', 'wnbc'],
     m3uKeys: ['nbc news now', 'nbc'],
-    zliveSlugs: ['auto-nbc'],
     verifiedHls: [
       { label: 'NBC News NOW 1080p (HLS)', url: 'https://d1si3n1st4nkgb.cloudfront.net/10502/88896001/hls/master.m3u8?ads.xumo_channelId=88896001' },
       { label: 'NBC Local 1080p (Backup HLS)', url: 'https://content.uplynk.com/channel/e72660594b7a4182982af1690609683d.m3u8' }
@@ -990,7 +959,6 @@ const VERIFIED_CHANNELS = [
     badge: 'FOX', color: '#0f172a', accent: '#3b82f6',
     aliases: ['fox usa', 'wnyw'],
     m3uKeys: ['fox usa', 'fox 4 live'],
-    zliveSlugs: ['fox8', 'auto-fox'],
     verifiedHls: []
   },
 
@@ -1000,7 +968,6 @@ const VERIFIED_CHANNELS = [
     badge: 'DISNEY', color: '#2563eb', accent: '#38bdf8',
     aliases: ['disney channel', 'disney channel usa'],
     m3uKeys: ['disney channel'],
-    zliveSlugs: ['auto-disney-channel'],
     verifiedHls: [
       { label: 'Disney Channel HD (Direct HLS)', url: 'http://15.204.246.24:8080/DisneyHD/index.m3u8' },
       { label: 'Family Kids HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_STARZ_FAMILY/index.m3u8' },
@@ -1012,7 +979,6 @@ const VERIFIED_CHANNELS = [
     badge: 'DXD', color: '#65a30d', accent: '#1e293b',
     aliases: ['disney xd', 'disney xd usa'],
     m3uKeys: ['disney xd'],
-    zliveSlugs: ['auto-disney-xd'],
     verifiedHls: [
       { label: 'Boomerang US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_BOOMERANG/index.m3u8' },
       { label: 'Pluto Kids Classics (Backup HLS)', url: 'https://jmp2.uk/plu-609e7e423e9173000706a681.m3u8' }
@@ -1023,7 +989,6 @@ const VERIFIED_CHANNELS = [
     badge: 'DISNEY JR', color: '#db2777', accent: '#fbbf24',
     aliases: ['disney jr', 'disney junior'],
     m3uKeys: ['disney junior', 'disney jr'],
-    zliveSlugs: ['auto-disney-junior'],
     verifiedHls: [
       { label: 'TVOKids Live HD (Direct HLS)', url: 'https://fastly.live.brightcove.com/6369851620112/us-east-1/15364602001/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJob3N0IjoicGZncmlmLmVncmVzcy50N2M3emwiLCJhY2NvdW50X2lkIjoiMTUzNjQ2MDIwMDEiLCJlaG4iOiJmYXN0bHkubGl2ZS5icmlnaHRjb3ZlLmNvbSIsImlzcyI6ImJsaXZlLXBsYXliYWNrLXNvdXJjZS1hcGkiLCJzdWIiOiJwYXRobWFwdG9rZW4iLCJhdWQiOlsiMTUzNjQ2MDIwMDEiXSwianRpIjoiNjM2OTg1MTYyMDExMiJ9.zRE6fD9JwdbNLUIK5zgvlTAvXCQ3HeeE5p0yH0Pd3-Q/playlist-hls.m3u8' },
       { label: 'Family Zone HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_SHOWTIME_FAMILY/index.m3u8' }
@@ -1034,7 +999,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CN', color: '#0f172a', accent: '#ec4899',
     aliases: ['cartoon network', 'cartoon network usa', 'cn'],
     m3uKeys: ['cartoon network usa'],
-    zliveSlugs: ['cartoonnetwork-us-east', 'auto-cartoon-network'],
     verifiedHls: [
       { label: 'Cartoon Network US (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023160/tooneast/noslate/VIDEO_3_1928000.m3u8' },
       { label: 'Boomerang US HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_BOOMERANG/index.m3u8' }
@@ -1045,7 +1009,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NICK', color: '#f97316', accent: '#ea580c',
     aliases: ['nick', 'nickelodeon', 'nickelodeon usa'],
     m3uKeys: ['nicktoons (united states)', 'nickelodeon'],
-    zliveSlugs: ['auto-nickelodeon', 'auto-nick-jr'],
     verifiedHls: [
       { label: 'Nickelodeon US/CA HD (Direct HLS)', url: 'https://jmp2.uk/plu-654ca7f92c1d3300086b608c.m3u8' },
       { label: 'Nickelodeon Live HD (Backup HLS)', url: 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/nickelodeon/live.livx/playlist.m3u8' },
@@ -1057,7 +1020,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NICKTOONS', color: '#ea580c', accent: '#22c55e',
     aliases: ['nicktoons', 'nicktoons usa'],
     m3uKeys: ['nicktoons'],
-    zliveSlugs: ['auto-nickelodeon'],
     verifiedHls: [
       { label: 'Nicktoons US/CA HD (Direct HLS)', url: 'https://jmp2.uk/plu-654ca7f92c1d3300086b608c.m3u8' },
       { label: 'Nicktoons Live HD (Backup HLS)', url: 'https://stmv2.srvif.com/nicktoons/nicktoons/playlist.m3u8' },
@@ -1069,7 +1031,6 @@ const VERIFIED_CHANNELS = [
     badge: '[as]', color: '#09090b', accent: '#f8fafc',
     aliases: ['adult swim'],
     m3uKeys: ['adult swim'],
-    zliveSlugs: ['adult-swim-test'],
     verifiedHls: [
       { label: 'Adult Swim West (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023185/aswest/noslate/VIDEO_1_5128000.m3u8' },
       { label: 'Adult Swim East (Backup HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023183/aseast/noslate/VIDEO_1_5128000.m3u8' },
@@ -1083,7 +1044,6 @@ const VERIFIED_CHANNELS = [
     badge: 'BET', color: '#0f172a', accent: '#fbbf24',
     aliases: ['bet usa', 'bet', 'black entertainment'],
     m3uKeys: ['bet pluto tv', 'bet classics pluto tv', 'bet throwbacks', 'bet'],
-    zliveSlugs: [],
     verifiedHls: [
       { label: 'BET Pluto TV HD (Direct HLS)', url: 'https://jmp2.uk/plu-5ca670f6593a5d78f0e85aed.m3u8' },
       { label: 'BET Classics (Backup HLS)', url: 'https://jmp2.uk/plu-60f85644a9493e0007a1f035.m3u8' },
@@ -1095,7 +1055,6 @@ const VERIFIED_CHANNELS = [
     badge: 'HGTV', color: '#0d9488', accent: '#14b8a6',
     aliases: ['hgtv', 'hgtv usa'],
     m3uKeys: ['hgtv'],
-    zliveSlugs: ['auto-hgtv'],
     verifiedHls: [
       { label: 'HGTV Live 1080p (Direct HLS)', url: 'https://mediapackage-sky-hgtv-source.fullscreen.nz/index.m3u8' },
       { label: 'Hallmark Lifestyle (Backup HLS)', url: 'https://dbrb49pjoymg4.cloudfront.net/v1/master/3fec3e5cac39a52b2132f9c66c83dae043dc17d4/prod_default_xumo-ams-aws/master.m3u8?ads.xumo_channelId=99991709' }
@@ -1106,7 +1065,6 @@ const VERIFIED_CHANNELS = [
     badge: 'FOOD', color: '#dc2626', accent: '#f59e0b',
     aliases: ['the food network', 'food network', 'food network usa'],
     m3uKeys: ['food network', 'cooking channel', 'pluto tv food'],
-    zliveSlugs: ['auto-food-network'],
     verifiedHls: [
       { label: 'Food Network US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_FOOD_NETWORK/index.m3u8' },
       { label: 'Cooking Channel US (Backup HLS)', url: 'http://23.237.104.106:8080/USA_COOKING/index.m3u8' },
@@ -1118,7 +1076,6 @@ const VERIFIED_CHANNELS = [
     badge: 'ID', color: '#1e293b', accent: '#ef4444',
     aliases: ['investigation discovery (id usa)', 'investigation discovery', 'id channel'],
     m3uKeys: ['crime + investigation', 'pluto tv investigation', 'investigation discovery'],
-    zliveSlugs: [],
     verifiedHls: [
       { label: 'Crime + Investigation US (HLS)', url: 'http://23.237.104.106:8080/USA_CRIME_INVESTIGATION/index.m3u8' },
       { label: 'Pluto Investigation (Backup HLS)', url: 'https://jmp2.uk/plu-63808dc806aa4700075f319a.m3u8' }
@@ -1129,7 +1086,6 @@ const VERIFIED_CHANNELS = [
     badge: 'HALLMARK', color: '#6d28d9', accent: '#a78bfa',
     aliases: ['the hallmark channel', 'hallmark', 'hallmark channel'],
     m3uKeys: ['hallmark movies & more', 'hallmark'],
-    zliveSlugs: [],
     verifiedHls: [
       { label: 'Hallmark Movies & More 1080p (HLS)', url: 'https://dbrb49pjoymg4.cloudfront.net/v1/master/3fec3e5cac39a52b2132f9c66c83dae043dc17d4/prod_default_xumo-ams-aws/master.m3u8?ads.xumo_channelId=99991709' },
       { label: 'Paramount Movie Channel (Backup)', url: 'https://jmp2.uk/plu-5cb0cae7a461406ffe3f5213.m3u8' }
@@ -1140,7 +1096,6 @@ const VERIFIED_CHANNELS = [
     badge: 'AMC', color: '#ca8a04', accent: '#0f172a',
     aliases: ['amc usa', 'amc'],
     m3uKeys: ['amc thrillers', 'stories by amc', 'amc'],
-    zliveSlugs: ['auto-amc'],
     verifiedHls: [
       { label: 'AMC Thrillers 1080p (Direct HLS)', url: 'https://amc-rushbyamc-1-us.vizio.wurl.tv/playlist.m3u8' },
       { label: 'Stories by AMC 1080p (Backup HLS)', url: 'https://amc-amcpresents-1-us.xumo.wurl.tv/playlist.m3u8' }
@@ -1151,7 +1106,6 @@ const VERIFIED_CHANNELS = [
     badge: 'HBO', color: '#18181b', accent: '#6366f1',
     aliases: ['hbo usa', 'hbo'],
     m3uKeys: ['hbo'],
-    zliveSlugs: ['auto-hbo', 'auto-hbo-drama'],
     verifiedHls: []
   },
   {
@@ -1159,7 +1113,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CNN', color: '#dc2626', accent: '#7f1d1d',
     aliases: ['cnn usa', 'cnn'],
     m3uKeys: ['cnn'],
-    zliveSlugs: ['cnn-usa', 'auto-cnn'],
     verifiedHls: []
   },
   {
@@ -1167,7 +1120,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CNBC', color: '#0369a1', accent: '#f59e0b',
     aliases: ['cnbc usa', 'cnbc'],
     m3uKeys: ['cnbc europe', 'cnbc'],
-    zliveSlugs: ['auto-cnbc'],
     verifiedHls: [
       { label: 'CNBC Europe HD (Direct HLS)', url: 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/cnbc_europe/live.livx/playlist.m3u8' },
       { label: 'Bloomberg TV US (Backup HLS)', url: 'http://23.237.104.106:8080/USA_BLOOMBERG/index.m3u8' }
@@ -1178,7 +1130,6 @@ const VERIFIED_CHANNELS = [
     badge: 'FOX NEWS', color: '#1e3a8a', accent: '#dc2626',
     aliases: ['fox news', 'fox news channel'],
     m3uKeys: ['fox news radio', 'fox news'],
-    zliveSlugs: ['auto-fox-news'],
     verifiedHls: [
       { label: 'Fox News Live (Direct HLS)', url: 'https://radiovid.foxnews.com/hls/live/661547/RADIOVID/index.m3u8' },
       { label: 'FOX 4 Live 1080p (HLS Fallback)', url: 'https://amg00488-foxdigital-fox4dallaskdfw-vizious-g5zvc.amagi.tv/playlist/amg00488-foxdigital-fox4dallaskdfw-vizious/playlist.m3u8' }
@@ -1192,7 +1143,6 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPN+', color: '#b91c1c', accent: '#f59e0b',
     aliases: ['espn deportes', 'espn+', 'espn plus'],
     m3uKeys: ['espn deportes', 'espn+'],
-    zliveSlugs: ['auto-espn-deportes'],
     verifiedHls: []
   },
   {
@@ -1200,7 +1150,6 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPNU', color: '#991b1b', accent: '#ef4444',
     aliases: ['espnu usa', 'espnu', 'espn u'],
     m3uKeys: ['espnu', 'espn u'],
-    zliveSlugs: ['auto-espnu'],
     verifiedHls: [
       { label: 'ESPNU HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-U-HD/index.m3u8', exactNetwork: true }
     ]
@@ -1210,7 +1159,6 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPNEWS', color: '#dc2626', accent: '#1e293b',
     aliases: ['espnews', 'espn news'],
     m3uKeys: ['espnews', 'espn news'],
-    zliveSlugs: ['auto-espnews'],
     verifiedHls: []
   },
   {
@@ -1218,7 +1166,6 @@ const VERIFIED_CHANNELS = [
     badge: 'FS2', color: '#1d4ed8', accent: '#0284c7',
     aliases: ['fox sports 2 usa', 'fs2 usa', 'fs2', 'fox sports 2'],
     m3uKeys: [],
-    zliveSlugs: ['auto-fox-sports-2'],
     verifiedHls: []
   },
   {
@@ -1226,7 +1173,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NFL NET', color: '#1e3a8a', accent: '#dc2626',
     aliases: ['nfl network', 'nfl network usa'],
     m3uKeys: ['nfl network'],
-    zliveSlugs: ['auto-nfl-network'],
     verifiedHls: []
   },
   {
@@ -1234,7 +1180,6 @@ const VERIFIED_CHANNELS = [
     badge: 'REDZONE', color: '#dc2626', accent: '#facc15',
     aliases: ['nfl redzone', 'redzone'],
     m3uKeys: ['nfl redzone', 'redzone'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1242,7 +1187,6 @@ const VERIFIED_CHANNELS = [
     badge: 'MLB NET', color: '#1e3a8a', accent: '#e11d48',
     aliases: ['mlb network usa', 'mlb network'],
     m3uKeys: ['mlb network'],
-    zliveSlugs: ['auto-mlb-network'],
     verifiedHls: []
   },
   {
@@ -1250,7 +1194,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NHL NET', color: '#0f172a', accent: '#38bdf8',
     aliases: ['nhl network usa', 'nhl network'],
     m3uKeys: ['nhl network'],
-    zliveSlugs: ['auto-nhl-network'],
     verifiedHls: []
   },
   {
@@ -1258,7 +1201,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CBSSN', color: '#1e40af', accent: '#06b6d4',
     aliases: ['cbs sports network (cbssn)', 'cbs sports network', 'cbssn'],
     m3uKeys: ['cbs sports network'],
-    zliveSlugs: ['auto-cbs-sports-network'],
     verifiedHls: []
   },
   {
@@ -1266,7 +1208,6 @@ const VERIFIED_CHANNELS = [
     badge: 'GOLF', color: '#15803d', accent: '#eab308',
     aliases: ['golf channel usa', 'golf channel'],
     m3uKeys: ['golf channel'],
-    zliveSlugs: ['auto-golf-channel'],
     verifiedHls: []
   },
   {
@@ -1274,7 +1215,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TENNIS', color: '#65a30d', accent: '#0ea5e9',
     aliases: ['tennis channel', 'tennis channel usa'],
     m3uKeys: ['tennis channel'],
-    zliveSlugs: ['auto-tennis-channel'],
     verifiedHls: []
   },
   {
@@ -1282,7 +1222,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SN EAST', color: '#0369a1', accent: '#ef4444',
     aliases: ['sportsnet east'],
     m3uKeys: ['sportsnet east'],
-    zliveSlugs: ['auto-sportsnet-east'],
     verifiedHls: []
   },
   {
@@ -1290,7 +1229,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SN WEST', color: '#1d4ed8', accent: '#f97316',
     aliases: ['sportsnet west'],
     m3uKeys: ['sportsnet west'],
-    zliveSlugs: ['auto-sportsnet-west'],
     verifiedHls: []
   },
   {
@@ -1298,7 +1236,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NESN', color: '#1e3a8a', accent: '#dc2626',
     aliases: ['nesn usa', 'nesn'],
     m3uKeys: ['nesn'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1306,7 +1243,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NBCS BOS', color: '#166534', accent: '#facc15',
     aliases: ['nbc sports boston', 'nbcs boston'],
     m3uKeys: ['nbc sports boston'],
-    zliveSlugs: ['auto-nbc-sports-boston'],
     verifiedHls: []
   },
   {
@@ -1314,7 +1250,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NBCS BAY', color: '#1d4ed8', accent: '#facc15',
     aliases: ['nbc sports bay area', 'nbcs bay area'],
     m3uKeys: ['nbc sports bay area'],
-    zliveSlugs: ['auto-nbc-sports-bay-area'],
     verifiedHls: []
   },
   {
@@ -1322,7 +1257,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SPECTRUM', color: '#581c87', accent: '#facc15',
     aliases: ['spectrum sportsnet usa', 'spectrum sportsnet la', 'spectrum sportsnet'],
     m3uKeys: ['spectrum sportsnet'],
-    zliveSlugs: ['snet-la'],
     verifiedHls: []
   },
 
@@ -1332,7 +1266,6 @@ const VERIFIED_CHANNELS = [
     badge: 'RDS', color: '#b91c1c', accent: '#1e3a8a',
     aliases: ['rds ca', 'rds'],
     m3uKeys: ['rds ca', 'rds'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1340,7 +1273,6 @@ const VERIFIED_CHANNELS = [
     badge: 'RDS 2', color: '#991b1b', accent: '#0284c7',
     aliases: ['rds 2 ca', 'rds 2', 'rds2'],
     m3uKeys: ['rds 2'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1348,7 +1280,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TVA SP', color: '#0369a1', accent: '#38bdf8',
     aliases: ['tva sports', 'tva sports 1'],
     m3uKeys: ['tva sports'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1356,7 +1287,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TVA SP 2', color: '#075985', accent: '#06b6d4',
     aliases: ['tva sports 2'],
     m3uKeys: ['tva sports 2'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1364,7 +1294,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CBC', color: '#dc2626', accent: '#f97316',
     aliases: ['cbc ca', 'cbc canada', 'cbc'],
     m3uKeys: ['cbc'],
-    zliveSlugs: ['cbc-ca'],
     verifiedHls: []
   },
   {
@@ -1372,7 +1301,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CTV', color: '#1d4ed8', accent: '#10b981',
     aliases: ['ctv canada', 'ctv ca', 'ctv'],
     m3uKeys: ['ctv canada'],
-    zliveSlugs: [],
     verifiedHls: []
   },
 
@@ -1382,7 +1310,6 @@ const VERIFIED_CHANNELS = [
     badge: 'MSNBC', color: '#1e3a8a', accent: '#06b6d4',
     aliases: ['msnbc', 'msnbc usa'],
     m3uKeys: ['msnbc'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1390,7 +1317,6 @@ const VERIFIED_CHANNELS = [
     badge: 'BBC NEWS', color: '#991b1b', accent: '#1e293b',
     aliases: ['bbc news channel hd', 'bbc news', 'bbc world news'],
     m3uKeys: ['bbc news'],
-    zliveSlugs: ['auto-bbc-news'],
     verifiedHls: []
   },
   {
@@ -1398,7 +1324,6 @@ const VERIFIED_CHANNELS = [
     badge: 'BLOOMBERG', color: '#0f172a', accent: '#3b82f6',
     aliases: ['bloomberg tv', 'bloomberg', 'bnn bloomberg'],
     m3uKeys: ['bloomberg'],
-    zliveSlugs: ['bnn-canada'],
     verifiedHls: [
       { label: 'Bloomberg US 1080p (CORS Direct HLS)', url: 'https://www.bloomberg.com/media-manifest/streams/us.m3u8' },
       { label: 'Bloomberg Fastly HD (Backup HLS)', url: 'https://liveprodusphoenixeast.global.ssl.fastly.net/USPhx-HD/Channel-TX-USPhx-AWS-virginia-1/Source-USPhx-16k-1-s6lk2-BP-07-02-81ykIWnsMsg_live.m3u8' }
@@ -1409,7 +1334,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SKY NEWS', color: '#b91c1c', accent: '#0284c7',
     aliases: ['sky news uk', 'sky news'],
     m3uKeys: ['sky news'],
-    zliveSlugs: ['auto-sky-news'],
     verifiedHls: []
   },
 
@@ -1419,7 +1343,6 @@ const VERIFIED_CHANNELS = [
     badge: 'THE CW', color: '#15803d', accent: '#22c55e',
     aliases: ['cw usa', 'the cw'],
     m3uKeys: ['the cw', 'cw usa'],
-    zliveSlugs: ['auto-cw'],
     verifiedHls: []
   },
   {
@@ -1427,7 +1350,6 @@ const VERIFIED_CHANNELS = [
     badge: 'FX', color: '#111827', accent: '#f59e0b',
     aliases: ['fx usa', 'fx'],
     m3uKeys: ['fx usa'],
-    zliveSlugs: ['auto-fx'],
     verifiedHls: []
   },
   {
@@ -1435,7 +1357,6 @@ const VERIFIED_CHANNELS = [
     badge: 'FXX', color: '#18181b', accent: '#ef4444',
     aliases: ['fxx usa', 'fxx'],
     m3uKeys: ['fxx'],
-    zliveSlugs: ['auto-fxx'],
     verifiedHls: []
   },
   {
@@ -1443,7 +1364,6 @@ const VERIFIED_CHANNELS = [
     badge: 'USA', color: '#1e3a8a', accent: '#ef4444',
     aliases: ['usa network', 'usa network usa'],
     m3uKeys: ['usa network'],
-    zliveSlugs: ['auto-usa-network'],
     verifiedHls: []
   },
   {
@@ -1451,7 +1371,6 @@ const VERIFIED_CHANNELS = [
     badge: 'BRAVO', color: '#0284c7', accent: '#38bdf8',
     aliases: ['bravo usa', 'bravo'],
     m3uKeys: ['bravo usa'],
-    zliveSlugs: ['auto-bravo'],
     verifiedHls: []
   },
   {
@@ -1459,7 +1378,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SYFY', color: '#4c1d95', accent: '#a855f7',
     aliases: ['syfy usa', 'syfy'],
     m3uKeys: ['syfy'],
-    zliveSlugs: ['auto-syfy'],
     verifiedHls: [
       { label: 'Syfy US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_SYFY/index.m3u8' }
     ]
@@ -1469,7 +1387,6 @@ const VERIFIED_CHANNELS = [
     badge: 'COMEDY', color: '#ca8a04', accent: '#facc15',
     aliases: ['comedy central', 'comedy central usa'],
     m3uKeys: ['comedy central'],
-    zliveSlugs: ['auto-comedy-central'],
     verifiedHls: [
       { label: 'Comedy Central US (Direct HLS)', url: 'http://23.237.104.27:8080/USA_COMEDY_CENTRAL/index.m3u8' }
     ]
@@ -1479,7 +1396,6 @@ const VERIFIED_CHANNELS = [
     badge: 'PARAMOUNT', color: '#1d4ed8', accent: '#60a5fa',
     aliases: ['paramount network', 'paramount'],
     m3uKeys: ['paramount network'],
-    zliveSlugs: [],
     verifiedHls: [
       { label: 'Paramount Network US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_PARAMOUNT_NETWORK/index.m3u8' }
     ]
@@ -1489,7 +1405,6 @@ const VERIFIED_CHANNELS = [
     badge: 'A&E', color: '#1e293b', accent: '#06b6d4',
     aliases: ['a&e usa', 'a&e'],
     m3uKeys: [],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1497,7 +1412,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TBS', color: '#0284c7', accent: '#ec4899',
     aliases: ['tbs usa', 'tbs'],
     m3uKeys: ['tbs usa'],
-    zliveSlugs: ['auto-tbs'],
     verifiedHls: []
   },
   {
@@ -1505,7 +1419,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TRUTV', color: '#059669', accent: '#10b981',
     aliases: ['trutv usa', 'trutv'],
     m3uKeys: [],
-    zliveSlugs: ['auto-trutv'],
     verifiedHls: []
   },
   {
@@ -1513,7 +1426,6 @@ const VERIFIED_CHANNELS = [
     badge: 'LIFETIME', color: '#be185d', accent: '#f472b6',
     aliases: ['lifetime network', 'lifetime usa', 'lifetime'],
     m3uKeys: [],
-    zliveSlugs: [],
     verifiedHls: []
   },
 
@@ -1523,7 +1435,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TLC', color: '#dc2626', accent: '#f43f5e',
     aliases: ['tlc', 'tlc usa'],
     m3uKeys: ['tlc usa'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1531,7 +1442,6 @@ const VERIFIED_CHANNELS = [
     badge: 'DISCOVERY', color: '#0369a1', accent: '#0ea5e9',
     aliases: ['discovery channel', 'discovery usa'],
     m3uKeys: ['discovery channel'],
-    zliveSlugs: ['auto-discovery-channel'],
     verifiedHls: [
       { label: 'Discovery Channel US (Direct HLS)', url: 'http://23.237.104.27:8080/USA_DISCOVERY/index.m3u8' }
     ]
@@ -1541,7 +1451,6 @@ const VERIFIED_CHANNELS = [
     badge: 'HISTORY', color: '#b45309', accent: '#f59e0b',
     aliases: ['history usa', 'history channel', 'history'],
     m3uKeys: ['history channel'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1549,7 +1458,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NAT GEO', color: '#ca8a04', accent: '#eab308',
     aliases: ['national geographic (ngc)', 'national geographic', 'nat geo'],
     m3uKeys: ['national geographic'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1557,7 +1465,6 @@ const VERIFIED_CHANNELS = [
     badge: 'ANIMAL PL', color: '#15803d', accent: '#4ade80',
     aliases: ['animal planet', 'animal planet usa'],
     m3uKeys: ['animal planet'],
-    zliveSlugs: ['auto-animal-planet'],
     verifiedHls: [
       { label: 'Animal Planet US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_ANIMAL_PLANET/index.m3u8' }
     ]
@@ -1569,7 +1476,6 @@ const VERIFIED_CHANNELS = [
     badge: 'HBO 2', color: '#1e1b4b', accent: '#818cf8',
     aliases: ['hbo2 usa', 'hbo 2', 'hbo2'],
     m3uKeys: ['hbo 2', 'hbo2'],
-    zliveSlugs: [],
     verifiedHls: []
   },
   {
@@ -1577,7 +1483,6 @@ const VERIFIED_CHANNELS = [
     badge: 'SHOWTIME', color: '#b91c1c', accent: '#111827',
     aliases: ['showtime usa', 'showtime'],
     m3uKeys: ['showtime'],
-    zliveSlugs: ['auto-showtime', 'auto-showtime-2'],
     verifiedHls: []
   },
   {
@@ -1585,7 +1490,6 @@ const VERIFIED_CHANNELS = [
     badge: 'STARZ', color: '#0f172a', accent: '#22d3ee',
     aliases: ['starz', 'starz usa'],
     m3uKeys: ['starz'],
-    zliveSlugs: ['auto-starz', 'auto-starz-cinema'],
     verifiedHls: [
       { label: 'Starz West US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_STARZ_WEST/index.m3u8' },
       { label: 'Starz Comedy US (Backup HLS)', url: 'http://23.237.104.106:8080/USA_STARZ_COMEDY/index.m3u8' }
@@ -1596,7 +1500,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CINEMAX', color: '#1e293b', accent: '#f59e0b',
     aliases: ['cinemax usa', 'cinemax'],
     m3uKeys: ['cinemax'],
-    zliveSlugs: [],
     verifiedHls: [
       { label: 'Cinemax West US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_CINEMAX_WEST/index.m3u8' },
       { label: 'Cinemax Hits US (Backup HLS)', url: 'http://23.237.104.106:8080/USA_MOREMAX/index.m3u8' }
@@ -1607,7 +1510,6 @@ const VERIFIED_CHANNELS = [
     badge: 'TCM', color: '#27272a', accent: '#eab308',
     aliases: ['tcm usa', 'turner classic movies', 'tcm'],
     m3uKeys: ['tcm'],
-    zliveSlugs: [],
     verifiedHls: [
       { label: 'TCM East 1080p (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023186/tcmeast/noslate/VIDEO_1_5128000.m3u8' },
       { label: 'TCM West 1080p (Backup HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023187/tcmwest/noslate/VIDEO_1_5128000.m3u8' }
@@ -1620,7 +1522,6 @@ const VERIFIED_CHANNELS = [
     badge: 'NICK JR', color: '#ea580c', accent: '#38bdf8',
     aliases: ['nick jr', 'nick jr.', 'nick jr usa'],
     m3uKeys: ['nick jr'],
-    zliveSlugs: ['auto-nick-jr'],
     verifiedHls: []
   },
   {
@@ -1628,7 +1529,6 @@ const VERIFIED_CHANNELS = [
     badge: 'MTV', color: '#db2777', accent: '#facc15',
     aliases: ['mtv usa', 'mtv'],
     m3uKeys: ['mtv usa'],
-    zliveSlugs: ['auto-mtv'],
     verifiedHls: [
       { label: 'MTV US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_MTV/index.m3u8' },
       { label: 'MTV Live HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_MTV_LIVE/index.m3u8' }
@@ -1639,7 +1539,6 @@ const VERIFIED_CHANNELS = [
     badge: 'VH1', color: '#7c3aed', accent: '#ec4899',
     aliases: ['vh1 usa', 'vh1'],
     m3uKeys: ['vh1 usa'],
-    zliveSlugs: ['vh1-usa'],
     verifiedHls: [
       { label: 'VH1 US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_VH1/index.m3u8' }
     ]
@@ -1649,7 +1548,6 @@ const VERIFIED_CHANNELS = [
     badge: 'CMT', color: '#92400e', accent: '#f59e0b',
     aliases: ['cmt usa', 'cmt'],
     m3uKeys: ['cmt usa'],
-    zliveSlugs: [],
     verifiedHls: [
       { label: 'CMT US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_CMT/index.m3u8' }
     ]
@@ -1661,7 +1559,6 @@ function getChannelBySlug(slug) {
 }
 
 let liveDirectoryCache = { updatedAt: 0, map: {}, activeDomain: DL_MIRRORS[0] };
-let zliveCache = { updatedAt: 0, map: {}, count: 0 };
 let famelackHlsCache = { updatedAt: 0, streams: {} };
 
 // Background Stream Health Prefetch & Self-Healing Mirror Ranker (bounded LRU cache)
@@ -1864,8 +1761,7 @@ app.get('/api/health', (req, res) => {
     },
     staticFilesFound: fs.existsSync(path.join(staticDir, 'index.html')),
     activeDomain: liveDirectoryCache.activeDomain,
-    mirrors: DL_MIRRORS,
-    zliveChannelsCount: zliveCache.count
+    mirrors: DL_MIRRORS
   });
 });
 
@@ -2693,51 +2589,6 @@ async function syncFamelackHls() {
   });
 }
 
-async function syncZliveDirectory() {
-  const now = Date.now();
-  if (now - zliveCache.updatedAt < 1000 * 60 * 30 && zliveCache.count > 0) {
-    return zliveCache;
-  }
-  if (zliveCache.attemptedAt && now - zliveCache.attemptedAt < 1000 * 60 * 10 && zliveCache.count === 0) {
-    return zliveCache;
-  }
-  return coalesceInFlight('syncZliveDirectory', async () => {
-  for (const domain of ZLIVE_MIRRORS) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4000);
-      const r = await fetch(`${domain}/embed/manifest.json`, {
-        signal: controller.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0', 'Referer': `${domain}/` }
-      });
-      clearTimeout(timer);
-      if (!r.ok) continue;
-      const data = await r.json();
-      const fresh = {};
-      for (const ch of data.channels || []) {
-        if (ch.id && ch.url && ch.live !== false) {
-          const idStr = String(ch.id);
-          fresh[idStr.toLowerCase()] = {
-            id: idStr,
-            name: ch.name || idStr,
-            url: formatZliveEmbedUrl(ch.url),
-            rawUrl: ch.url,
-            isArtemis: !idStr.toLowerCase().startsWith('auto-'),
-            quality: ch.quality || 'HD'
-          };
-        }
-      }
-      if (Object.keys(fresh).length > 10) {
-        zliveCache = { updatedAt: now, attemptedAt: now, map: fresh, count: Object.keys(fresh).length };
-        return zliveCache;
-      }
-    } catch (_) {}
-  }
-  zliveCache = { updatedAt: 0, attemptedAt: now, map: {}, count: 0 };
-  return zliveCache;
-  });
-}
-
 async function fetchFromActiveMirror(endpoint) {
   for (const domain of DL_MIRRORS) {
     try {
@@ -2873,14 +2724,14 @@ app.get('/api/stream-frame', async (req, res) => {
     }
     res.status(502).send(`<html><body style="background:#07080f;color:#cbd5e1;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center">
       <h3 style="color:#06b6d4;margin-bottom:8px">Stream Mirror Temporarily Unavailable</h3>
-      <p style="font-size:13px;max-width:420px;color:#94a3b8;margin-bottom:16px">Switch to <b>Direct HLS</b> or <b>ZLive HD</b> in the Sources panel, or open the stream directly in a new tab.</p>
+      <p style="font-size:13px;max-width:420px;color:#94a3b8;margin-bottom:16px">Switch to <b>Direct HLS</b> or <b>Backup Player</b> in the Sources panel, or open the stream directly in a new tab.</p>
       <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" style="background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:13px">↗ Open Direct Stream</a>
     </body></html>`);
   }
 });
 
-// Multi-Source Link Builder: Health-Ranked Proxied HLS + ZLive HD + Active DaddyLive Mirrors + Residential Tunnel
-function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zliveMap = {}) {
+// Multi-Source Link Builder: Health-Ranked Proxied HLS + Active DaddyLive Mirrors
+function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = []) {
   const links = [];
   const rankedHls = rankHlsItemsByHealth(hlsItems);
   const proxiedHlsUrls = rankedHls.map(h => `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
@@ -2901,34 +2752,7 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
     });
   });
 
-  // 2. ZLive verified embeds via official manifest (skip when ZLive upstream is offline so 404 embeds never stall playback)
-  const zSlugs = channelObj.zliveSlugs || [];
-  const artemisZlive = [];
-  const autoZlive = [];
-  if (Object.keys(zliveMap).length > 10) {
-    zSlugs.forEach((zSlug) => {
-      const key = zSlug.toLowerCase();
-      const entry = zliveMap[key];
-      if (!entry || !entry.url) return;
-      const obj = { entry, zUrl: entry.url, isArtemis: Boolean(entry.isArtemis) };
-      if (obj.isArtemis) artemisZlive.push(obj);
-      else autoZlive.push(obj);
-    });
-  }
-
-  artemisZlive.forEach((z, idx) => {
-    links.push({
-      label: idx === 0 ? 'ZLive HD (Clean)' : `ZLive HD ${idx + 1}`,
-      url: z.zUrl,
-      iframeUrl: z.zUrl,
-      directUrl: z.zUrl,
-      domainGroup: 'zlive',
-      sandboxSafe: true,
-      sourceType: 'clean-embed'
-    });
-  });
-
-  // 3. Active DaddyLive embeds — prefer Turnstile-free /cast/ primary player before /stream/ and watch.php
+  // 2. Active DaddyLive embeds — prefer Turnstile-free /cast/ primary player before /stream/ and watch.php
   if (exactId) {
     const primaryMirror = activeDomain || DL_MIRRORS[0];
     const dlCastPlayer = `${primaryMirror}/cast/stream-${exactId}.php`;
@@ -2973,27 +2797,14 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], zli
     );
   }
 
-  // 4. Demote ZLive auto-* (TimStreams) below working Artemis & DaddyLive feeds so 404 TimStreams never stall primary playback
-  autoZlive.forEach((z, idx) => {
-    links.push({
-      label: idx === 0 ? 'ZLive Auto (Backup)' : `ZLive Auto ${idx + 1}`,
-      url: z.zUrl,
-      iframeUrl: z.zUrl,
-      directUrl: z.zUrl,
-      domainGroup: 'zlive',
-      sourceType: 'embed'
-    });
-  });
-
   return links;
 }
 
 app.get('/api/channels', async (req, res) => {
   // Never probe all HLS streams on serverless cold starts (zero wasted origin bandwidth)
-  const [{ map, activeDomain }, hlsMap, zlive] = await Promise.all([
+  const [{ map, activeDomain }, hlsMap] = await Promise.all([
     syncLiveDirectory(),
-    syncFamelackHls(),
-    syncZliveDirectory()
+    syncFamelackHls()
   ]);
   const channels = VERIFIED_CHANNELS.map(ch => {
     const exactId = resolveExactChannelId(ch, map);
@@ -3004,7 +2815,7 @@ app.get('/api/channels', async (req, res) => {
       name: ch.name,
       category: ch.category,
       logo: `/api/logo/${ch.slug}.svg`,
-      links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, zlive.map)
+      links: buildChannelLinks(ch, exactId, activeDomain, hlsItems)
     };
   });
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
@@ -3448,37 +3259,6 @@ function findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems = [], 
   return collected.slice(0, 2);
 }
 
-// Match a verified game broadcast label (e.g. "Spectrum SportsNet", "TSN4", "ESPN", "FOX USA", "CBC") to a ZLive HD mirror
-function resolveZliveForChannelLabel(label = '', zliveMap = {}) {
-  const l = label.toLowerCase();
-  const candidates = [];
-  if (l.includes('sportsnet la')) candidates.push('snet-la');
-  if (l.includes('tsn4') || l.includes('tsn 4')) candidates.push('tsn4');
-  if (l.includes('cbc')) candidates.push('cbc-ca');
-  if (l.includes('sky sports main event')) candidates.push('skysportsmainevent1');
-  if (l.includes('nbcs bay area') || l.includes('nbc sports bay area')) candidates.push('auto-nbc-sports-bay-area');
-  if (l.includes('nbcs boston') || l.includes('nbc sports boston')) candidates.push('auto-nbc-sports-boston');
-  if (l.includes('nbcs philadelphia') || l.includes('nbc sports philadelphia')) candidates.push('auto-nbc-sports-philadelphia');
-  if (l.includes('sportsnet one')) candidates.push('auto-sportsnet-one');
-  if (l.includes('sportsnet ontario')) candidates.push('auto-sportsnet-ontario');
-  if (l.includes('sportsnet 360')) candidates.push('auto-sportsnet-360');
-  if (l.includes('nhl network')) candidates.push('auto-nhl-network');
-  if (l.includes('nfl network')) candidates.push('auto-nfl-network');
-  if (l.includes('nba tv')) candidates.push('auto-nba-tv');
-  if (l.includes('espn2') || l.includes('espn 2')) candidates.push('auto-espn2');
-  else if (l.includes('espn') && !l.includes('espn+') && !l.includes('brazil') && !l.includes('argentina') && !l.includes('nl')) candidates.push('espn-backup', 'auto-espn');
-  if (l.includes('cbs usa') || l === 'cbs' || l.includes('cbsny')) candidates.push('auto-cbs');
-  if (l.includes('fox usa') || l === 'fox' || l.includes('foxny')) candidates.push('fox8', 'auto-fox');
-  if (l.includes('nbc usa') || l === 'nbc' || l.includes('nbcny')) candidates.push('auto-nbc');
-  if (l.includes('tnt usa') || l === 'tnt') candidates.push('auto-tnt');
-
-  for (const slug of candidates) {
-    const entry = zliveMap[slug.toLowerCase()];
-    if (entry?.url) return { label: `ZLive ${entry.name || label}`, url: entry.url, isArtemis: entry.isArtemis };
-  }
-  return null;
-}
-
 function scoreSportsChannel(ch) {
   const l = (ch.label || '').toLowerCase();
   if (/nfl sunday ticket|nba league pass|nhl gamecenter|nfl redzone/i.test(l)) {
@@ -3495,9 +3275,9 @@ function scoreSportsChannel(ch) {
 }
 
 // Build exact per-game links:
-// 1. Exact-Network Direct HLS (.m3u8) -> 2. Clean Sandbox-Safe Artemis ZLive -> 3. SportsOnline Exact Match
-// -> 4. Turnstile-Free Cast HD + Mirror HD Game Feeds -> 5. All Servers + Ad-Scrubbed Frame
-function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], zliveMap = {}, sportsonlineMatch = null, hlsMap = {}, broadcastStr = '', isLive = true) {
+// 1. Exact-Network Direct HLS (.m3u8) -> 2. SportsOnline Exact Match
+// -> 3. Turnstile-Free Cast HD + Mirror HD Game Feeds -> 4. All Servers + Ad-Scrubbed Frame
+function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], sportsonlineMatch = null, hlsMap = {}, broadcastStr = '', isLive = true) {
   const primaryMirror = activeDomain || DL_MIRRORS[0];
   const links = [];
   const seenUrls = new Set();
@@ -3532,27 +3312,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     const chosen = (englishFeeds.length > 0 ? englishFeeds : sorted).slice(0, 4);
     const primaryGameCh = chosen[0];
 
-    // 2. Promote verified working Artemis ZLive HD (strict-sandbox-safe, 0 pop-ups!) AHEAD of DaddyLive embeds
-    let promotedCleanLabel = '';
-    for (const ch of chosen) {
-      const zMatch = resolveZliveForChannelLabel(ch.label, zliveMap);
-      if (zMatch && zMatch.isArtemis) {
-        promotedCleanLabel = `${zMatch.label} (Clean)`;
-        pushLink({
-          label: promotedCleanLabel,
-          url: zMatch.url,
-          iframeUrl: zMatch.url,
-          directUrl: zMatch.url,
-          domainGroup: 'zlive',
-          sandboxSafe: true,
-          sourceType: 'clean-embed',
-          gameSpecific: true
-        });
-        break;
-      }
-    }
-
-    // 3. Independent SportsOnline.st exact match stream (Turnstile-free!)
+    // 2. Independent SportsOnline.st exact match stream (Turnstile-free!)
     if (sportsonlineMatch?.url) {
       pushLink({
         label: 'SportsOnline HD',
@@ -3623,7 +3383,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
       gameSpecific: true
     });
 
-    return { links, verifiedFeed: directBroadcastHls[0]?.label || promotedCleanLabel || primaryGameCh.label, matchVerified: true };
+    return { links, verifiedFeed: directBroadcastHls[0]?.label || primaryGameCh.label, matchVerified: true };
   }
 
   // Exact match on SportsOnline.st even when not yet listed on thedaddy.li (e.g. Prime Video / Thursday Night Football!)
@@ -3646,23 +3406,6 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
   const dlCast = `${primaryMirror}/cast/stream-${exactId}.php`;
   const dlStream = `${primaryMirror}/stream/stream-${exactId}.php`;
   const dlWatch = `${primaryMirror}/watch.php?id=${exactId}`;
-
-  // Verified Artemis ZLive HD Mirror first when the game's actual broadcast matches this channel
-  if (!isStreamingExclusive) {
-    (targetCh.zliveSlugs || []).forEach((zSlug, idx) => {
-      const entry = zliveMap[zSlug.toLowerCase()];
-      if (!entry || !entry.isArtemis) return;
-      pushLink({
-        label: idx === 0 ? `${targetCh.name} ZLive HD (Clean)` : `${targetCh.name} ZLive ${idx + 1}`,
-        url: entry.url,
-        iframeUrl: entry.url,
-        directUrl: entry.url,
-        domainGroup: 'zlive',
-        sandboxSafe: true,
-        sourceType: 'clean-embed'
-      });
-    });
-  }
 
   pushLink({
     label: isStreamingExclusive ? `${broadcastStr || 'Game'} Feed (Pre-Game)` : `${targetCh.name} Cast HD`,
@@ -3730,10 +3473,9 @@ async function fetchEspnScoreboards() {
 
 app.get('/api/sports', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
-  const [{ map, activeDomain }, hlsMap, zlive, sportsSched, espnLeagues] = await Promise.all([
+  const [{ map, activeDomain }, hlsMap, sportsSched, espnLeagues] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
-    syncZliveDirectory(),
     syncSportsGameSchedule(),
     fetchEspnScoreboards()
   ]);
@@ -3776,7 +3518,6 @@ app.get('/api/sports', async (req, res) => {
         activeDomain,
         sportsSched.embedBase,
         hlsItems,
-        zlive.map,
         soMatch,
         hlsMap,
         broadcastNames.join(' '),
@@ -3859,8 +3600,7 @@ app.get('/api/sports', async (req, res) => {
       resolveExactChannelId(redzoneCh, map) || '667',
       activeDomain,
       sportsSched.embedBase,
-      [],
-      zlive.map
+      []
     );
     liveEvents.unshift({
       id: 'nfl-redzone',
@@ -3904,7 +3644,7 @@ app.get('/api/sports', async (req, res) => {
 
   const makeFallback = (id, sport, network, time, title, score, chObj, extra = {}) => {
     const exactId = resolveExactChannelId(chObj, map);
-    const info = buildSportsGameLinks(null, chObj, exactId, activeDomain, sportsSched.embedBase, findMatchingHlsList(chObj, hlsMap), zlive.map);
+    const info = buildSportsGameLinks(null, chObj, exactId, activeDomain, sportsSched.embedBase, findMatchingHlsList(chObj, hlsMap));
     return {
       id, state: 'in', isLive: true, period: 3, displayClock: '04:12', scoreDiff: 3, isOvertime: false, isCloseLate: false,
       sport, network, channelSlug: chObj.slug, matchVerified: false, verifiedFeed: chObj.name, time, title, score, ...extra,
@@ -4552,28 +4292,8 @@ app.get('/api/vod-links', async (req, res) => {
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
 });
 
-// Live EPG ("What's On Now / Next / Later") with real-time progress % + live ESPN game injection
+// Fallback lineups for non-daypart specialty channels (major sports/broadcast/news use EPG_DAYPARTS below)
 const EPG_LINEUPS = {
-  espn: ['SportsCenter Live', 'First Take', 'NBA Today', 'NFL Live', 'Pardon the Interruption', 'Around the Horn'],
-  espn2: ['ESPN2 Live Studio', 'College GameDay', 'UFC Unleashed', 'SportsCenter Rewind', '30 for 30 Classic', 'Get Up!'],
-  tnt: ['Inside the NBA', 'TNT Pregame Show', 'NBA on TNT Showcase', 'Prime Time Cinema', 'All Elite Wrestling', 'TNT Overtime'],
-  nbatv: ['NBA GameTime Live', 'NBA Hardwood Classics', 'The Starters', 'NBA Action Weekly', 'Shaqtin a Fool', 'Open Court'],
-  tsn1: ['SportsCentre', 'OverDrive Live', 'TSN Hockey Tonight', 'CFL / NHL Feature', 'SC With Jay Onrait', 'TSN Original'],
-  tsn2: ['TSN2 Live Event', 'Pardon the Interruption', 'SportsCentre', 'NBA / Tennis Highlights', 'Curling & Racing', 'TSN Rewind'],
-  tsn3: ['SportsCentre Live', 'That’s Hockey', 'NHL On TSN', 'SportsCentre Top 10', 'TSN Feature', 'Late SportsCentre'],
-  tsn4: ['TSN4 Live Desk', 'Leafs / Raptors Coverage', 'SportsCentre', 'OverDrive', 'TSN Rewind', 'SportsCentre Late'],
-  tsn5: ['TSN5 Sports Desk', 'Hockey Night Feature', 'SportsCentre', 'Formula 1 Highlights', 'ESPN 30 for 30', 'TSN Late'],
-  sportsnet: ['Sportsnet Central', 'Tim & Friends', 'Hockey Central', 'Blue Jays / Raptors Central', 'NHL Highlights', 'SN Plays of the Month'],
-  sportsnet1: ['Sportsnet One Live', 'Hockey Central at Noon', 'Sportsnet Central', 'NBA Courtside', 'Misplays of the Month', 'SN Rewind'],
-  sportsnet360: ['WWE / UFC Tonight', 'Sportsnet Central', 'Hockey Central', 'Top 50 Plays', 'Sportsnet 360 Desk', 'SN Rewind'],
-  skysports: ['Sky Sports Main Event Live', 'Premier League Review', 'Monday Night Football', 'Sky Sports News HQ', 'F1 Show', 'Golf Central'],
-  fs1: ['First Things First', 'The Herd with Colin Cowherd', 'Speak', 'NASCAR Race Hub', 'FS1 Live Event', 'TMZ Sports'],
-  yes: ['YES CenterStage', 'Yankees Classics', 'Nets Pregame Live', 'The Michael Kay Show', 'Brooklyn Nets Magazine', 'YES Encore'],
-  msg: ['Knicks / Rangers Live', 'MSG 150', 'MSG PM', 'Beginnings', 'Classic Knicks Moments', 'MSG Vault'],
-  abc: ['ABC News Live', 'Good Morning America', 'World News Tonight', 'Abbott Elementary Encore', 'The Rookie', 'Nightline'],
-  cbs: ['CBS Mornings', 'CBS Evening News', '60 Minutes', 'S.W.A.T.', 'FBI Prime', 'CBS News 24/7'],
-  nbc: ['TODAY Live', 'NBC News NOW', 'NBC Nightly News', 'Law & Order', 'Chicago P.D.', 'The Tonight Show'],
-  fox: ['FOX LiveNOW', 'FOX Prime Showcase', 'The Masked Singer', '9-1-1', 'Local News at 10', 'FOX Late Night'],
   disney: ['Big City Greens', 'Phineas and Ferb', 'Kiff', 'Bluey Marathon', 'Wizards Beyond Waverly Place', 'Disney Channel Original Movie'],
   disneyxd: ['Gravity Falls', 'DuckTales', 'Marvel Spidey & Friends', 'Star vs. the Forces of Evil', 'Beyblade X', 'Amphibia'],
   disneyjr: ['Bluey', 'Mickey Mouse Clubhouse', 'Spidey and His Amazing Friends', 'SuperKitties', 'Pupstruction', 'Doc McStuffins'],
@@ -4587,10 +4307,7 @@ const EPG_LINEUPS = {
   id: ['See No Evil', 'Evil Lives Here', 'On the Case with Paula Zahn', 'Disappeared', 'The First 48', 'Homicide Hunter'],
   hallmark: ['Hallmark Original Movie', 'When Calls the Heart', 'The Golden Girls', 'Hallmark Mystery Feature', 'Good Witch', 'Hallmark Encore'],
   amc: ['AMC Thrillers Feature', 'The Walking Dead Universe', 'Breaking Bad Encore', 'Better Call Saul', 'AMC Blockbuster Night', 'Stories by AMC'],
-  hbo: ['HBO Feature Presentation', 'The Sopranos', 'The Wire', 'Succession', 'House of the Dragon', 'Last Week Tonight'],
-  cnn: ['CNN News Central', 'The Lead with Jake Tapper', 'The Situation Room', 'Erin Burnett OutFront', 'Anderson Cooper 360', 'CNN Headlines'],
-  cnbc: ['Squawk Box', 'Power Lunch', 'Closing Bell', 'Fast Money', 'Mad Money', 'Shark Tank'],
-  foxnews: ['America’s Newsroom', 'The Five', 'Special Report', 'Jesse Watters Primetime', 'Hannity', 'Fox News @ Night']
+  hbo: ['HBO Feature Presentation', 'The Sopranos', 'The Wire', 'Succession', 'House of the Dragon', 'Last Week Tonight']
 };
 
 // Daypart-aware broadcast fallbacks so overnight/morning/afternoon/primetime never show impossible time-of-day titles
