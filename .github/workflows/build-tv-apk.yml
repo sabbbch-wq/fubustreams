@@ -40,4 +40,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete tv-latest --yes 2>/dev/null || true
-          gh release create tv-latest Fubustreams-TV.apk --title "Fubustreams TV App (v23.0)" --notes "Sideload on Google TV / Android TV / Fire TV. Loads https://fubustreams.fubustreams.workers.dev/ automatically."
+          gh release create tv-latest Fubustreams-TV.apk --title "Fubustreams TV App (v23.2 Ad-Free Shield)" --notes "Sideload on Google TV / Android TV / Fire TV with Downloader code 7353621. Built-in network adblocker + popup killer."

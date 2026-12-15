@@ -10,8 +10,8 @@ android {
     applicationId "com.fubustreams.tv"
     minSdk 23
     targetSdk 35
-    versionCode 230
-    versionName "23.0"
+    versionCode 232
+    versionName "23.2"
   }
 
   buildTypes {

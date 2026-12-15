@@ -2,28 +2,87 @@ package com.fubustreams.tv;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Message;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import java.io.ByteArrayInputStream;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 public class MainActivity extends Activity {
   private static final String APP_URL = "https://fubustreams.fubustreams.workers.dev/";
   private static final String TV_UA =
     "Mozilla/5.0 (Linux; Android 13; GoogleTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+  private static final Set<String> AD_HOSTS = new HashSet<>(Arrays.asList(
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "googletagmanager.com",
+    "googletagservices.com", "adservice.google.com", "pagead2.googlesyndication.com",
+    "popads.net", "popcash.net", "propellerads.com", "monetag.com", "adsterra.com",
+    "adsco.re", "hilltopads.net", "exoclick.com", "juicyads.com", "trafficjunky.net",
+    "profitableratecpmnetwork.com", "highperformanceformat.com", "onclickalgo.com",
+    "onclkds.com", "acscdn.com", "aclib.net", "a-ads.com", "ad-maven.com", "admaven.com",
+    "bidvertiser.com", "clickadu.com", "cpmstar.com", "mgid.com", "revcontent.com",
+    "taboola.com", "outbrain.com", "pubmatic.com", "criteo.com", "openx.net",
+    "rubiconproject.com", "appnexus.com", "adnxs.com", "casalemedia.com", "amazon-adsystem.com",
+    "histats.com", "whos.amung.us", "clarity.ms", "mc.yandex.ru", "yandex.ru",
+    "llvpn.com", "livenswhacked.com", "cogwayskerb.com", "stake.com", "1xbet.com",
+    "melbet.com", "bet365.com", "bovada.lv", "pushwoosh.com", "onesignal.com",
+    "tsyndicate.com", "realsrv.com", "syndication.realsrv.com", "magsrv.com",
+    "betterbanner.org", "adserver.juicyads.com", "tpc.googlesyndication.com",
+    "cdn.jsdelivr.net.evil", "jads.co", "ero-advertising.com", "trafficstars.com",
+    "clickaine.com", "adtng.com", "adxpansion.com", "puhtml.com", "pussl3.com",
+    "wpadmngr.com", "d1v9u01k62k5x.cloudfront.net", "bidgear.com", "ezoic.net",
+    "mediavine.com", "adthrive.com", "sharethrough.com", "33across.com", "indexexchange.com"
+  ));
+
   private WebView webView;
   private FrameLayout rootLayout;
   private View customView;
   private WebChromeClient.CustomViewCallback customViewCallback;
   private WebChromeClient chromeClient;
+
+  private static boolean isBlockedAdRequest(Uri uri) {
+    if (uri == null) return false;
+    String host = uri.getHost();
+    if (host == null) return false;
+    String h = host.toLowerCase(Locale.US);
+    if (h.endsWith("fubustreams.workers.dev")) return false;
+
+    String full = uri.toString().toLowerCase(Locale.US);
+    // Never block actual HLS/DASH media playlists or segments
+    if (full.contains(".m3u8") || full.contains(".mpd") || full.contains(".ts?") || full.endsWith(".ts") || full.contains(".m4s")) {
+      return false;
+    }
+
+    for (String ad : AD_HOSTS) {
+      if (h.equals(ad) || h.endsWith("." + ad)) return true;
+    }
+
+    String path = uri.getPath() != null ? uri.getPath().toLowerCase(Locale.US) : "";
+    if (path.contains("popunder") || path.contains("popads") || path.contains("aclib")
+      || path.contains("adserver") || path.contains("lolo_") || path.endsWith("/ads.js")
+      || path.endsWith("/ad.js") || path.contains("monetag")) {
+      return true;
+    }
+    return false;
+  }
+
+  private static WebResourceResponse emptyBlockedResponse() {
+    return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+  }
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -53,16 +112,26 @@ public class MainActivity extends Activity {
     ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
     ws.setUseWideViewPort(true);
     ws.setLoadWithOverviewMode(true);
+    ws.setSupportMultipleWindows(true);
+    ws.setJavaScriptCanOpenWindowsAutomatically(false);
     ws.setUserAgentString(TV_UA);
 
     webView.setWebViewClient(new WebViewClient() {
+      @Override
+      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+        if (request != null && isBlockedAdRequest(request.getUrl())) {
+          return emptyBlockedResponse();
+        }
+        return super.shouldInterceptRequest(view, request);
+      }
+
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         String host = request.getUrl() != null ? request.getUrl().getHost() : "";
         if (host != null && (host.endsWith("fubustreams.workers.dev") || host.equals("localhost"))) {
           return false;
         }
-        // Block unwanted popup tab redirects inside TV WebView
+        // Block unwanted popup / top-level ad redirects inside TV WebView
         return true;
       }
 
@@ -73,6 +142,12 @@ public class MainActivity extends Activity {
     });
 
     chromeClient = new WebChromeClient() {
+      @Override
+      public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+        // Hard-block all window.open() and target="_blank" popup windows at the WebView engine level
+        return false;
+      }
+
       @Override
       public void onShowCustomView(View view, CustomViewCallback callback) {
         if (customView != null) {
