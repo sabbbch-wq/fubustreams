@@ -321,8 +321,8 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v23.0</div>
-      <div>100 live channels, sports &amp; on-demand</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v24.0</div>
+      <div>150 live channels, sports &amp; on-demand</div>
     </div>
   </aside>
 
@@ -368,6 +368,9 @@
       </div>
     </div>
   </div>
+
+  <!-- FLOATING CHANNEL NUMBER OSD (0-9 QUICK TUNE) -->
+  <div id="chNumOsd" class="hidden fixed top-20 right-6 z-50 px-4 py-2 rounded-xl bg-[#19191b]/95 border border-[#4cc38a]/50 shadow-2xl font-mono text-lg font-bold text-[#4cc38a] pointer-events-none"></div>
 
   <!-- FLOATING TOAST BANNER -->
   <div id="toastBanner" role="status" aria-live="polite" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#232325] toast-enter border border-white/[0.12] text-xs font-medium text-[#ededed] shadow-2xl"></div>
@@ -525,6 +528,7 @@
               <button id="speedBtn" onclick="cyclePlaybackRate()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Playback speed">1x</button>
               <button id="sleepTimerBtn" onclick="cycleSleepTimer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Sleep timer">Sleep</button>
               <button id="subsBtn" onclick="toggleSubtitlesPopover()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Subtitles">CC</button>
+              <button id="audioOnlyBtn" onclick="toggleAudioOnlyMode()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Audio-only radio mode">Audio</button>
               <button id="statsHudBtn" onclick="toggleStatsHud()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Stream stats (I)">Stats</button>
               <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Fit</button>
               <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium inline-flex items-center">Direct tab</a>
@@ -1732,7 +1736,8 @@
       document.getElementById('scrollTopBtn')?.classList.add('bottom-4');
       const sec = document.getElementById('playerSection');
       if (sec) {
-        sec.classList.remove('hidden');
+        if (state.audioOnlyMode) toggleAudioOnlyMode(false);
+      sec.classList.remove('hidden');
         requestAnimationFrame(() => {
           window.scrollTo({ top: 0, behavior: 'smooth' });
           sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2643,6 +2648,10 @@
         toggleShortcutsModal();
         return;
       }
+      if (/^[0-9]$/.test(e.key)) {
+        bufferChannelDigit(e.key);
+        return;
+      }
 
       if (!playerOpen) return;
 
@@ -2754,6 +2763,8 @@
     function updateSandboxButton() {
       document.getElementById('subsBtn')?.classList.toggle('hidden', state.currentStream?.kind !== 'vod');
       document.getElementById('subsPopover')?.classList.add('hidden');
+      const isVideoShown = !document.getElementById('hlsVideoPlayer')?.classList.contains('hidden');
+      document.getElementById('audioOnlyBtn')?.classList.toggle('hidden', !isVideoShown && !state.audioOnlyMode);
       const btn = document.getElementById('sandboxBtn');
       if (!btn) return;
       const isIframeMode = !document.getElementById('mainIframe')?.classList.contains('hidden');
@@ -3775,6 +3786,7 @@
       const sec = document.getElementById('playerSection');
       state.playerMinimized = false;
       document.getElementById('miniPlayerBar')?.classList.add('hidden');
+      if (state.audioOnlyMode) toggleAudioOnlyMode(false);
       sec.classList.remove('hidden');
       document.getElementById('playerTitle').textContent = cur.title;
       document.getElementById('nowWatchingTitle').textContent = cur.title;
@@ -5351,6 +5363,7 @@
             <div class="flex flex-wrap items-center justify-between gap-4">
               <h1 class="text-2xl font-semibold text-[#ededed]">${state.view === 'movies' ? 'Movies' : 'TV Series'} <span class="text-sm font-mono text-[#85858b] font-normal ml-1">(${list.length}${canFetchMoreRemote ? '+' : ''})</span></h1>
               <div class="flex items-center gap-2 text-xs">
+                <button onclick="openRandomVod('${targetType}')" class="px-3 h-8 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] font-medium">Surprise me</button>
                 <button onclick="state.displayMode='grid';renderView()" aria-label="Grid view" class="p-2 rounded-lg ${state.displayMode==='grid'?'btn-primary':'bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${uiIcon('grid')}</button>
                 <button onclick="state.displayMode='list';renderView()" aria-label="List view" class="p-2 rounded-lg ${state.displayMode==='list'?'btn-primary':'bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${uiIcon('list')}</button>
               </div>
@@ -5504,6 +5517,7 @@
                     class="px-3 h-8 rounded-lg text-xs font-medium border flex items-center gap-1.5 ${state.showCustomImportPanel ? 'nav-active' : 'bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] border-white/[0.08]'}">
                     ${uiIcon('plus')}<span>Add M3U${state.customChannels.length ? ` (${state.customChannels.length})` : ''}</span>
                   </button>
+                  <button onclick="playRandomChannel()" class="px-3 h-8 rounded-lg bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-xs font-medium text-[#ededed]">Surprise me</button>
                   ${state.channelOrder.length && !state.reorderMode ? `<button id="resetChannelOrderBtn" onclick="resetChannelOrder()" class="px-3 h-8 rounded-lg bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-xs font-medium text-[#a1a1a6]">Reset order</button>` : ''}
                 </div>
                 <div class="relative w-full md:w-72">
@@ -7149,6 +7163,68 @@
           stepSpotlight(1);
         }
       }, 8500);
+    }
+
+    function playRandomChannel() {
+      const pool = (state.channels || []).filter(c => c.slug !== state.currentStream?.slug);
+      if (!pool.length) return;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const idx = state.channels.indexOf(pick);
+      if (idx >= 0) {
+        playChannelByIndex(idx);
+        showToast(`Surfing to ${pick.name}`);
+      }
+    }
+
+    function openRandomVod(type = '') {
+      const pool = (state.catalog || []).filter(i => !type || i.type === type);
+      if (!pool.length) return;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const itemId = registerItem(pick);
+      openDetailsById(itemId);
+    }
+
+    function toggleAudioOnlyMode(force) {
+      state.audioOnlyMode = typeof force === 'boolean' ? force : !state.audioOnlyMode;
+      const box = document.getElementById('playerMediaBox');
+      const btn = document.getElementById('audioOnlyBtn');
+      if (box) {
+        box.classList.toggle('aspect-video', !state.audioOnlyMode);
+        box.style.height = state.audioOnlyMode ? '72px' : '';
+      }
+      if (btn) {
+        btn.classList.toggle('nav-active', state.audioOnlyMode);
+        btn.textContent = state.audioOnlyMode ? 'Video On' : 'Audio';
+      }
+      if (state.audioOnlyMode) setStreamStatus(`Audio-only: ${state.currentStream?.title || 'Live'}`, false);
+      else setStreamStatus('', true);
+    }
+
+    let chDigitBuf = '';
+    let chDigitTimer = null;
+    function bufferChannelDigit(digit) {
+      if (chDigitBuf.length >= 4) chDigitBuf = '';
+      chDigitBuf += digit;
+      const osd = document.getElementById('chNumOsd');
+      if (osd) {
+        osd.textContent = `CH ${chDigitBuf}`;
+        osd.classList.remove('hidden');
+      }
+      clearTimeout(chDigitTimer);
+      chDigitTimer = setTimeout(() => {
+        const code = chDigitBuf;
+        chDigitBuf = '';
+        if (osd) osd.classList.add('hidden');
+        const idxById = state.channels.findIndex(c => String(c.id || '') === code);
+        const num = parseInt(code, 10);
+        const idx = idxById >= 0 ? idxById : (num >= 1 && num <= state.channels.length ? num - 1 : -1);
+        if (idx >= 0) {
+          playChannelByIndex(idx);
+          showToast(`Tuned CH ${code} • ${state.channels[idx].name}`);
+        } else {
+          showToast(`No channel #${code}`);
+        }
+      }, 1100);
     }
 
     async function toggleSubtitlesPopover(force) {

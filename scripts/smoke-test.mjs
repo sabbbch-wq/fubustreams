@@ -29,9 +29,9 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '23.0', `/api/health version is v23.0 (got ${h.version})`);
+assert(h.version === '24.0', `/api/health version is v24.0 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
-assert(h.channelsCount === 100, `/api/health channelsCount=${h.channelsCount} (exact 100)`);
+assert(h.channelsCount === 150, `/api/health channelsCount=${h.channelsCount} (exact 150)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
 
 // If private beta access gate is active, verify unauthenticated block + owner unlock
@@ -58,7 +58,7 @@ const slugs = channels.map(c => c.slug);
 const dupSlugs = slugs.filter((s, i) => slugs.indexOf(s) !== i);
 const nonEmptyIds = channels.map(c => c.id).filter(Boolean);
 const dupIds = nonEmptyIds.filter((id, i) => nonEmptyIds.indexOf(id) !== i);
-assert(chRes.status === 200 && channels.length === 100, `/api/channels returned exact ${channels.length} channels`);
+assert(chRes.status === 200 && channels.length === 150, `/api/channels returned exact ${channels.length} channels`);
 assert(dupSlugs.length === 0, `Zero duplicate channel slugs`);
 assert(dupIds.length === 0, `Zero duplicate channel DaddyLive IDs (${dupIds.join(', ') || 'none'})`);
 assert(/max-age=/.test(chRes.headers.get('cache-control') || ''), `/api/channels sets Cache-Control`);
@@ -161,7 +161,7 @@ const cnnCh = channels.find(c => c.slug === 'cnn');
 const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
 assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v48') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v48 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v49') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v49 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -241,7 +241,7 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v23.0') &&
+  indexHtmlTxt.includes('Fubustreams v24.0') &&
   !indexHtmlTxt.includes('50 GITHUB PATTERNS') &&
   !indexHtmlTxt.includes('Liquid Glass UI') &&
   !indexHtmlTxt.includes('0 B Vercel') &&

@@ -44,7 +44,7 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '23.0';
+const APP_VERSION = '24.0';
 function isAccessGateEnabled() { return process.env.FUBU_ACCESS_GATE === '1'; }
 function getAdminKey() { return (process.env.FUBU_ADMIN_KEY || '').trim(); }
 const ACCESS_GATE_ENABLED = isAccessGateEnabled();
@@ -1701,7 +1701,62 @@ const VERIFIED_CHANNELS = [
     verifiedHls: [
       { label: 'CMT US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_CMT/index.m3u8' }
     ]
-  }
+  },
+  // Expanded Sports & Regional (14)
+  { id: '425', slug: 'beinsports', name: 'beIN Sports USA', category: 'Sports', badge: 'BEIN USA', color: '#4c1d95', accent: '#a855f7', aliases: ['bein sports usa', 'bein sports'], m3uKeys: ['bein sports usa'], verifiedHls: [] },
+  { id: '385', slug: 'secnetwork', name: 'SEC Network', category: 'Sports', badge: 'SEC', color: '#1e3a8a', accent: '#f59e0b', aliases: ['sec network usa', 'sec network'], m3uKeys: ['sec network'], verifiedHls: [] },
+  { id: '664', slug: 'accnetwork', name: 'ACC Network', category: 'Sports', badge: 'ACCN', color: '#1d4ed8', accent: '#38bdf8', aliases: ['acc network usa', 'acc network'], m3uKeys: ['acc network'], verifiedHls: [] },
+  { id: '397', slug: 'btn', name: 'Big Ten Network', category: 'Sports', badge: 'BTN', color: '#0369a1', accent: '#38bdf8', aliases: ['big ten network', 'btn usa'], m3uKeys: ['big ten network', 'btn'], verifiedHls: [] },
+  { id: '759', slug: 'sny', name: 'SNY', category: 'Sports', badge: 'SNY', color: '#1e40af', accent: '#f97316', aliases: ['sportsnet new york', 'sny'], m3uKeys: ['sny'], verifiedHls: [] },
+  { id: '31', slug: 'tntsports1', name: 'TNT Sports 1 UK', category: 'Sports', badge: 'TNT 1 UK', color: '#991b1b', accent: '#f43f5e', aliases: ['tnt sports 1 uk', 'tnt sports 1'], m3uKeys: ['tnt sports 1'], verifiedHls: [] },
+  { id: '32', slug: 'tntsports2', name: 'TNT Sports 2 UK', category: 'Sports', badge: 'TNT 2 UK', color: '#7f1d1d', accent: '#fb7185', aliases: ['tnt sports 2 uk', 'tnt sports 2'], m3uKeys: ['tnt sports 2'], verifiedHls: [] },
+  { id: '230', slug: 'dazn1', name: 'DAZN 1', category: 'Sports', badge: 'DAZN 1', color: '#18181b', accent: '#facc15', aliases: ['dazn 1 uk', 'dazn 1'], m3uKeys: ['dazn 1'], verifiedHls: [] },
+  { id: '910', slug: 'cbssportsgolazo', name: 'CBS Sports Golazo', category: 'Sports', badge: 'GOLAZO', color: '#1d4ed8', accent: '#22d3ee', aliases: ['cbs sports golazo', 'golazo'], m3uKeys: ['cbs sports golazo'], verifiedHls: [] },
+  { id: '66', slug: 'tudn', name: 'TUDN USA', category: 'Sports', badge: 'TUDN', color: '#047857', accent: '#34d399', aliases: ['tudn usa', 'tudn'], m3uKeys: ['tudn'], verifiedHls: [] },
+  { id: '643', slug: 'foxdeportes', name: 'FOX Deportes', category: 'Sports', badge: 'FOX DEP', color: '#1e3a8a', accent: '#ef4444', aliases: ['fox deportes usa', 'fox deportes'], m3uKeys: ['fox deportes'], verifiedHls: [] },
+  { id: '771', slug: 'premiersports1', name: 'Premier Sports 1', category: 'Sports', badge: 'PREM 1', color: '#0f766e', accent: '#2dd4bf', aliases: ['premier sports ireland 1', 'premier sports 1'], m3uKeys: ['premier sports 1'], verifiedHls: [] },
+  { id: '61', slug: 'beinen1', name: 'beIN Sports 1', category: 'Sports', badge: 'BEIN 1', color: '#5b21b6', accent: '#c084fc', aliases: ['bein sports mena english 1', 'bein sports 1'], m3uKeys: ['bein sports 1'], verifiedHls: [] },
+  { id: '90', slug: 'beinen2', name: 'beIN Sports 2', category: 'Sports', badge: 'BEIN 2', color: '#6d28d9', accent: '#a855f7', aliases: ['bein sports mena english 2', 'bein sports 2'], m3uKeys: ['bein sports 2'], verifiedHls: [] },
+  // Expanded Quebec / French & Canadian (6)
+  { id: '838', slug: 'ctv2', name: 'CTV 2 Canada', category: 'Quebec', badge: 'CTV 2', color: '#dc2626', accent: '#2563eb', aliases: ['ctv 2 canada', 'ctv 2'], m3uKeys: ['ctv 2'], verifiedHls: [] },
+  { id: '469', slug: 'tf1', name: 'TF1', category: 'Quebec', badge: 'TF1', color: '#1d4ed8', accent: '#ef4444', aliases: ['tf1 france', 'tf1'], m3uKeys: ['tf1'], verifiedHls: [] },
+  { id: '470', slug: 'm6', name: 'M6', category: 'Quebec', badge: 'M6', color: '#1e293b', accent: '#f43f5e', aliases: ['m6 france', 'm6'], m3uKeys: ['m6'], verifiedHls: [] },
+  { id: '950', slug: 'france2', name: 'France 2', category: 'Quebec', badge: 'FRANCE 2', color: '#b91c1c', accent: '#f87171', aliases: ['france 2'], m3uKeys: ['france 2'], verifiedHls: [] },
+  { id: '951', slug: 'france3', name: 'France 3', category: 'Quebec', badge: 'FRANCE 3', color: '#0369a1', accent: '#38bdf8', aliases: ['france 3'], m3uKeys: ['france 3'], verifiedHls: [] },
+  { id: '273', slug: 'canalplusf1', name: 'Canal+ F1', category: 'Quebec', badge: 'CANAL+ F1', color: '#111827', accent: '#ef4444', aliases: ['canal+ formula 1', 'canal+ f1'], m3uKeys: ['canal+'], verifiedHls: [] },
+  // Expanded Movies & Drama (10)
+  { id: '791', slug: 'mgmplus', name: 'MGM+', category: 'Movies & Drama', badge: 'MGM+', color: '#78350f', accent: '#f59e0b', aliases: ['mgm+ usa / epix', 'mgm+', 'epix'], m3uKeys: ['mgm+', 'epix'], verifiedHls: [] },
+  { id: '792', slug: 'showtime2', name: 'Showtime 2', category: 'Movies & Drama', badge: 'SHO 2', color: '#991b1b', accent: '#ef4444', aliases: ['showtime 2 usa', 'showtime 2'], m3uKeys: ['showtime 2'], verifiedHls: [] },
+  { id: '970', slug: 'starzcinema', name: 'Starz Cinema', category: 'Movies & Drama', badge: 'STARZ CIN', color: '#0f172a', accent: '#38bdf8', aliases: ['starz cinema'], m3uKeys: ['starz cinema'], verifiedHls: [] },
+  { id: '971', slug: 'starzcomedy', name: 'Starz Comedy', category: 'Movies & Drama', badge: 'STARZ COM', color: '#1e1b4b', accent: '#a855f7', aliases: ['starz comedy'], m3uKeys: ['starz comedy'], verifiedHls: [] },
+  { id: '656', slug: 'ifc', name: 'IFC', category: 'Movies & Drama', badge: 'IFC', color: '#18181b', accent: '#10b981', aliases: ['ifc tv usa', 'ifc'], m3uKeys: ['ifc'], verifiedHls: [] },
+  { id: '658', slug: 'sundance', name: 'Sundance TV', category: 'Movies & Drama', badge: 'SUNDANCE', color: '#1f2937', accent: '#f59e0b', aliases: ['sundance tv', 'sundancetv'], m3uKeys: ['sundance'], verifiedHls: [] },
+  { id: '389', slug: 'lmn', name: 'LMN (Lifetime Movies)', category: 'Movies & Drama', badge: 'LMN', color: '#831843', accent: '#f472b6', aliases: ['lifetime movies network', 'lmn'], m3uKeys: ['lmn', 'lifetime movies'], verifiedHls: [] },
+  { id: '296', slug: 'hallmarkmovies', name: 'Hallmark Mystery', category: 'Movies & Drama', badge: 'HMM', color: '#312e81', accent: '#818cf8', aliases: ['hallmark movies & mystery', 'hallmark mystery'], m3uKeys: ['hallmark movies'], verifiedHls: [] },
+  { id: '293', slug: 'reelz', name: 'Reelz', category: 'Movies & Drama', badge: 'REELZ', color: '#7f1d1d', accent: '#f87171', aliases: ['reelz channel', 'reelz'], m3uKeys: ['reelz'], verifiedHls: [] },
+  { id: '662', slug: 'metv', name: 'MeTV', category: 'Movies & Drama', badge: 'METV', color: '#9a3412', accent: '#fb923c', aliases: ['metv usa', 'metv'], m3uKeys: ['metv'], verifiedHls: [] },
+  // Expanded News & Weather (6)
+  { id: '297', slug: 'foxbusiness', name: 'Fox Business', category: 'News', badge: 'FBN', color: '#1e3a8a', accent: '#60a5fa', aliases: ['fox business'], m3uKeys: ['fox business'], verifiedHls: [] },
+  { id: '292', slug: 'newsnation', name: 'NewsNation', category: 'News', badge: 'NEWSNAT', color: '#1e293b', accent: '#38bdf8', aliases: ['newsnation usa', 'newsnation'], m3uKeys: ['newsnation'], verifiedHls: [] },
+  { id: '613', slug: 'newsmax', name: 'Newsmax', category: 'News', badge: 'NEWSMAX', color: '#1d4ed8', accent: '#ef4444', aliases: ['newsmax usa', 'newsmax'], m3uKeys: ['newsmax'], verifiedHls: [] },
+  { id: '323', slug: 'hln', name: 'HLN', category: 'News', badge: 'HLN', color: '#1e40af', accent: '#93c5fd', aliases: ['headline news', 'hln'], m3uKeys: ['hln', 'headline news'], verifiedHls: [] },
+  { id: '394', slug: 'weatherchannel', name: 'The Weather Channel', category: 'News', badge: 'WEATHER', color: '#0369a1', accent: '#38bdf8', aliases: ['the weather channel', 'weather channel'], m3uKeys: ['weather channel'], verifiedHls: [] },
+  { id: '775', slug: 'foxweather', name: 'FOX Weather', category: 'News', badge: 'FOX WX', color: '#0f172a', accent: '#f59e0b', aliases: ['fox weather channel', 'fox weather'], m3uKeys: ['fox weather'], verifiedHls: [] },
+  // Expanded Entertainment, Docs, Lifestyle & Kids (14)
+  { id: '210', slug: 'pbs', name: 'PBS', category: 'Entertainment', badge: 'PBS', color: '#1e3a8a', accent: '#38bdf8', aliases: ['pbs usa', 'pbs'], m3uKeys: ['pbs'], verifiedHls: [] },
+  { id: '301', slug: 'freeform', name: 'Freeform', category: 'Entertainment', badge: 'FREEFORM', color: '#0369a1', accent: '#22d3ee', aliases: ['freeform'], m3uKeys: ['freeform'], verifiedHls: [] },
+  { id: '315', slug: 'e', name: 'E! Entertainment', category: 'Entertainment', badge: 'E!', color: '#18181b', accent: '#ef4444', aliases: ['e! entertainment television', 'e!'], m3uKeys: ['e!'], verifiedHls: [] },
+  { id: '331', slug: 'own', name: 'OWN', category: 'Entertainment', badge: 'OWN', color: '#4c1d95', accent: '#c084fc', aliases: ['oprah winfrey network (own)', 'own'], m3uKeys: ['own'], verifiedHls: [] },
+  { id: '332', slug: 'oxygen', name: 'Oxygen True Crime', category: 'Entertainment', badge: 'OXYGEN', color: '#0f172a', accent: '#ec4899', aliases: ['oxygen true crime', 'oxygen'], m3uKeys: ['oxygen'], verifiedHls: [] },
+  { id: '281', slug: 'courttv', name: 'Court TV', category: 'Entertainment', badge: 'COURT TV', color: '#1e293b', accent: '#f59e0b', aliases: ['court tv usa', 'court tv'], m3uKeys: ['court tv'], verifiedHls: [] },
+  { id: '659', slug: 'vice', name: 'VICE TV', category: 'Entertainment', badge: 'VICE', color: '#18181b', accent: '#e5e7eb', aliases: ['vice tv', 'vice'], m3uKeys: ['vice'], verifiedHls: [] },
+  { id: '669', slug: 'crimeinv', name: 'Crime+ Investigation', category: 'Docs & Science', badge: 'C+I', color: '#7f1d1d', accent: '#f59e0b', aliases: ['crime+ investigation usa', 'crime+ investigation'], m3uKeys: ['crime+ investigation'], verifiedHls: [] },
+  { id: '603', slug: 'smithsonian', name: 'Smithsonian Channel', category: 'Docs & Science', badge: 'SMITHSON', color: '#92400e', accent: '#facc15', aliases: ['smithsonian channel'], m3uKeys: ['smithsonian'], verifiedHls: [] },
+  { id: '294', slug: 'science', name: 'Science Channel', category: 'Docs & Science', badge: 'SCIENCE', color: '#1e3a8a', accent: '#22d3ee', aliases: ['science channel'], m3uKeys: ['science channel'], verifiedHls: [] },
+  { id: '745', slug: 'natgeowild', name: 'Nat Geo Wild', category: 'Docs & Science', badge: 'NG WILD', color: '#713f12', accent: '#eab308', aliases: ['nat geo wild usa', 'nat geo wild'], m3uKeys: ['nat geo wild'], verifiedHls: [] },
+  { id: '697', slug: 'cooking', name: 'Cooking Channel', category: 'Lifestyle', badge: 'COOKING', color: '#991b1b', accent: '#fb923c', aliases: ['cooking channel usa', 'cooking channel'], m3uKeys: ['cooking channel'], verifiedHls: [] },
+  { id: '299', slug: 'magnolia', name: 'Magnolia Network', category: 'Lifestyle', badge: 'MAGNOLIA', color: '#3f6212', accent: '#a3e635', aliases: ['magnolia network'], m3uKeys: ['magnolia'], verifiedHls: [] },
+  { id: '648', slug: 'boomerang', name: 'Boomerang', category: 'Kids & Family', badge: 'BOOM', color: '#0369a1', accent: '#facc15', aliases: ['boomerang'], m3uKeys: ['boomerang'], verifiedHls: [] }
 ];
 
 function getChannelBySlug(slug) {
