@@ -1216,6 +1216,10 @@
       showToast(`Sports Quad loaded (${label})`, 2800);
     }
 
+    function formatSportLabel(st) {
+      return st === 'ALL' ? 'All' : st === 'NBA BASKETBALL' ? 'NBA' : st === 'NHL HOCKEY' ? 'NHL' : st === 'NFL FOOTBALL' ? 'NFL' : st;
+    }
+
     const PRESET_FAV_TEAMS = ['Lakers', 'Raptors', 'Canadiens', 'Chiefs', 'Bills', 'Celtics', 'Knicks', 'Maple Leafs', 'Eagles', 'Cowboys'];
     let prevSportsStateMap = new Map();
     let alertedStages = {};
@@ -5505,7 +5509,6 @@
 
       if (state.view === 'sports') {
         const sportTypes = [...new Set(['ALL', 'NBA BASKETBALL', 'NHL HOCKEY', 'NFL FOOTBALL', ...state.sports.map(s =>s.sport)])];
-        const formatSportLabel = (st) => st === 'ALL' ? 'All' : st === 'NBA BASKETBALL' ? 'NBA' : st === 'NHL HOCKEY' ? 'NHL' : st === 'NFL FOOTBALL' ? 'NFL' : st;
         let filteredSports = state.sportsFilter === 'ALL' ? [...state.sports] : state.sports.filter(s =>s.sport === state.sportsFilter);
         if (state.sportsFavOnly && state.favoriteTeams.length) {
           filteredSports = filteredSports.filter(ev =>matchesFavoriteTeam(ev));
