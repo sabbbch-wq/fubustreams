@@ -7163,8 +7163,8 @@
       listEl.textContent = 'Searching subtitles…';
       try {
         const qs = new URLSearchParams({
-          tmdbId: cur.tmdbId || '',
-          imdbId: cur.imdbId || '',
+          tmdbId: cur.tmdbId || cur.item?.tmdbId || '',
+          imdbId: cur.imdbId || cur.item?.imdbId || '',
           season: cur.season || '',
           episode: cur.episode || '',
           lang: 'en,fr,es'
