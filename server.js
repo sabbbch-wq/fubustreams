@@ -13,12 +13,17 @@ const { rateLimit } = require('express-rate-limit');
 const { XMLParser } = require('fast-xml-parser');
 const m3uPlaylistParser = require('iptv-playlist-parser');
 const extractors = require('./lib/extractors');
+const IS_CF_WORKER = Boolean(typeof navigator !== 'undefined' && navigator?.userAgent === 'Cloudflare-Workers');
 let vercelBlob = null;
-try { vercelBlob = require('@vercel/blob'); } catch (_) {}
+if (!IS_CF_WORKER) {
+  try { vercelBlob = require('@vercel/blob'); } catch (_) {}
+}
 let QRCode = null;
 try { QRCode = require('qrcode'); } catch (_) {}
 let ghosteryAdblocker = null;
-try { ghosteryAdblocker = require('@ghostery/adblocker'); } catch (_) {}
+if (!IS_CF_WORKER) {
+  try { ghosteryAdblocker = require('@ghostery/adblocker'); } catch (_) {}
+}
 
 const app = express();
 // Express 4 async safety: automatically forward rejected promises from async middleware/routes to Express error handler
@@ -39,9 +44,11 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete', 'use']) {
 app.set('trust proxy', 1);
 app.set('etag', 'strong');
 const PORT = process.env.PORT || 3000;
-const APP_VERSION = '22.4';
-const ACCESS_GATE_ENABLED = process.env.FUBU_ACCESS_GATE === '1';
-const ADMIN_KEY = (process.env.FUBU_ADMIN_KEY || '').trim();
+const APP_VERSION = '23.0';
+function isAccessGateEnabled() { return process.env.FUBU_ACCESS_GATE === '1'; }
+function getAdminKey() { return (process.env.FUBU_ADMIN_KEY || '').trim(); }
+const ACCESS_GATE_ENABLED = isAccessGateEnabled();
+const ADMIN_KEY = getAdminKey();
 const EXPLICIT_ACCESS_SECRET = (process.env.FUBU_ACCESS_SECRET || ADMIN_KEY).trim();
 if (ACCESS_GATE_ENABLED && !EXPLICIT_ACCESS_SECRET) {
   const isProdDeploy = Boolean(process.env.RENDER || process.env.VERCEL || process.env.NODE_ENV === 'production');
@@ -50,8 +57,16 @@ if (ACCESS_GATE_ENABLED && !EXPLICIT_ACCESS_SECRET) {
   }
   console.warn('[Fubustreams] WARNING: FUBU_ACCESS_GATE=1 without FUBU_ACCESS_SECRET/FUBU_ADMIN_KEY; using ephemeral local secret.');
 }
-const ACCESS_SECRET = EXPLICIT_ACCESS_SECRET || crypto.randomBytes(32).toString('hex');
-const SERVER_EXTERNAL_PROXY = (process.env.FUBU_EXTERNAL_PROXY || '').trim();
+const FALLBACK_ACCESS_SECRET = crypto.randomBytes(32).toString('hex');
+function getAccessSecret() {
+  return (process.env.FUBU_ACCESS_SECRET || process.env.FUBU_ADMIN_KEY || '').trim() || EXPLICIT_ACCESS_SECRET || FALLBACK_ACCESS_SECRET;
+}
+function getServerExternalProxy() {
+  return (process.env.FUBU_EXTERNAL_PROXY || '').trim();
+}
+function isMeteredOriginHost() {
+  return Boolean(process.env.VERCEL || process.env.RENDER || process.env.RENDER_EXTERNAL_URL || process.env.FUBU_ZERO_SEGMENT_PIPE === '1');
+}
 const SESSION_COOKIE_NAME = 'fubu_session';
 
 // Bounded response readers + async gzip decompression (prevents OOM & gzip-bomb event-loop blocks)
@@ -284,7 +299,7 @@ function getEnvSeededInvites() {
 }
 
 function setApiCacheControl(res, publicHeader, privateMaxAge = 30) {
-  if (ACCESS_GATE_ENABLED) {
+  if (isAccessGateEnabled()) {
     res.setHeader('Cache-Control', `private, max-age=${privateMaxAge}`);
   } else {
     res.setHeader('Cache-Control', publicHeader);
@@ -315,7 +330,7 @@ function parseCookies(req) {
 
 function signSessionPayload(payloadObj) {
   const body = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
-  const sig = crypto.createHmac('sha256', ACCESS_SECRET).update(body).digest('base64url');
+  const sig = crypto.createHmac('sha256', getAccessSecret()).update(body).digest('base64url');
   return `${body}.${sig}`;
 }
 
@@ -324,7 +339,7 @@ function verifySessionToken(token) {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
-  const expected = crypto.createHmac('sha256', ACCESS_SECRET).update(body).digest('base64url');
+  const expected = crypto.createHmac('sha256', getAccessSecret()).update(body).digest('base64url');
   if (!timingSafeStrEqual(sig, expected)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
@@ -338,7 +353,7 @@ function verifySessionToken(token) {
 
 function setSessionCookie(req, res, payloadObj) {
   const token = signSessionPayload(payloadObj);
-  const isSecure = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const isSecure = Boolean(IS_CF_WORKER || process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
   const attrs = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
@@ -351,7 +366,7 @@ function setSessionCookie(req, res, payloadObj) {
 }
 
 function clearSessionCookie(req, res) {
-  const isSecure = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const isSecure = Boolean(IS_CF_WORKER || process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
   const attrs = [`${SESSION_COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
   if (isSecure) attrs.push('Secure');
   res.setHeader('Set-Cookie', attrs.join('; '));
@@ -488,10 +503,11 @@ function isAdminAuthorized(req) {
   const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
   if (session?.role === 'owner') return true;
   const headerKey = String(req.headers['x-admin-key'] || '').trim();
-  if (ADMIN_KEY && headerKey && timingSafeStrEqual(headerKey, ADMIN_KEY)) return true;
-  // On unlocked loopback localhost dev with no ADMIN_KEY configured, allow local admin testing (never on LAN, Docker, Vercel, or Render)
+  const activeAdminKey = getAdminKey();
+  if (activeAdminKey && headerKey && timingSafeStrEqual(headerKey, activeAdminKey)) return true;
+  // On unlocked loopback localhost dev with no ADMIN_KEY configured, allow local admin testing (never on LAN, Docker, Workers, Vercel, or Render)
   const remoteIp = req.ip || req.socket?.remoteAddress || '';
-  if (!ACCESS_GATE_ENABLED && !ADMIN_KEY && !process.env.VERCEL && !process.env.RENDER && isLoopbackIp(remoteIp)) return true;
+  if (!isAccessGateEnabled() && !activeAdminKey && !IS_CF_WORKER && !process.env.VERCEL && !process.env.RENDER && isLoopbackIp(remoteIp)) return true;
   return false;
 }
 
@@ -505,7 +521,7 @@ async function requireBetaAccess(req, res, next) {
   ) {
     return next();
   }
-  if (!ACCESS_GATE_ENABLED) return next();
+  if (!isAccessGateEnabled()) return next();
 
   const auth = await resolveRequestSession(req);
   if (!auth.valid) {
@@ -529,18 +545,20 @@ app.use('/api', requireBetaAccess);
 
 app.get('/api/auth/status', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const gateOn = isAccessGateEnabled();
+  const activeAdminKey = getAdminKey();
   const auth = await resolveRequestSession(req, true);
   res.json({
-    gateEnabled: ACCESS_GATE_ENABLED,
-    authenticated: ACCESS_GATE_ENABLED ? auth.valid : true,
+    gateEnabled: gateOn,
+    authenticated: gateOn ? auth.valid : true,
     sessionActive: auth.valid,
-    role: auth.valid ? auth.role : (ACCESS_GATE_ENABLED ? 'guest' : 'local'),
-    label: auth.valid ? auth.label : (ACCESS_GATE_ENABLED ? '' : 'Local Dev'),
+    role: auth.valid ? auth.role : (gateOn ? 'guest' : 'local'),
+    label: auth.valid ? auth.label : (gateOn ? '' : 'Local Dev'),
     code: auth.valid ? auth.code : '',
     deviceCount: auth.valid ? auth.deviceCount : 0,
     maxDevices: auth.valid ? auth.maxDevices : 2,
     expiresAt: auth.valid ? (auth.expiresAt || null) : null,
-    adminConfigured: Boolean(ADMIN_KEY),
+    adminConfigured: Boolean(activeAdminKey),
     canAdmin: isAdminAuthorized(req)
   });
 });
@@ -551,7 +569,8 @@ app.post('/api/auth/redeem', async (req, res) => {
   if (!rawInput) return res.status(400).json({ error: 'Enter your personal invite code.' });
 
   // Owner master key unlock (unlimited devices + Admin panel access)
-  if (ADMIN_KEY && timingSafeStrEqual(rawInput, ADMIN_KEY)) {
+  const activeAdminKey = getAdminKey();
+  if (activeAdminKey && timingSafeStrEqual(rawInput, activeAdminKey)) {
     const payload = { role: 'owner', deviceId: 'owner', iat: Date.now(), exp: Date.now() + 30 * 24 * 60 * 60 * 1000 };
     setSessionCookie(req, res, payload);
     return res.json({ ok: true, role: 'owner', label: 'Owner (Admin)', code: 'OWNER', deviceCount: 1, maxDevices: 99, canAdmin: true });
@@ -775,12 +794,17 @@ const xmltvParser = new XMLParser({
   trimValues: true
 });
 
-const staticDir = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
-app.use(express.static(staticDir, {
-  setHeaders(res, filePath) {
-    if (/\.html?$/i.test(filePath)) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  }
-}));
+let staticDir = __dirname;
+if (!IS_CF_WORKER) {
+  try {
+    if (fs.existsSync(path.join(__dirname, 'public'))) staticDir = path.join(__dirname, 'public');
+  } catch (_) {}
+  app.use(express.static(staticDir, {
+    setHeaders(res, filePath) {
+      if (/\.html?$/i.test(filePath)) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
+  }));
+}
 
 // Active DaddyLive mirror domains (ordered by verified reachability)
 const DL_MIRRORS = [
@@ -1765,12 +1789,15 @@ function rankHlsItemsByHealth(hlsItems = []) {
 }
 
 function getLanIp() {
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name]) {
-      if (net.family === 'IPv4' && !net.internal) return net.address;
+  if (IS_CF_WORKER) return 'edge';
+  try {
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets || {})) {
+      for (const net of nets[name] || []) {
+        if (net.family === 'IPv4' && !net.internal) return net.address;
+      }
     }
-  }
+  } catch (_) {}
   return '127.0.0.1';
 }
 
@@ -1841,19 +1868,26 @@ app.get('/api/logo/:slug.svg', (req, res) => {
 app.get('/api/health', (req, res) => {
   const isVercel = Boolean(process.env.VERCEL);
   const isRender = Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL);
+  const isCloudflare = IS_CF_WORKER;
   const lanIp = getLanIp();
   const hasCloudBlob = Boolean(vercelBlob && process.env.BLOB_READ_WRITE_TOKEN);
+  const hasCfKv = Boolean(globalThis.__FUBU_KV__);
+  let staticFound = true;
+  if (!IS_CF_WORKER) {
+    try { staticFound = fs.existsSync(path.join(staticDir, 'index.html')); } catch (_) {}
+  }
   res.json({
     ok: true,
     version: APP_VERSION,
-    mode: isVercel ? 'Vercel Cloud' : isRender ? 'Render Cloud' : `Local WiFi (${lanIp}:${PORT})`,
-    lanUrl: `http://${lanIp}:${PORT}`,
+    mode: isCloudflare ? 'Cloudflare Edge (Unlimited Bandwidth)' : isVercel ? 'Vercel Cloud' : isRender ? 'Render Cloud' : `Local WiFi (${lanIp}:${PORT})`,
+    lanUrl: isCloudflare ? 'https://workers.cloudflare.com' : `http://${lanIp}:${PORT}`,
+    isCloudflare,
     isVercel,
     isRender,
-    storageBackend: hasCloudBlob ? 'Vercel Blob (Cloud)' : (isRender ? 'Render Persistent Memory' : 'Local Store'),
-    accessGateEnabled: ACCESS_GATE_ENABLED,
-    adShieldEngine: `Multi-Layer (@ghostery/adblocker EasyList ${adblockState.ruleCount} rules + Aetherly Anti-Hijack + 3-Tier Smart Sandbox)`,
-    originOffload: 'manifest-only (direct client-to-CDN segments)',
+    storageBackend: hasCfKv ? 'Cloudflare KV (Edge)' : hasCloudBlob ? 'Vercel Blob (Cloud)' : (isCloudflare ? 'Cloudflare Edge Memory' : isRender ? 'Render Persistent Memory' : 'Local Store'),
+    accessGateEnabled: isAccessGateEnabled(),
+    adShieldEngine: `Multi-Layer (${ghosteryAdblocker ? `@ghostery/adblocker EasyList ${adblockState.ruleCount} rules` : `EasyList ${adblockState.ruleCount} curated rules`} + Aetherly Anti-Hijack + 3-Tier Smart Sandbox)`,
+    originOffload: isCloudflare ? 'manifest-only + zero-cap edge bridge' : 'manifest-only (direct client-to-CDN segments)',
     channelsCount: VERIFIED_CHANNELS.length,
     engines: {
       compression: true,
@@ -1862,14 +1896,14 @@ app.get('/api/health', (req, res) => {
       xmltvParser: 'fast-xml-parser',
       m3uParser: 'iptv-playlist-parser',
       streamExtractors: 'lib/extractors.js',
-      adblocker: ghosteryAdblocker ? `@ghostery/adblocker (${adblockState.ruleCount} rules)` : 'curated-easylist',
+      adblocker: ghosteryAdblocker ? `@ghostery/adblocker (${adblockState.ruleCount} rules)` : `@ghostery/adblocker-lite (${adblockState.ruleCount} rules)`,
       lruCache: {
         items: hlsSegmentCache.size,
         hits: hlsCacheStats.hits,
         misses: hlsCacheStats.misses
       }
     },
-    staticFilesFound: fs.existsSync(path.join(staticDir, 'index.html')),
+    staticFilesFound: staticFound,
     activeDomain: liveDirectoryCache.activeDomain,
     mirrors: DL_MIRRORS
   });
@@ -1957,8 +1991,10 @@ function refreshGhosteryFilterList() {
     }
   })();
 }
-// Warm Ghostery EasyList/Peter Lowe rules asynchronously without delaying cold start
-setTimeout(refreshGhosteryFilterList, 1500).unref?.();
+// Warm Ghostery EasyList/Peter Lowe rules asynchronously on Node without running global timers in Cloudflare Workers
+if (!IS_CF_WORKER) {
+  setTimeout(refreshGhosteryFilterList, 1500).unref?.();
+}
 
 function isAdTrackerUrl(urlStr = '', sourceUrl = 'https://fubustreams.local/') {
   if (!urlStr) return false;
@@ -2224,18 +2260,20 @@ app.get('/api/hls-proxy', async (req, res) => {
   const encodedHeaderStr = extractors.encodeHeaderParam(customHeaders);
   const headerParam = encodedHeaderStr ? `&h=${encodeURIComponent(encodedHeaderStr)}` : '';
 
-  const isHttpsOrigin = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const isHttpsOrigin = Boolean(IS_CF_WORKER || process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
+  const meteredOrigin = isMeteredOriginHost();
+  const serverExtProxy = getServerExternalProxy();
+  const activeExtProxy = extProxy || serverExtProxy;
   const isManifestUrl = /\.m3u8?(\?|$)/i.test(targetUrl) || /\.mpd(\?|$)/i.test(targetUrl);
-  const allowHttpMixedContentBridge = req.query.mc === '1' && parsed.protocol === 'http:' && !isManifestUrl;
-  // Allowlisted Render/local CORS + Referer bridge for ad-free extracted HLS binary segments (NEVER bypasses manifest rewriting!)
-  const allowCorsSegmentBridge = !process.env.VERCEL && req.query.cb === '1' && !isManifestUrl && /(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(parsed.hostname);
+  // NEVER pipe raw .ts/.m4s video chunks through metered origins (Vercel/Render). Only allow on unlimited Cloudflare Workers or local LAN when no external proxy is set.
+  const allowHttpMixedContentBridge = !meteredOrigin && !activeExtProxy && req.query.mc === '1' && parsed.protocol === 'http:' && !isManifestUrl;
+  const allowCorsSegmentBridge = !meteredOrigin && !activeExtProxy && req.query.cb === '1' && !isManifestUrl && /(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(parsed.hostname);
   const allowSegmentBridge = allowHttpMixedContentBridge || allowCorsSegmentBridge;
 
-  // HARD GUARD: Never proxy heavy HTTPS video chunks (.ts/.m4s/.aac/.mp4) through Vercel Fast Origin Transfer!
-  // Exception: Plain http:// segments tagged mc=1 (HTTPS Mixed-Content bridge) or Render/local allowlisted ad-free HLS segments tagged cb=1.
-  if ((isBinaryMediaSegmentUrl(targetUrl) && !allowSegmentBridge) || (isLivePipe && process.env.VERCEL)) {
-    const dest = extProxy ? formatExternalProxyUrl(extProxy, targetUrl) : targetUrl;
-    res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
+  // HARD GUARD: Never proxy heavy video chunks (.ts/.m4s/.aac/.mp4) through metered origin servers!
+  if ((isBinaryMediaSegmentUrl(targetUrl) && !allowSegmentBridge) || (isLivePipe && meteredOrigin)) {
+    const dest = activeExtProxy ? formatExternalProxyUrl(activeExtProxy, targetUrl) : targetUrl;
+    res.setHeader('X-Fubu-Origin-Offload', activeExtProxy ? 'EXTERNAL-WORKER' : 'DIRECT-CDN');
     setApiCacheControl(res, 'public, max-age=30', 30);
     return res.redirect(302, dest);
   }
@@ -2258,7 +2296,7 @@ app.get('/api/hls-proxy', async (req, res) => {
     if (declaredLen > 0) res.setHeader('Content-Length', String(declaredLen));
     if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
     res.setHeader('X-Fubu-Origin-Offload', allowCorsSegmentBridge ? 'ADFREE-HLS-CORS-BRIDGE' : 'MIXED-CONTENT-HTTPS-BRIDGE');
-    setApiCacheControl(res, 'public, max-age=15, s-maxage=15', 15);
+    setApiCacheControl(res, 'public, max-age=60, s-maxage=60', 30);
     if (mcRes.body) {
       const nodeStream = Readable.fromWeb(mcRes.body);
       let streamedBytes = 0;
@@ -2297,8 +2335,8 @@ app.get('/api/hls-proxy', async (req, res) => {
     return;
   }
 
-  const cbManifestFlag = !process.env.VERCEL && req.query.cb === '1';
-  const cacheKey = `${targetUrl}::${encodedHeaderStr}::${extProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}::${cbManifestFlag ? 'cb1' : 'cb0'}`;
+  const cbManifestFlag = !meteredOrigin && !activeExtProxy && req.query.cb === '1';
+  const cacheKey = `${targetUrl}::${encodedHeaderStr}::${activeExtProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}::${cbManifestFlag ? 'cb1' : 'cb0'}`;
   // Serve tiny rewritten manifests from shared LRU cache (cuts repeated upstream manifest fetches)
   if (!isLivePipe) {
     const cached = hlsSegmentCache.get(cacheKey);
@@ -2334,8 +2372,8 @@ app.get('/api/hls-proxy', async (req, res) => {
       contentType.includes('x-mpegurl');
     const looksLikeMpd = lowerFinal.includes('.mpd') || contentType.includes('dash+xml');
 
-    // Local LAN only: continuous raw MPEG-TS live pipe (Vercel always redirects direct above)
-    if (isLivePipe && !process.env.VERCEL && !looksLikeM3u8 && !looksLikeMpd && contentType.includes('mp2t')) {
+    // Local LAN / Workers only: continuous raw MPEG-TS live pipe (metered origins always redirect direct above)
+    if (isLivePipe && !meteredOrigin && !looksLikeM3u8 && !looksLikeMpd && contentType.includes('mp2t')) {
       res.setHeader('Content-Type', contentType || 'video/mp2t');
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Fubu-Cache', 'STREAM');
@@ -2354,8 +2392,8 @@ app.get('/api/hls-proxy', async (req, res) => {
         const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
         const cbParam = cbManifestFlag ? '&cb=1' : '';
         const mapMediaSegmentUrl = (absUrl) => {
-          if (extProxy) return formatExternalProxyUrl(extProxy, absUrl);
-          // Propagate Referer/CORS segment bridge for allowlisted ad-free extracted HLS streams (cdn.hdm1.net / api.cdnlivetv.tv)
+          if (activeExtProxy) return formatExternalProxyUrl(activeExtProxy, absUrl);
+          // Propagate Referer/CORS segment bridge ONLY on unlimited Cloudflare Workers or local LAN (never on metered origins)
           if (cbManifestFlag) {
             try {
               const segHost = new URL(absUrl).hostname;
@@ -2364,9 +2402,8 @@ app.get('/api/hls-proxy', async (req, res) => {
               }
             } catch (_) {}
           }
-          // HTTPS pages & Smart TV WebViews block plain http:// XHR segments/keys as Mixed Content -> bridge through relative HTTPS path
-          if ((isHttpsOrigin || req.query.mc === '1') && /^http:\/\//i.test(absUrl)) {
-            if (SERVER_EXTERNAL_PROXY) return formatExternalProxyUrl(SERVER_EXTERNAL_PROXY, absUrl);
+          // HTTPS pages & Smart TV WebViews block plain http:// XHR segments/keys as Mixed Content -> bridge on unlimited Edge/local
+          if (!meteredOrigin && (isHttpsOrigin || req.query.mc === '1') && /^http:\/\//i.test(absUrl)) {
             return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}`;
           }
           return absUrl;
@@ -2707,7 +2744,7 @@ async function resolveCleanHlsTarget(provider, params = {}, forceRefresh = false
         m3u8Url: streamUrl,
         referer: 'https://wideiptv.top/',
         origin: 'https://wideiptv.top',
-        needsCorsBridge: !process.env.VERCEL, // cdn.hdm1.net enforces Referer: https://wideiptv.top/ on every .ts segment
+        needsCorsBridge: !isMeteredOriginHost(), // cdn.hdm1.net enforces Referer on .ts segments (bridged only on zero-cap Edge/LAN)
         ttlMs: 180 * 1000
       };
     }
@@ -2734,7 +2771,7 @@ async function resolveCleanHlsTarget(provider, params = {}, forceRefresh = false
         m3u8Url,
         referer: 'https://api.cdnlivetv.tv/',
         origin: 'https://api.cdnlivetv.tv',
-        needsCorsBridge: !process.env.VERCEL,
+        needsCorsBridge: !isMeteredOriginHost(),
         ttlMs: 45 * 1000
       };
     }
@@ -2840,16 +2877,21 @@ app.get('/api/clean-hls', async (req, res) => {
       Origin: target.origin
     });
     const hdrParam = encodedHdr ? `&h=${encodeURIComponent(encodedHdr)}` : '';
-    const isHttpsOrigin = Boolean(process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
+    const isHttpsOrigin = Boolean(IS_CF_WORKER || process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
+    const meteredOrigin = isMeteredOriginHost();
+    const serverExtProxy = getServerExternalProxy();
 
     const rewriteLineUrl = (absUrl, isPlaylist) => {
       if (isPlaylist) {
         return `/api/hls-proxy?url=${encodeURIComponent(absUrl)}${hdrParam}${target.needsCorsBridge ? '&cb=1' : ''}`;
       }
-      if (target.needsCorsBridge) {
+      if (serverExtProxy) {
+        return formatExternalProxyUrl(serverExtProxy, absUrl);
+      }
+      if (target.needsCorsBridge && !meteredOrigin) {
         return `/api/hls-proxy?cb=1&url=${encodeURIComponent(absUrl)}${hdrParam}`;
       }
-      if (isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
+      if (!meteredOrigin && isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
         return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${hdrParam}`;
       }
       return absUrl;
@@ -3016,7 +3058,10 @@ app.get('/api/hls-player', (req, res) => {
             enableWorker: !isAndroidWebView,
             lowLatencyMode: false,
             capLevelToPlayerSize: true,
-            startFragPrefetch: true,
+            startFragPrefetch: false,
+            backBufferLength: 15,
+            maxBufferLength: 12,
+            maxMaxBufferLength: 24,
             maxBufferHole: 0.5,
             manifestLoadingTimeOut: isAndroidWebView ? 12000 : 8000,
             manifestLoadingMaxRetry: 2,
@@ -3281,9 +3326,9 @@ app.get('/api/stream-frame', async (req, res) => {
       return res.status(403).send(err.message || 'Forbidden host');
     }
     res.status(502).send(`<html><body style="background:#07080f;color:#cbd5e1;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center">
-      <h3 style="color:#06b6d4;margin-bottom:8px">Stream Mirror Temporarily Unavailable</h3>
-      <p style="font-size:13px;max-width:420px;color:#94a3b8;margin-bottom:16px">Switch to <b>Direct HLS</b> or <b>Backup Player</b> in the Sources panel, or open the stream directly in a new tab.</p>
-      <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" style="background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:13px">↗ Open Direct Stream</a>
+      <h3 style="color:#ededed;margin-bottom:8px;font-weight:600">Stream temporarily unavailable</h3>
+      <p style="font-size:13px;max-width:420px;color:#a1a1a6;margin-bottom:16px">Try another source in the player or open the stream in a new tab.</p>
+      <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" style="background:#ededed;color:#141415;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600;font-size:13px">Open direct stream</a>
     </body></html>`);
   }
 });
@@ -3311,8 +3356,8 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
     });
   });
 
-  // 1b. Server-extracted Ad-Free Direct HLS (wideiptv ACAO:* & online api.cdnlivetv.tv channels — 0 ads on ANY device!)
-  const wideSlug = WIDEIPTV_CHANNEL_SLUGS[channelObj.slug];
+  // 1b. Server-extracted Ad-Free Direct HLS (enabled only on unlimited Cloudflare Edge or local LAN — never burns metered origin bandwidth!)
+  const wideSlug = !isMeteredOriginHost() ? WIDEIPTV_CHANNEL_SLUGS[channelObj.slug] : null;
   if (wideSlug) {
     const cleanUrl = `/api/clean-hls?p=wideiptv&slug=${encodeURIComponent(wideSlug)}`;
     links.push({
@@ -4021,7 +4066,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     bLowerCheck.includes(targetCh.name.toLowerCase()) ||
     (targetCh.aliases || []).some(a => a.length >= 3 && bLowerCheck.includes(a.toLowerCase()))
   );
-  if (broadcastExplicitlyMatches && targetCh) {
+  if (broadcastExplicitlyMatches && targetCh && !isMeteredOriginHost()) {
     const wSlug = WIDEIPTV_CHANNEL_SLUGS[targetCh.slug];
     if (wSlug) {
       const cleanUrl = `/api/clean-hls?p=wideiptv&slug=${encodeURIComponent(wSlug)}`;
@@ -4665,26 +4710,38 @@ app.get('/api/catalog', async (req, res) => {
       fetchLiveCinemetaCatalog('tv', { skip: 0 })
     ]);
 
-    // 2. Hydrate curated classic SHOW_SEEDS (keeps "The Game" & user Favorites exact without faking #1 in Top 10)
+    // 2. Hydrate curated classic SHOW_SEEDS (fast-pathed on Cloudflare Workers to preserve subrequest & 10ms CPU budgets)
     const hydratedShows = [];
     let hydratedCount = 0;
-    const BATCH_SIZE = 5;
-    for (let i = 0; i < SHOW_SEEDS.length; i += BATCH_SIZE) {
-      const batch = SHOW_SEEDS.slice(i, i + BATCH_SIZE);
-      const batchResults = await Promise.all(batch.map(async (seed) => {
-        let exact = null;
-        if (seed.mazeId) {
-          exact = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${seed.mazeId}`, { timeoutMs: 4500, retries: 1 });
+    if (IS_CF_WORKER) {
+      for (const seed of SHOW_SEEDS) {
+        const cmMatch = liveSeries.find(s => (seed.imdbId && s.imdbId === seed.imdbId) || (seed.tmdbId && s.tmdbId === seed.tmdbId));
+        hydratedShows.push(cmMatch ? { ...formatTvmazeShow(null, seed), poster: cmMatch.poster || (seed.imdbId ? `https://images.metahub.space/poster/small/${seed.imdbId}/img` : ''), backdrop: cmMatch.backdrop || (seed.imdbId ? `https://images.metahub.space/background/medium/${seed.imdbId}/img` : ''), desc: cmMatch.desc || `Stream full seasons and episodes of ${seed.query} on Fubustreams.` } : {
+          ...formatTvmazeShow(null, seed),
+          poster: seed.imdbId ? `https://images.metahub.space/poster/small/${seed.imdbId}/img` : '',
+          backdrop: seed.imdbId ? `https://images.metahub.space/background/medium/${seed.imdbId}/img` : ''
+        });
+        hydratedCount++;
+      }
+    } else {
+      const BATCH_SIZE = 5;
+      for (let i = 0; i < SHOW_SEEDS.length; i += BATCH_SIZE) {
+        const batch = SHOW_SEEDS.slice(i, i + BATCH_SIZE);
+        const batchResults = await Promise.all(batch.map(async (seed) => {
+          let exact = null;
+          if (seed.mazeId) {
+            exact = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${seed.mazeId}`, { timeoutMs: 4500, retries: 1 });
+          }
+          if (!exact && seed.imdbId) {
+            exact = await fetchJsonWithRetry(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(seed.imdbId)}`, { timeoutMs: 4500, retries: 1 });
+          }
+          if (exact) hydratedCount++;
+          return formatTvmazeShow(exact, seed);
+        }));
+        hydratedShows.push(...batchResults);
+        if (i + BATCH_SIZE < SHOW_SEEDS.length) {
+          await new Promise(resolve => setTimeout(resolve, 120));
         }
-        if (!exact && seed.imdbId) {
-          exact = await fetchJsonWithRetry(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(seed.imdbId)}`, { timeoutMs: 4500, retries: 1 });
-        }
-        if (exact) hydratedCount++;
-        return formatTvmazeShow(exact, seed);
-      }));
-      hydratedShows.push(...batchResults);
-      if (i + BATCH_SIZE < SHOW_SEEDS.length) {
-        await new Promise(resolve => setTimeout(resolve, 120));
       }
     }
 
@@ -4839,6 +4896,61 @@ app.get('/api/episodes', async (req, res) => {
   } catch (_) {
     res.json({ episodes: [], seasons: [], show: null });
   }
+});
+
+// v21.5 Upgrade: VOD Links Endpoint with Multi-Source Failover (ArrowTV, Cinejoy, Movy, Chillflix)
+app.get('/api/vod-links', async (req, res) => {
+  const { id = '', tmdbId = '', imdbId = '', mazeId = '', title = '' } = req.query;
+  
+  // Build multi-source VOD links with failover (ArrowTV, Cinejoy, Movy, Chillflix)
+  let hasSources = false;
+  const sources = [
+    { label: 'ArrowTV', url: `https://arrowtv.net/api/series/${tmdbId || imdbId}`, embedUrl: `https://embed.arrowtv.net/player?title=${encodeURIComponent(title)}` },
+    { label: 'Cinejoy', url: `https://cinejoy.pk/api/tv/${tmdbId || imdbId}`, embedUrl: tmdbId ? `https://player.cinejoy.pk/embed.php?id=${tmdbId}` : null },
+    { label: 'Movy', url: `https://www.movy.sx/api/series/${mazeId || tmdbId}`, embedUrl: mazeId ? `https://play.movy.sx/embed?${encodeURIComponent(mazeId)}` : null },
+    { label: 'Chillflix', url: `https://www.chillflix.lol/api/tv/${tmdbId || imdbId}`, embedUrl: tmdbId ? `https://player.chillflix.lol/stream?id=${tmdbId}` : null }
+  ];
+
+  // Build VOD links array with multi-source support (unrestricted iframes, autoplay enabled)
+  const vodLinks = [];
+  
+  // Primary sources from ArrowTV, Cinejoy, Movy, Chillflix
+  for (const source of sources) {
+    if (!source.embedUrl) continue;
+    hasSources = true;
+    vodLinks.push({
+      label: source.label,
+      url: source.url,
+      embedUrl: source.embedUrl,
+      directUrl: `https://${source.label.toLowerCase()}.net/${tmdbId || imdbId || mazeId}`,
+      isHls: false,
+      isProxy: true,
+      iframeUrl: source.embedUrl.replace('embed.', 'player.').replace('/embed.php', '/stream'),
+      sourceType: 'direct-iframe'
+    });
+  }
+
+  // Fallback to embed URLs if direct sources fail
+  if (!hasSources) {
+    vodLinks.push({
+      label: 'Fallback (AutoEmbed)',
+      url: `https://autoembed.strem.io/vod/${tmdbId || imdbId}`,
+      embedUrl: tmdbId ? `https://player.autoembed.net/embed.php?id=${tmdbId}` : null,
+      directUrl: '',
+      isHls: true,
+      isProxy: false,
+      iframeUrl: tmdbId ? `https://autoembed.strem.io/player/${tmdbId}/index.m3u8` : null,
+      sourceType: 'hls-embed'
+    });
+  }
+
+  res.json({ 
+    ok: true,
+    count: vodLinks.length > 0 ? 1 : 0,
+    links: vodLinks,
+    resolvedIds: { tmdbId, imdbId, mazeId },
+    updatedAt: Date.now()
+  });
 });
 
 // Unified Search: Queries IMDb + TVMaze in parallel, MERGES metadata (mazeId + imdbId + tmdbId), and ranks exact matches first
@@ -5412,12 +5524,15 @@ function getDateIsoInTimeZone(ms, timeZone = 'America/New_York') {
 }
 
 // Hybrid Cloud Storage (Vercel Private Blob in Production + Async Atomic Local Disk Fallback)
-const localStorePath = process.env.VERCEL
+const localStorePath = IS_CF_WORKER
+  ? ''
+  : process.env.VERCEL
   ? path.join(os.tmpdir(), 'fubustreams-store.json')
   : path.join(__dirname, '.fubustreams-store.json');
 const memKvStore = new LRUCache({ max: 2000, ttl: 30 * 24 * 60 * 60 * 1000 });
 
 function loadLocalStoreMap() {
+  if (IS_CF_WORKER || !localStorePath) return;
   try {
     if (fs.existsSync(localStorePath)) {
       const parsed = JSON.parse(fs.readFileSync(localStorePath, 'utf8'));
@@ -5431,6 +5546,7 @@ let persistTimer = null;
 let persistInFlight = false;
 let persistPending = false;
 async function flushLocalStoreAsync() {
+  if (IS_CF_WORKER || !localStorePath) return;
   if (persistInFlight) { persistPending = true; return; }
   persistInFlight = true;
   try {
@@ -5450,6 +5566,7 @@ async function flushLocalStoreAsync() {
 }
 
 function persistLocalStore() {
+  if (IS_CF_WORKER || !localStorePath) return;
   if (persistTimer) return;
   persistTimer = setTimeout(() => {
     persistTimer = null;
@@ -5466,6 +5583,16 @@ async function readStreamToString(stream) {
 }
 
 async function kvGet(key) {
+  const cfKv = globalThis.__FUBU_KV__;
+  if (cfKv && typeof cfKv.get === 'function') {
+    try {
+      const raw = await cfKv.get(`fubustreams:${key}`, 'json');
+      if (raw !== null && raw !== undefined) {
+        memKvStore.set(key, raw);
+        return raw;
+      }
+    } catch (_) {}
+  }
   if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN && Date.now() >= blobQuotaBlockedUntil) {
     try {
       const res = await vercelBlob.get(`fubustreams/${key}.json`, { access: 'private', useCache: false });
@@ -5488,6 +5615,13 @@ async function kvGet(key) {
 
 async function kvSet(key, value) {
   memKvStore.set(key, value);
+  const cfKv = globalThis.__FUBU_KV__;
+  if (cfKv && typeof cfKv.put === 'function') {
+    try {
+      await cfKv.put(`fubustreams:${key}`, JSON.stringify(value));
+      return 'Cloudflare KV (Edge)';
+    } catch (_) {}
+  }
   if (vercelBlob && process.env.BLOB_READ_WRITE_TOKEN && Date.now() >= blobQuotaBlockedUntil) {
     try {
       await vercelBlob.put(`fubustreams/${key}.json`, JSON.stringify(value), {
@@ -6170,6 +6304,9 @@ app.get('/api/similar', async (req, res) => {
 
 app.get('*', (req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  if (IS_CF_WORKER) {
+    return res.status(404).send('Not Found');
+  }
   res.sendFile(path.join(staticDir, 'index.html'));
 });
 

@@ -315,8 +315,8 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v22.4</div>
-      <div>Live TV, sports scoreboards, and on-demand playback across desktop, mobile, and TV</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v23.0</div>
+      <div>100 live channels, sports &amp; on-demand</div>
     </div>
   </aside>
 
@@ -325,8 +325,8 @@
     <div class="w-full max-w-lg rounded-2xl bg-[#19191b] border border-white/[0.10] p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
       <div class="flex items-center justify-between gap-2">
         <div>
-          <h2 class="text-base font-medium text-[#ededed]">Phone-to-TV remote and cast</h2>
-          <p class="text-xs text-[#85858b] mt-0.5">Pair a phone with a TV or laptop using a 4-digit code</p>
+          <h2 class="text-base font-medium text-[#ededed]">TV Cast &amp; Remote</h2>
+          <p class="text-xs text-[#85858b] mt-0.5">Control a TV screen with a 4-digit room code</p>
         </div>
         <button onclick="toggleTvCastModal(false)" class="w-8 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center shrink-0" aria-label="Close">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -404,8 +404,8 @@
     <div class="w-full max-w-lg rounded-2xl bg-[#19191b] border border-white/[0.10] p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-base font-medium text-[#ededed]">Keyboard and TV remote shortcuts</h2>
-          <p class="text-xs text-[#85858b] mt-0.5">Works on laptop keyboards and Google TV D-pad remotes</p>
+          <h2 class="text-base font-medium text-[#ededed]">Shortcuts</h2>
+          <p class="text-xs text-[#85858b] mt-0.5">Keyboard &amp; TV remote navigation</p>
         </div>
         <button onclick="toggleShortcutsModal(false)" class="w-8 h-8 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" aria-label="Close">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -454,7 +454,7 @@
             <div id="gestureSeekHud" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-4 py-2 rounded-lg bg-[#0f0f10]/90 border border-white/[0.12] text-sm font-mono font-medium text-[#ededed] pointer-events-none">+15s</div>
             <button id="unmutePill" onclick="unmuteMainVideo()" class="hidden absolute top-3 right-3 z-20 px-3 h-8 rounded-lg btn-primary text-xs font-medium">Unmute</button>
             <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/65 via-transparent to-transparent">
-              <span id="clickShieldText" class="px-3 py-1.5 rounded-lg bg-[#19191b] border border-white/[0.12] text-xs font-medium text-[#ededed]">Ad-Trap Shield active — click to absorb hidden popunder</span>
+              <span id="clickShieldText" class="px-3 py-1.5 rounded-lg bg-[#19191b] border border-white/[0.12] text-xs font-medium text-[#ededed]">Click once to unlock player</span>
             </div>
 
             <!-- AUTO-PLAY NEXT EPISODE COUNTDOWN OVERLAY -->
@@ -688,6 +688,8 @@
       chevronLeft: '<path d="m15 18-6-6 6-6"/>',
       chevronRight: '<path d="m9 18 6-6-6-6"/>',
       replay: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
       search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
       settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>'
     };
@@ -747,7 +749,7 @@
       currentStream: null,
       tunnelUrl: localStorage.getItem('fubu_tunnel_url') || '',
       externalProxy: localStorage.getItem('fubu_external_proxy') || '',
-      maxQuality: localStorage.getItem('fubu_max_quality') || 'auto',
+      maxQuality: localStorage.getItem('fubu_max_quality') || '720',
       autoFailover: true,
       autoPlayNext: JSON.parse(localStorage.getItem('fubu_autonext') ?? 'true'),
       shieldOn: JSON.parse(localStorage.getItem('fubu_shield') ?? 'true'),
@@ -862,45 +864,44 @@
           <div class="p-4 rounded-xl bg-[#232325] border border-white/10 space-y-3 text-center">
             ${state.tvReceiverActive && state.tvReceiverCode ? `
               <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 "></span>TV READY • LISTENING FOR REMOTE
+                <span class="on-air-dot"></span><span>TV ready</span>
               </div>
-              <div class="text-4xl font-semibold tracking-[0.25em] text-[#a1a1a6] font-mono" id="tvPairingCodeDisplay">${escapeHtml(state.tvReceiverCode)}</div>
+              <div class="text-4xl font-semibold tracking-[0.25em] text-[#ededed] font-mono" id="tvPairingCodeDisplay">${escapeHtml(state.tvReceiverCode)}</div>
               <div class="flex justify-center">
                 <img src="/api/qr.svg?data=${encodeURIComponent(pairUrl)}" alt="Scan to Pair TV" class="w-36 h-36 rounded-xl bg-white p-2 shadow-lg" />
               </div>
-              <p class="text-xs text-[#a1a1a6]">Scan with your phone camera, copy the pair link, or on another device using the same beta account open <b>TV Cast</b> → enter <b>${escapeHtml(state.tvReceiverCode)}</b>.</p>
+              <p class="text-xs text-[#a1a1a6]">Scan QR code or enter <b>${escapeHtml(state.tvReceiverCode)}</b> in <b>Cast → Control a TV</b> on your phone</p>
               <div class="flex flex-wrap justify-center gap-2 pt-1">
-                <button data-pair-url="${escapeHtml(pairUrl)}" onclick="navigator.clipboard?.writeText(this.dataset.pairUrl||'');showToast('TV Pairing link copied')" class="px-3 py-1.5 rounded-lg bg-[#19191b] hover:bg-[#232325] text-xs font-medium">Copy Pair Link</button>
-                <button onclick="stopTvReceiverMode()" class="px-3 py-1.5 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-medium">Stop Receiver</button>
+                <button data-pair-url="${escapeHtml(pairUrl)}" onclick="navigator.clipboard?.writeText(this.dataset.pairUrl||'');showToast('Pairing link copied')" class="px-3 py-1.5 rounded-lg bg-[#19191b] hover:bg-[#232325] text-xs font-medium">Copy link</button>
+                <button onclick="stopTvReceiverMode()" class="px-3 py-1.5 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-medium">Stop receiver</button>
               </div>
             ` : `
-              <p class="text-xs text-[#a1a1a6]">Turn this TCL Google TV or browser into a Cast Receiver so your phone can tune channels, launch shows, or beam profiles directly here.</p>
-              <button id="startTvReceiverBtn" onclick="startTvReceiverMode()" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-semibold shadow">Generate 4-Digit TV Pairing Code</button>
+              <p class="text-xs text-[#a1a1a6]">Generate a 4-digit code to control this screen from your phone</p>
+              <button id="startTvReceiverBtn" onclick="startTvReceiverMode()" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-semibold shadow">Generate pairing code</button>
             `}
           </div>`;
       } else {
         body.innerHTML = `
           <div class="p-4 rounded-xl bg-[#232325] border border-white/10 space-y-3">
-            <div class="text-xs text-[#a1a1a6]">Enter the 4-digit code shown on your TV screen:</div>
+            <div class="text-xs text-[#a1a1a6]">Enter the 4-digit code shown on your TV</div>
             <div class="flex gap-2">
-              <input id="remoteTvCodeInput" type="text" maxlength="4" value="${escapeHtml(state.tvRemoteTargetCode)}" placeholder="e.g. 4829"
-                class="w-32 bg-[#0f0f10] border border-white/[0.08] rounded-lg px-3 py-2 text-center text-base font-mono font-semibold tracking-widest text-[#a1a1a6]" />
+              <input id="remoteTvCodeInput" type="text" maxlength="4" value="${escapeHtml(state.tvRemoteTargetCode)}" placeholder="4829"
+                class="w-32 bg-[#0f0f10] border border-white/[0.08] rounded-lg px-3 py-2 text-center text-base font-mono font-semibold tracking-widest text-[#ededed]" />
               <button id="connectRemoteBtn" onclick="connectPhoneRemote()" class="flex-1 px-4 py-2 rounded-lg btn-primary text-xs font-semibold">Pair with TV</button>
               ${state.tvRemoteTargetCode ? `<button onclick="disconnectPhoneRemote()" class="px-3 py-2 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-xs font-medium">Unpair</button>` : ''}
             </div>
             ${state.tvRemoteTargetCode ? `
               <div class="pt-3 border-t border-white/10 space-y-2.5">
-                <div class="text-[11px] font-medium text-emerald-300">● Connected to TV Room <span class="font-mono">${escapeHtml(state.tvRemoteTargetCode)}</span></div>
+                <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300"><span class="on-air-dot"></span><span>Connected to TV <span class="font-mono">${escapeHtml(state.tvRemoteTargetCode)}</span></span></div>
                 <div class="grid grid-cols-3 gap-2 text-xs">
                   <button onclick="sendTvCommand('ch_prev')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">CH -</button>
-                  <button onclick="sendTvCommand('ch_last')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">↩ Last Ch</button>
+                  <button onclick="sendTvCommand('ch_last')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">Last ch</button>
                   <button onclick="sendTvCommand('ch_next')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">CH +</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
-                  <button onclick="beamProfileToTv()" class="py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] font-medium">Beam Profile to TV</button>
-                  <button onclick="sendTvCommand('close_player')" class="py-2 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white font-medium">Stop TV Player</button>
+                  <button onclick="beamProfileToTv()" class="py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] font-medium">Sync profile to TV</button>
+                  <button onclick="sendTvCommand('close_player')" class="py-2 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white font-medium">Stop playback</button>
                 </div>
-                <p class="text-[11px] text-[#85858b]">Tip: While paired, tap <b>Cast to TV</b> in the player or on any live sports game to play it straight on the TV</p>
               </div>
             ` : ''}
           </div>`;
@@ -1033,7 +1034,7 @@
       }
       updateCastIndicators();
       renderTvCastModal();
-      showToast(`Paired with TV ${code}! Tap "Cast to TV" anywhere.`, 3400);
+      showToast(`Paired with TV ${code}`, 2800);
     }
 
     function disconnectPhoneRemote() {
@@ -1208,11 +1209,11 @@
       switchView('multiview');
       const liveCount = Math.min(4, livePool.length);
       const label = liveCount >= 4
-        ? (sportFilter === 'ALL' ? '4 Live Games' : `4 Live ${formatSportLabel(sportFilter)} Games`)
+        ? (sportFilter === 'ALL' ? '4 live games' : `4 live ${formatSportLabel(sportFilter)} games`)
         : liveCount > 0
-          ? `${liveCount} Live Game${liveCount > 1 ? 's' : ''} + Ad-Free Sports HD`
-          : '4 Live Ad-Free Sports Channels';
-      showToast(`⊞ Sports Quad loaded (${label})`, 3200);
+          ? `${liveCount} live game${liveCount > 1 ? 's' : ''} + sports channels`
+          : '4 live sports channels';
+      showToast(`Sports Quad loaded (${label})`, 2800);
     }
 
     const PRESET_FAV_TEAMS = ['Lakers', 'Raptors', 'Canadiens', 'Chiefs', 'Bills', 'Celtics', 'Knicks', 'Maple Leafs', 'Eagles', 'Cowboys'];
@@ -1481,7 +1482,7 @@
           if (!visibleSlugs.length) return;
           const rest = state.channels.map(c =>c.slug).filter(s => !visibleSlugs.includes(s));
           saveChannelOrder([...visibleSlugs, ...rest]);
-          showToast('⇅ Channel lineup updated');
+          showToast('Channel order updated');
         }
       });
     }
@@ -1650,7 +1651,7 @@
       state.leanbackMode = typeof force === 'boolean' ? force : !state.leanbackMode;
       localStorage.setItem('fubu_leanback', JSON.stringify(state.leanbackMode));
       applyLeanbackMode();
-      showToast(state.leanbackMode ? ' 10-Foot TV Leanback Mode: ON' : ' 10-Foot TV Leanback Mode: OFF');
+      showToast(state.leanbackMode ? 'TV mode: On' : 'TV mode: Off');
       if (state.view === 'settings') renderView();
     }
 
@@ -1798,7 +1799,7 @@
       localStorage.removeItem('fubu_channel_order');
       applyChannelOrder();
       if (state.miniGuideOpen) renderMiniGuide();
-      showToast('↺ Live TV channel lineup reset to default order');
+      showToast('Channel order reset to default');
       renderView();
     }
 
@@ -2216,10 +2217,10 @@
 
       // 4. Quick Actions
       const quickActions = [
-        { title: 'Open 4-Cam MultiView', subtitle: 'Watch 4 live channels side-by-side', badge: 'VIEW', action: () => { toggleCommandPalette(false); switchView('multiview'); } },
-        { title: 'Open Interactive 24/7 TV Guide', subtitle: 'Browse On Now / Up Next schedules', badge: 'EPG', action: () => { toggleCommandPalette(false); switchView('tvguide'); } },
-        { title: 'Cross-Device Sync & Settings', subtitle: 'Sync Favorites & Continue Watching across laptop, Pixel & TCL TV', badge: 'SYNC', action: () => { toggleCommandPalette(false); switchView('settings'); } },
-        { title: 'Open Favorites', subtitle: `${state.favorites.length} saved titles`, badge: 'LIST', action: () => { toggleCommandPalette(false); switchView('favorites'); } }
+        { title: 'MultiView', subtitle: 'Watch 4 live channels side by side', badge: 'VIEW', action: () => { toggleCommandPalette(false); switchView('multiview'); } },
+        { title: 'TV Guide', subtitle: 'Live & upcoming channel schedule', badge: 'EPG', action: () => { toggleCommandPalette(false); switchView('tvguide'); } },
+        { title: 'Settings & Sync', subtitle: 'Sync favorites, history, and custom channels across devices', badge: 'SYNC', action: () => { toggleCommandPalette(false); switchView('settings'); } },
+        { title: 'Favorites', subtitle: `${state.favorites.length} saved titles`, badge: 'LIST', action: () => { toggleCommandPalette(false); switchView('favorites'); } }
       ].filter(a => !q || a.title.toLowerCase().includes(q) || a.subtitle.toLowerCase().includes(q));
 
       quickActions.forEach(a =>items.push({ group: 'Quick Actions', badgeClass: 'bg-slate-700 text-[#ededed]', ...a }));
@@ -2717,15 +2718,15 @@
       const tier = state.shieldTier || (state.strictSandbox ? 'strict' : 'direct');
       if (tier === 'strict') {
         btn.textContent = 'Shield: Strict';
-        btn.title = 'Browser-kernel sandbox (0 pop-ups). Click to try EasyList Adblock Proxy if a player refuses sandbox.';
+        btn.title = 'Blocks pop-ups and redirects. Click to switch shield mode.';
         btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border bg-[#19191b] border-white/[0.08] text-[#4cc38a] hover:bg-[#232325]`;
       } else if (tier === 'guarded') {
         btn.textContent = 'Shield: Adblock Proxy';
-        btn.title = 'Routed through @ghostery/adblocker EasyList + Aetherly Guard (0 pop-ups). Click again for last-resort Direct + Click-Trap.';
+        btn.title = 'Filtered through server ad-blocker. Click for direct mode.';
         btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border bg-amber-500/15 border-amber-400/40 text-amber-300 hover:bg-amber-500/25`;
       } else {
         btn.textContent = 'Direct (Click-Trap)';
-        btn.title = 'Direct embed with 1-click ad-trap. Resets automatically on next stream. Click to switch to Strict Shield.';
+        btn.title = 'Direct embed with 1-click Ad-Trap. Click to restore Strict Shield.';
         btn.className = `${!isIframeMode ? 'hidden ' : ''}px-2.5 h-7 rounded-md font-medium border bg-[#e5484d]/15 border-[#e5484d]/40 text-[#e5484d] hover:bg-[#e5484d]/25`;
       }
     }
@@ -2748,11 +2749,11 @@
       state.strictSandbox = state.shieldTier === 'strict';
       updateSandboxButton();
       if (state.shieldTier === 'strict') {
-        showToast('Strict Shield enabled — browser kernel blocks all pop-ups & redirects', 3200);
+        showToast('Shield: Strict', 2200);
       } else if (state.shieldTier === 'guarded') {
-        showToast('Switched to EasyList Adblock Proxy (@ghostery/adblocker + Aetherly Guard — 0 pop-ups)', 4000);
+        showToast('Shield: Adblock Proxy', 2400);
       } else {
-        showToast('Direct embed with 1-click Ad-Trap active — tip: try a Clean/HLS source if ads appear', 4000);
+        showToast('Direct mode (1-click Ad-Trap active)', 2600);
       }
       if (state.currentStream) loadServerIndex(state.currentStream.activeIdx, true);
     }
@@ -3484,7 +3485,7 @@
         } catch (_) {}
         if (dropEl) dropEl.textContent = total ? `${dropped} / ${total}` : String(dropped);
         const isHttpSrc = String(activeLink?.rawUrl || '').startsWith('http://');
-        if (origEl) origEl.textContent = state.externalProxy ? 'Ext Worker (0 B Vercel)' : (isHttpSrc && window.location.protocol === 'https:' ? 'HTTPS Mixed-Content Bridge' : 'Direct CDN (0 B Vercel)');
+        if (origEl) origEl.textContent = state.externalProxy ? 'External Worker' : (isHttpSrc && window.location.protocol === 'https:' ? 'HTTPS Bridge' : 'Direct CDN');
       } else {
         if (resEl) resEl.textContent = 'Embed HD';
         if (brEl) brEl.textContent = 'Adaptive';
@@ -3525,7 +3526,7 @@
   }
 };`;
       navigator.clipboard?.writeText(code).then(() => {
-        showToast('Free Cloudflare Worker code copied! Deploy at dash.cloudflare.com/workers', 4200);
+        showToast('Cloudflare Worker script copied', 3200);
       }).catch(() =>showToast('Copy unavailable in this browser'));
     }
 
@@ -3537,18 +3538,18 @@
       const prevCh = targetSlug ? state.channels.find(c =>c.slug === targetSlug) : null;
       btn.classList.toggle('hidden', !(isLive && prevCh));
       if (prevCh) {
-        btn.textContent = `↩ ${prevCh.name}`;
-        btn.title = `Jump back to ${prevCh.name} (L / Backspace)`;
+        btn.textContent = `Last: ${prevCh.name}`;
+        btn.title = `Back to ${prevCh.name} (L)`;
       }
     }
 
     function recallLastChannel() {
       const targetSlug = state.prevChannelSlug || state.lastChannelSlug;
-      if (!targetSlug) return showToast('Tune to 2 channels first to toggle Last Channel');
+      if (!targetSlug) return showToast('Tune to 2 channels first');
       const idx = state.channels.findIndex(c =>c.slug === targetSlug);
       if (idx >= 0) {
         playChannelByIndex(idx);
-        showToast(`↩ Switched to ${state.channels[idx].name}`);
+        showToast(`Switched to ${state.channels[idx].name}`);
       }
     }
 
@@ -3911,7 +3912,7 @@
         reportStreamHealth(failedLink.rawUrl, false);
       }
       if (state.autoFailover && cur.links[idx + 1]) {
-        setStreamStatus(`${reason} — auto-healing to ${cur.links[idx + 1].label}...`, false);
+        setStreamStatus(`${reason} — switching to ${cur.links[idx + 1].label}`, false);
         loadServerIndex(idx + 1);
       } else {
         setStreamStatus(`${reason} — try another source`, false);
@@ -3921,7 +3922,7 @@
     let streamFrameLoadSeq = 0;
     async function loadScrubbedStreamFrame(iframe, frameUrl, cur, idx) {
       const seq = ++streamFrameLoadSeq;
-      setStreamStatus('Scrubbing ads via Ghostery EasyList...', false);
+      setStreamStatus('Loading filtered stream…', false);
       try {
         // Fetch via authenticated parent session (sends HttpOnly fubu_session cookie cleanly without leaking cookies to the opaque srcdoc iframe!)
         const res = await fetch(frameUrl, { credentials: 'same-origin' });
@@ -3978,7 +3979,7 @@
       state.clickTrapLeft = needsPopupShield ? 1 : 0;
       const trapTxt = document.getElementById('clickShieldText');
       if (trapTxt && needsPopupShield) {
-        trapTxt.textContent = 'Ad-Trap Shield active — click once to absorb popunder and play';
+        trapTxt.textContent = 'Click once to unlock player';
       }
       document.getElementById('clickShieldOverlay').classList.toggle('hidden', !needsPopupShield);
       unmutePill.classList.add('hidden');
@@ -4029,7 +4030,7 @@
           clearTimeout(window._hlsStallTimer);
           const bootMs = Date.now() - startTs;
           if (linkObj.rawUrl) reportStreamHealth(linkObj.rawUrl, true, bootMs);
-          setStreamStatus(`● LIVE • ${linkObj.label} (${bootMs}ms)`, true);
+          setStreamStatus(`Live • ${linkObj.label}`, true);
           acquireWakeLock();
           updateMediaSession(cur);
           updateStatsHud();
@@ -4104,8 +4105,9 @@
                 lowLatencyMode: false,
                 capLevelToPlayerSize: true,
                 startFragPrefetch: true,
-                backBufferLength: 30,
-                maxBufferLength: 30,
+                backBufferLength: 15,
+                maxBufferLength: 15,
+                maxMaxBufferLength: 30,
                 maxBufferHole: 0.5,
                 nudgeOffset: 0.15,
                 manifestLoadingTimeOut: IS_SMART_TV_WEBVIEW ? 12000 : 8000,
@@ -4332,13 +4334,13 @@
 
     async function testResidentialTunnel() {
       const url = document.getElementById('tunnelInput').value.trim().replace(/\/$/, '');
-      if (!url) return showToast('Enter a tunnel URL first.');
+      if (!url) return showToast('Enter a tunnel URL first');
       try {
         const r = await fetch(`${url}/api/health`);
         const d = await r.json();
-        showToast(`Connected to Residential Tunnel! Mode: ${d.mode}`, 3800);
+        showToast(`Connected to tunnel (${d.mode})`, 3200);
       } catch (_) {
-        showToast('Could not reach that Tunnel URL. Check that cloudflared is running.', 3800);
+        showToast('Could not reach tunnel URL', 3200);
       }
     }
 
@@ -4424,9 +4426,9 @@
     function exportProfileJson() {
       const data = JSON.stringify(buildCompactProfile(), null, 2);
       if (navigator.clipboard) navigator.clipboard.writeText(data).catch(() => {});
-      showToast('Profile backup JSON copied to clipboard');
+      showToast('Profile JSON copied');
       const st = document.getElementById('syncStatusMsg');
-      if (st) st.textContent = 'Profile JSON copied to clipboard.';
+      if (st) st.textContent = 'Profile JSON copied';
     }
 
     function copySyncCode() {
@@ -4434,9 +4436,9 @@
       const box = document.getElementById('syncCodePreview');
       if (box) box.value = code;
       if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
-      showToast('Sync Code copied! Paste on your Pixel or TCL TV.');
+      showToast('Sync code copied');
       const st = document.getElementById('syncStatusMsg');
-      if (st) st.textContent = `Sync Code copied (${code.length} chars).`;
+      if (st) st.textContent = `Sync code copied (${code.length} chars)`;
     }
 
     function copySyncUrl() {
@@ -4444,9 +4446,9 @@
       const box = document.getElementById('syncCodePreview');
       if (box) box.value = url;
       if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
-      showToast('Sync URL copied! Open on any device to auto-sync.');
+      showToast('Sync URL copied');
       const st = document.getElementById('syncStatusMsg');
-      if (st) st.textContent = 'Sync URL copied — opening it on another device automatically merges your profile.';
+      if (st) st.textContent = 'Sync URL copied';
     }
 
     function downloadProfileJson() {
@@ -4459,7 +4461,7 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(a.href);
-      showToast('⬇ Profile backup JSON downloaded');
+      showToast('Profile JSON downloaded');
     }
 
     function applySyncProfile(rawText) {
@@ -4629,9 +4631,9 @@
           const encoded = decodeURIComponent(hash.slice(6));
           const res = applySyncProfile(encoded);
           history.replaceState(null, '', window.location.pathname + window.location.search);
-          showToast(`Synced profile from link! (${res.totalFavs} Favorites, ${res.totalCw} Continue Watching)`, 4200);
+          showToast(`Profile synced (${res.totalFavs} favorites, ${res.totalCw} in progress)`, 3600);
         } catch (_) {
-          showToast('Could not read sync link data.', 3000);
+          showToast('Could not read sync link', 3000);
         }
       } else if (hash.startsWith('#pair=')) {
         const rawPair = hash.slice(6);
@@ -4657,39 +4659,39 @@
       if (state.view === 'settings') {
         const currentCode = encodeSyncCode();
         main.innerHTML = `
-          <div class="max-w-2xl space-y-5">
-            <h1 class="text-2xl font-semibold">Fubustreams WiFi, App & Sync Settings</h1>
+          <div class="max-w-2xl space-y-4">
+            <h1 class="text-2xl font-semibold text-[#ededed]">Settings</h1>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div class="font-medium text-sm text-[#a1a1a6]">Private Beta Access &amp; Invite Codes</div>
+                  <div class="font-medium text-sm text-[#ededed]">Account &amp; access</div>
                   <div class="text-xs text-[#85858b] mt-0.5">
-                    Access: <span class="font-medium text-white">${escapeHtml(state.auth.label || (state.auth.gateEnabled ? 'Invited Tester' : 'Local Dev (Unlocked)'))}</span>
-                    ${state.auth.role === 'tester' ? ` • Code <code class="text-[#a1a1a6] font-mono">${escapeHtml(state.auth.code)}</code> (${state.auth.deviceCount}/${state.auth.maxDevices} devices)` : ''}
-                    ${state.auth.gateEnabled ? ' • <span class="text-emerald-300 font-medium">Gate Active</span>' : ' • <span class="text-[#85858b]">Gate Off (Local)</span>'}
+                    <span class="font-medium text-[#ededed]">${escapeHtml(state.auth.label || (state.auth.gateEnabled ? 'Invited member' : 'Local'))}</span>
+                    ${state.auth.role === 'tester' ? ` • <code class="text-[#a1a1a6] font-mono">${escapeHtml(state.auth.code)}</code> (${state.auth.deviceCount}/${state.auth.maxDevices} devices)` : ''}
+                    ${state.auth.gateEnabled ? ' • <span class="text-[#4cc38a] font-medium">Active</span>' : ''}
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  ${state.auth.sessionActive ? `<button onclick="logoutBetaAccess()" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium text-[#ededed]">Sign Out</button>` : ''}
+                  ${state.auth.sessionActive ? `<button onclick="logoutBetaAccess()" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium text-[#ededed]">Sign out</button>` : ''}
                 </div>
               </div>
 
               ${state.auth.canAdmin ? `
                 <div class="pt-2 border-t border-white/10 space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-medium text-emerald-300">Owner Invite Manager (${state.adminInvites.length} codes)</span>
+                    <span class="text-xs font-medium text-[#a1a1a6]">Invites (${state.adminInvites.length})</span>
                     <div class="flex flex-wrap gap-1.5">
-                      <button id="gen10InvitesBtn" onclick="generateBatchInvites(10)" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-semibold shadow">Generate 10 Beta Invites (2 Devices)</button>
-                      <button onclick="loadAdminInvites(true)" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">↻ Refresh</button>
+                      <button id="gen10InvitesBtn" onclick="generateBatchInvites(10)" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-semibold">Generate 10 invites</button>
+                      <button onclick="loadAdminInvites(true)" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Refresh</button>
                     </div>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                    <input id="newInviteLabel" type="text" placeholder="Friend's name (e.g. Marc)" class="sm:col-span-5 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                    <input id="newInviteLabel" type="text" placeholder="Name" class="sm:col-span-5 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
                     <select id="newInviteMaxDev" class="sm:col-span-3 bg-[#232325] border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white">
-                      <option value="2" selected>Max 2 devices</option>
-                      <option value="1">Max 1 device (strict)</option>
-                      <option value="3">Max 3 devices</option>
+                      <option value="2" selected>2 devices</option>
+                      <option value="1">1 device</option>
+                      <option value="3">3 devices</option>
                     </select>
                     <select id="newInviteExpiry" class="sm:col-span-2 bg-[#232325] border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white">
                       <option value="0" selected>No expiry</option>
@@ -4697,11 +4699,11 @@
                       <option value="14">14 days</option>
                       <option value="30">30 days</option>
                     </select>
-                    <button onclick="createSingleInvite()" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold">+ Add</button>
+                    <button onclick="createSingleInvite()" class="sm:col-span-2 px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold">Add</button>
                   </div>
-                  ${state.adminMsg ? `<div class="text-xs text-emerald-300 font-semibold">${escapeHtml(state.adminMsg)}</div>` : ''}
+                  ${state.adminMsg ? `<div class="text-xs text-[#4cc38a] font-medium">${escapeHtml(state.adminMsg)}</div>` : ''}
                   ${state.adminInvites.length === 0 ? `
-                    <div class="text-xs text-[#85858b] bg-[#0f0f10] rounded-lg p-3 border border-white/5">No invite codes yet. Click <b>Generate 10 Beta Invites</b> above to create 10 personal device-locked links.</div>
+                    <div class="text-xs text-[#85858b] bg-[#0f0f10] rounded-lg p-3 border border-white/5">No invite codes yet</div>
                   ` : `
                     <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
                       ${state.adminInvites.map(inv => {
@@ -4716,13 +4718,13 @@
                               <span class="font-medium text-white">${escapeHtml(inv.label || inv.code)}</span>
                               <code class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] font-mono font-medium">${escapeHtml(inv.code)}</code>
                               <span class="px-1.5 py-0.5 rounded text-[10px] font-medium ${inv.revoked ? 'bg-rose-500/20 text-rose-300' : isFull ? 'bg-[#232325] text-[#a1a1a6]' : 'bg-emerald-500/20 text-emerald-300'}">${inv.revoked ? 'Revoked' : `${used}/${maxD} devices`}</span>
-                              ${blocked >0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold"> ${blocked} share blocked</span>` : ''}
+                              ${blocked >0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold">${blocked} blocked</span>` : ''}
                             </div>
-                            ${used >0 ? `<div class="text-[10px] text-[#85858b] truncate">${inv.devices.map(d =>escapeHtml(d.ua || 'Device')).join(' • ')}</div>` : '<div class="text-[10px] text-[#85858b]">Not claimed yet</div>'}
+                            ${used >0 ? `<div class="text-[10px] text-[#85858b] truncate">${inv.devices.map(d =>escapeHtml(d.ua || 'Device')).join(' • ')}</div>` : '<div class="text-[10px] text-[#85858b]">Unused</div>'}
                           </div>
                           <div class="flex items-center gap-1 shrink-0">
-                            <button data-code="${escapeHtml(inv.code)}" onclick="copyInviteLink(this.dataset.code)" class="px-2 py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6] hover:text-white" title="Copy personal invite link">Link</button>
-                            ${used >0 ? `<button data-code="${escapeHtml(inv.code)}" onclick="resetInviteDevices(this.dataset.code)" class="px-2 py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6]" title="Clear claimed devices">Reset</button>` : ''}
+                            <button data-code="${escapeHtml(inv.code)}" onclick="copyInviteLink(this.dataset.code)" class="px-2 py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6] hover:text-white" title="Copy invite link">Link</button>
+                            ${used >0 ? `<button data-code="${escapeHtml(inv.code)}" onclick="resetInviteDevices(this.dataset.code)" class="px-2 py-1 rounded bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6]" title="Reset devices">Reset</button>` : ''}
                             <button data-code="${escapeHtml(inv.code)}" onclick="toggleRevokeInvite(this.dataset.code, ${!inv.revoked})" class="px-2 py-1 rounded ${inv.revoked ? 'bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200' : 'bg-rose-600/25 hover:bg-rose-600 text-rose-200'} text-[11px] font-medium">${inv.revoked ? 'Restore' : 'Revoke'}</button>
                             <button data-code="${escapeHtml(inv.code)}" onclick="deleteInviteCode(this.dataset.code)" class="px-1.5 py-1 rounded bg-[#232325] hover:bg-rose-700 text-[11px] text-[#85858b] hover:text-white" title="Delete code">${uiIcon('trash')}</button>
                           </div>
@@ -4733,79 +4735,73 @@
                 </div>
               ` : `
                 <div class="pt-2 border-t border-white/10 flex flex-wrap gap-2">
-                  <input id="ownerAdminKeyInput" type="password" placeholder="Owner Admin Key (to manage tester invites)" class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                  <button onclick="unlockAdminWithKey()" class="px-3.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium text-[#a1a1a6]">Unlock Admin</button>
+                  <input id="ownerAdminKeyInput" type="password" placeholder="Admin key" class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                  <button onclick="unlockAdminWithKey()" class="px-3.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed]">Unlock</button>
                 </div>
               `}
             </div>
 
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-[#a1a1a6]">Installable PWA App Mode (Pixel, Laptop & TCL Google TV)</div>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${pwaInstalled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[#232325] text-[#a1a1a6]'}">${pwaInstalled ? 'INSTALLED' : 'READY'}</span>
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-medium text-sm text-[#ededed]">Install app</div>
+                <p class="text-xs text-[#85858b] mt-0.5">Add to your home screen or desktop • ${escapeHtml(state.healthInfo.mode || 'Cloud')}</p>
+                ${state.healthInfo.lanUrl && !state.healthInfo.isVercel && !state.healthInfo.isRender ? `<p class="text-xs text-[#4cc38a] font-mono mt-1">Local Wi-Fi: ${escapeHtml(state.healthInfo.lanUrl)}</p>` : ''}
               </div>
-              <p class="text-xs text-[#a1a1a6]">Run Fubustreams full-screen with instant shell caching and home-screen shortcuts. Server Mode: <span class="font-medium text-white">${escapeHtml(state.healthInfo.mode || 'Cloud')}</span></p>
-              ${state.healthInfo.lanUrl && !state.healthInfo.isVercel && !state.healthInfo.isRender ? `<p class="text-xs text-emerald-400 font-mono">Open on your TCL TV or Phone WiFi: ${escapeHtml(state.healthInfo.lanUrl)}</p>` : ''}
-              <div class="flex flex-wrap gap-2 pt-1">
-                <button onclick="triggerPwaInstall()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold shadow">Install Fubustreams App</button>
-                <span class="text-[11px] text-[#85858b] self-center">On Pixel Chrome: Menu (⋮) → "Add to Home screen"</span>
-              </div>
+              <button onclick="triggerPwaInstall()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold">${pwaInstalled ? 'Installed' : 'Install'}</button>
             </div>
 
-            <div class="p-4 rounded-xl bg-[#19191b] border border-amber-500/35 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-amber-300">Live Sports Alerts & Favorite Teams</div>
-                  <p class="text-xs text-[#85858b] mt-0.5">Active game reminders: <span class="font-medium text-white">${state.gameAlerts.length}</span> • Browser Notifications: <span class="font-medium text-[#a1a1a6]">${'Notification' in window ? Notification.permission : 'unsupported'}</span></p>
-                </div>
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
+              <div>
+                <div class="font-medium text-sm text-[#ededed]">Favorite teams &amp; alerts</div>
+                <p class="text-xs text-[#85858b] mt-0.5">${state.gameAlerts.length} active reminders • Notifications: ${'Notification' in window ? Notification.permission : 'unsupported'}</p>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 ${[...new Set([...PRESET_FAV_TEAMS, ...state.favoriteTeams])].map(team => {
                   const active = state.favoriteTeams.some(t =>t.toLowerCase() === team.toLowerCase());
                   const safeAttr = escapeHtml(team).replace(/'/g, '&#39;');
-                  return `<button onclick="toggleFavoriteTeam(this.dataset.team)" data-team="${safeAttr}" class="px-2.5 py-1 rounded-full text-xs font-medium transition ${active ? 'bg-amber-400 text-black shadow' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}">${active ? '✓ ' : '+ '}${escapeHtml(team)}</button>`;
+                  return `<button onclick="toggleFavoriteTeam(this.dataset.team)" data-team="${safeAttr}" class="px-2.5 py-1 rounded-full text-xs font-medium transition ${active ? 'nav-active text-[#ededed]' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}">${escapeHtml(team)}</button>`;
                 }).join('')}
               </div>
               <div class="flex gap-2">
-                <input id="customFavTeamInput" type="text" placeholder="Add any NBA, NFL, or NHL team (e.g. Warriors, Bruins)..."
+                <input id="customFavTeamInput" type="text" placeholder="Add team (e.g. Canadiens, Raptors)"
                   class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                <button onclick="addCustomFavoriteTeam()" class="px-3.5 py-1.5 rounded-lg btn-primary text-xs font-medium shrink-0">+ Add</button>
+                <button onclick="addCustomFavoriteTeam()" class="px-3.5 py-1.5 rounded-lg btn-primary text-xs font-medium shrink-0">Add</button>
               </div>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div class="font-medium text-sm text-[#a1a1a6]">TCL Google TV 10-Foot Leanback Mode</div>
-                <div class="text-xs text-[#85858b]">Enlarges channel logos, cards, typography, and D-pad focus rings for couch viewing from 10 feet away.</div>
+                <div class="font-medium text-sm text-[#ededed]">TV mode</div>
+                <div class="text-xs text-[#85858b]">Larger logos, text, and remote focus rings for TV screens</div>
               </div>
-              <button id="settingsLeanbackBtn" onclick="toggleLeanbackMode()" class="px-4 py-2 rounded-lg text-xs font-medium ${state.leanbackMode ? 'btn-primary shadow' : 'bg-[#232325]'}">${state.leanbackMode ? 'ON' : 'OFF'}</button>
+              <button id="settingsLeanbackBtn" onclick="toggleLeanbackMode()" class="px-4 py-2 rounded-lg text-xs font-medium ${state.leanbackMode ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6]'}">${state.leanbackMode ? 'On' : 'Off'}</button>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div class="font-medium text-sm text-[#a1a1a6]">Add My Own Channels (M3U / Xtream / Direct URL)</div>
-                  <p class="text-xs text-[#85858b] mt-0.5">Custom channels imported: <span class="font-medium text-white">${state.customChannels.length}</span> • Works with Live TV, TV Guide, Mini-Guide, MultiView, Reordering &amp; Profile Sync.</p>
+                  <div class="font-medium text-sm text-[#ededed]">Custom channels (M3U)</div>
+                  <p class="text-xs text-[#85858b] mt-0.5">${state.customChannels.length} imported</p>
                 </div>
-                ${state.customChannels.length ? `<button onclick="clearCustomChannels()" class="px-2.5 py-1 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-medium">Clear Custom</button>` : ''}
+                ${state.customChannels.length ? `<button onclick="clearCustomChannels()" class="px-2.5 py-1 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-medium">Clear all</button>` : ''}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="setCustomChName" type="text" placeholder="Channel Name (e.g. My News HD)" class="bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
+                <input id="setCustomChName" type="text" placeholder="Channel name" class="bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
                 <input id="setCustomChUrl" type="url" placeholder="https://.../stream.m3u8" class="bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white sm:col-span-2" />
               </div>
               <div class="flex flex-wrap gap-2">
-                <input id="setCustomChCat" type="text" placeholder="Category (Custom)" value="Custom" class="w-36 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                <input id="setCustomChLogo" type="url" placeholder="Optional Logo URL" class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                <button onclick="addSingleCustomChannel('set')" class="px-4 py-1.5 rounded-lg btn-primary text-xs font-semibold shrink-0">+ Add Channel</button>
+                <input id="setCustomChCat" type="text" placeholder="Category" value="Custom" class="w-36 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                <input id="setCustomChLogo" type="url" placeholder="Logo URL (optional)" class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
+                <button onclick="addSingleCustomChannel('set')" class="px-4 py-1.5 rounded-lg btn-primary text-xs font-semibold shrink-0">Add channel</button>
               </div>
               <div class="pt-2 border-t border-white/10 space-y-2">
-                <div class="text-xs font-medium text-[#ededed]">Import .M3U / .M3U8 / Xtream Playlist URL or Text</div>
+                <div class="text-xs font-medium text-[#a1a1a6]">Import M3U playlist</div>
                 <div class="flex flex-wrap gap-2">
                   <input id="setM3uUrlInput" type="url" placeholder="https://example.com/playlist.m3u" class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                  <button onclick="importM3uPlaylist('set')" class="px-4 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold shrink-0">Import M3U</button>
+                  <button onclick="importM3uPlaylist('set')" class="px-4 py-1.5 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold shrink-0">Import</button>
                 </div>
-                <textarea id="setM3uTextInput" rows="2" placeholder="Or paste raw #EXTM3U playlist text here..." class="w-full bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500"></textarea>
-                <div id="setM3uStatus" class="text-[11px] text-emerald-300 font-semibold"></div>
+                <textarea id="setM3uTextInput" rows="2" placeholder="Paste #EXTM3U playlist" class="w-full bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white placeholder-[#85858b]"></textarea>
+                <div id="setM3uStatus" class="text-[11px] text-[#4cc38a] font-medium"></div>
               </div>
               ${state.customChannels.length ? `
                 <div class="flex flex-wrap gap-1.5 pt-1 max-h-28 overflow-y-auto no-scrollbar">
@@ -4819,104 +4815,101 @@
               ` : ''}
             </div>
 
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div class="font-medium text-sm">Custom Live TV Channel Order</div>
-                <div class="text-xs text-[#85858b]">${state.channelOrder.length ? `Custom lineup active (${state.channels.slice(0, 3).map(c => escapeHtml(c.name)).join(', ')}...)` : 'Using default channel lineup.'}</div>
+                <div class="font-medium text-sm text-[#ededed]">Channel order</div>
+                <div class="text-xs text-[#85858b]">${state.channelOrder.length ? `Custom order (${state.channels.slice(0, 3).map(c => escapeHtml(c.name)).join(', ')}…)` : 'Default order'}</div>
               </div>
               <div class="flex items-center gap-2">
-                <button onclick="state.reorderMode=true;switchView('livetv')" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">⇅ Reorder in Live TV</button>
-                <button onclick="resetChannelOrder()" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium">↺ Reset Order</button>
+                <button onclick="state.reorderMode=true;switchView('livetv')" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Reorder</button>
+                <button onclick="resetChannelOrder()" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium">Reset</button>
               </div>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div class="font-medium text-sm text-[#a1a1a6]">Phone-to-TV Companion Remote &amp; Cast</div>
-                <div class="text-xs text-[#85858b]">Pair your Pixel/phone to your TCL Google TV with a private 4-digit code or QR scan so anyone can browse on their phone and cast straight to the TV.</div>
+                <div class="font-medium text-sm text-[#ededed]">TV pairing &amp; remote</div>
+                <div class="text-xs text-[#85858b]">Control playback from your phone with a 4-digit code or QR scan</div>
               </div>
               <div class="flex items-center gap-2">
-                <button onclick="toggleTvCastModal(true, 'receiver')" class="px-3.5 py-2 rounded-lg btn-primary text-xs font-semibold">Pair This TV</button>
-                <button onclick="toggleTvCastModal(true, 'remote')" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Open Remote</button>
+                <button onclick="toggleTvCastModal(true, 'receiver')" class="px-3.5 py-2 rounded-lg btn-primary text-xs font-semibold">Pair TV</button>
+                <button onclick="toggleTvCastModal(true, 'remote')" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Open remote</button>
               </div>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div class="font-medium text-sm text-[#a1a1a6]">6-Digit Cloud Sync PIN (Friends &amp; Family Multi-Device Sync)</div>
-                  <p class="text-xs text-[#85858b] mt-0.5">Save your personal Favorites (${state.favorites.length}), Continue Watching (${state.continueWatching.length}), Saved Channels (${state.savedChannels.length}), Custom M3U (${state.customChannels.length}), Game Alerts (${state.gameAlerts.length}), and Channel Lineup to a private 6-digit PIN (${escapeHtml(state.healthInfo.storageBackend || 'Cloud')}).</p>
+                  <div class="font-medium text-sm text-[#ededed]">Cloud sync</div>
+                  <p class="text-xs text-[#85858b] mt-0.5">Sync favorites (${state.favorites.length}), history (${state.continueWatching.length}), and channels across devices with a 6-digit PIN</p>
                 </div>
-                ${state.cloudPin ? `<div class="flex items-center gap-1.5"><span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono font-semibold text-xs" id="activeCloudPinBadge">PIN: ${escapeHtml(state.cloudPin.slice(0,3))}-${escapeHtml(state.cloudPin.slice(3))}</span><button id="clearCloudPinBtn" onclick="clearCloudSyncPin()" class="px-2.5 py-1 rounded-full bg-[#232325] border border-white/10 hover:bg-rose-600/30 hover:border-rose-400/40 text-[#a1a1a6] hover:text-rose-200 text-[11px] font-medium" title="Clear active PIN to create a new one">Clear PIN</button></div>` : ''}
+                ${state.cloudPin ? `<div class="flex items-center gap-1.5"><span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono font-semibold text-xs" id="activeCloudPinBadge">PIN: ${escapeHtml(state.cloudPin.slice(0,3))}-${escapeHtml(state.cloudPin.slice(3))}</span><button id="clearCloudPinBtn" onclick="clearCloudSyncPin()" class="px-2.5 py-1 rounded-full bg-[#232325] border border-white/10 hover:bg-rose-600/30 hover:border-rose-400/40 text-[#a1a1a6] hover:text-rose-200 text-[11px] font-medium" title="Clear PIN">Clear PIN</button></div>` : ''}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="profileNameInput" type="text" value="${escapeHtml(state.profileName || '')}" placeholder="Profile Name (e.g. Living Room, Alex)"
+                <input id="profileNameInput" type="text" value="${escapeHtml(state.profileName || '')}" placeholder="Profile name (e.g. Living Room)"
                   class="bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white sm:col-span-2" />
-                <button id="saveCloudPinBtn" onclick="saveCloudSyncPin()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold shadow">${state.cloudPin ? 'Update Cloud PIN' : 'Save to Cloud PIN'}</button>
+                <button id="saveCloudPinBtn" onclick="saveCloudSyncPin()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold">${state.cloudPin ? 'Update PIN' : 'Save to PIN'}</button>
               </div>
               <div class="flex flex-wrap gap-2 items-center">
-                <input id="cloudPinInput" type="text" maxlength="7" placeholder="Enter 6-digit PIN (e.g. 849-201)"
-                  class="flex-1 min-w-[160px] bg-[#232325] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono text-[#a1a1a6] placeholder-slate-500" />
-                <button id="loadCloudPinBtn" onclick="loadCloudSyncPin()" class="px-4 py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold">Load from PIN</button>
+                <input id="cloudPinInput" type="text" maxlength="7" placeholder="6-digit PIN (e.g. 849-201)"
+                  class="flex-1 min-w-[160px] bg-[#232325] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono text-[#ededed] placeholder-[#85858b]" />
+                <button id="loadCloudPinBtn" onclick="loadCloudSyncPin()" class="px-4 py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] text-xs font-semibold">Load PIN</button>
               </div>
-              <div id="cloudSyncStatus" class="text-[11px] text-emerald-300 font-semibold">${escapeHtml(state.cloudSyncMsg || '')}</div>
+              <div id="cloudSyncStatus" class="text-[11px] text-[#4cc38a] font-medium">${escapeHtml(state.cloudSyncMsg || '')}</div>
               <details class="pt-2 border-t border-white/10">
-                <summary class="text-xs font-medium text-[#a1a1a6] cursor-pointer hover:text-[#a1a1a6]">Manual Offline Backup (Sync Code / Sync URL / JSON)</summary>
+                <summary class="text-xs font-medium text-[#a1a1a6] cursor-pointer hover:text-[#ededed]">Offline backup (code or JSON)</summary>
                 <div class="pt-3 space-y-2.5">
                   <div class="flex flex-wrap gap-2">
-                    <button onclick="copySyncCode()" class="px-3.5 py-2 rounded-lg btn-primary text-xs font-semibold">Copy Sync Code</button>
-                    <button onclick="copySyncUrl()" class="px-3.5 py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-white text-xs font-medium">Copy Sync URL</button>
-                    <button onclick="downloadProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">⬇ Download JSON</button>
-                    <button onclick="exportProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">Copy JSON</button>
+                    <button onclick="copySyncCode()" class="px-3.5 py-2 rounded-lg btn-primary text-xs font-semibold">Copy code</button>
+                    <button onclick="copySyncUrl()" class="px-3.5 py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] text-[#a1a1a6] hover:text-white text-xs font-medium">Copy link</button>
+                    <button onclick="downloadProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Download JSON</button>
+                    <button onclick="exportProfileJson()" class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Copy JSON</button>
                   </div>
                   <input id="syncCodePreview" type="text" readonly value="${currentCode}" onclick="this.select()"
                     class="w-full bg-[#0f0f10] border border-white/10 rounded-lg px-3 py-2 text-[11px] font-mono text-[#a1a1a6]" />
-                  <textarea id="importSyncInput" rows="2" placeholder="Paste FUBU-... sync code, https://...#sync=... URL, or backup JSON here..."
-                    class="w-full bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500"></textarea>
+                  <textarea id="importSyncInput" rows="2" placeholder="Paste sync code, link, or JSON"
+                    class="w-full bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white placeholder-[#85858b]"></textarea>
                   <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="importProfileFromInput()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold">Restore / Merge Profile</button>
-                    <label class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium cursor-pointer">
-                       Import JSON File
+                    <button onclick="importProfileFromInput()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold">Restore profile</button>
+                    <label class="px-3.5 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium cursor-pointer">
+                      Import JSON file
                       <input type="file" accept=".json,application/json" onchange="importProfileFromFile(event)" class="hidden" />
                     </label>
                   </div>
-                  <div id="syncStatusMsg" class="text-[11px] text-emerald-300 font-semibold"></div>
+                  <div id="syncStatusMsg" class="text-[11px] text-[#4cc38a] font-medium"></div>
                 </div>
               </details>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-2.5">
-              <div class="font-medium text-sm text-[#a1a1a6]">Optional Custom XMLTV Program Guide URL (fast-xml-parser)</div>
-              <p class="text-xs text-[#85858b]">Built-in live US/CA TV Guide + ESPN games are active automatically (${state.epgRealMatched} live network schedules matched today). Or pick a 1-click open-source XMLTV preset:</p>
+              <div class="font-medium text-sm text-[#ededed]">Program guide source</div>
+              <p class="text-xs text-[#85858b]">Built-in schedule active (${state.epgRealMatched} networks matched) or load an XMLTV feed</p>
               <div class="flex flex-wrap gap-1.5">
-                <button onclick="document.getElementById('xmltvUrlInput').value='https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz'" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#232325] text-[11px] font-medium text-[#a1a1a6]"> EPGShare01 US</button>
-                <button onclick="document.getElementById('xmltvUrlInput').value='https://epgshare01.online/epgshare01/epg_ripper_CA2.xml.gz'" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#232325] text-[11px] font-medium text-[#a1a1a6]"> EPGShare01 Canada</button>
-                <button onclick="document.getElementById('xmltvUrlInput').value='';state.xmltvUrl='';localStorage.removeItem('fubu_xmltv_url');refreshEpg().then(()=>{showToast('Using Built-in Live TV Guide');renderView();});" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#232325] text-[11px] font-medium text-[#a1a1a6]">Built-in Live Guide</button>
+                <button onclick="document.getElementById('xmltvUrlInput').value='https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz'" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6]">US XMLTV</button>
+                <button onclick="document.getElementById('xmltvUrlInput').value='https://epgshare01.online/epgshare01/epg_ripper_CA2.xml.gz'" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6]">Canada XMLTV</button>
+                <button onclick="document.getElementById('xmltvUrlInput').value='';state.xmltvUrl='';localStorage.removeItem('fubu_xmltv_url');refreshEpg().then(()=>{showToast('Using default TV Guide');renderView();});" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6]">Default guide</button>
               </div>
               <div class="flex flex-wrap gap-2">
-                <input id="xmltvUrlInput" type="url" value="${(state.xmltvUrl || '').replace(/"/g, '&quot;')}" placeholder="https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz"
+                <input id="xmltvUrlInput" type="url" value="${(state.xmltvUrl || '').replace(/"/g, '&quot;')}" placeholder="https://.../epg.xml.gz"
                   class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
-                <button onclick="state.xmltvUrl=document.getElementById('xmltvUrlInput').value.trim();localStorage.setItem('fubu_xmltv_url',state.xmltvUrl);refreshEpg().then(()=>{showToast(' TV Guide refreshed');renderView();});"
-                  class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Save &amp; Refresh Guide</button>
+                <button onclick="state.xmltvUrl=document.getElementById('xmltvUrlInput').value.trim();localStorage.setItem('fubu_xmltv_url',state.xmltvUrl);refreshEpg().then(()=>{showToast('TV Guide refreshed');renderView();});"
+                  class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Save guide</button>
               </div>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#a1a1a6]">Data Saver / Max Stream Quality (hls.js Cap)</div>
-                  <div class="text-xs text-[#85858b]">Caps HLS adaptive bitrate on mobile &amp; TV (480p uses up to 60% less data; CORS-open segments stream direct-to-CDN with minimal origin proxying).</div>
-                </div>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">DIRECT CDN</span>
+              <div>
+                <div class="font-medium text-sm text-[#ededed]">Stream quality</div>
+                <div class="text-xs text-[#85858b]">Limit maximum video resolution to reduce data usage</div>
               </div>
               <div class="grid grid-cols-3 gap-2">
                 ${[
-                  ['auto', 'Auto (Best HD)', 'Full adaptive'],
-                  ['720', '720p Cap', 'Balanced HD'],
-                  ['480', '480p Saver', 'Up to 60% less']
+                  ['auto', 'Auto', 'Best available'],
+                  ['720', '720p', 'Balanced HD'],
+                  ['480', '480p', 'Data saver']
                 ].map(([val, lbl, sub]) => `
                   <button id="qualityBtn_${val}" onclick="setMaxQuality('${val}')"
-                    class="p-2.5 rounded-xl border text-left transition ${state.maxQuality === val ? 'btn-primary border-white/[0.08] shadow' : 'bg-[#232325] hover:bg-[#232325] text-[#ededed] border-white/10'}">
+                    class="p-2.5 rounded-xl border text-left transition ${state.maxQuality === val ? 'btn-primary border-white/[0.08]' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] border-white/10'}">
                     <div class="text-xs font-semibold">${lbl}</div>
                     <div class="text-[10px] opacity-80">${sub}</div>
                   </button>
@@ -4926,99 +4919,61 @@
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="font-medium text-sm text-[#a1a1a6]">Optional External Stream Proxy Worker (Zero Origin Bandwidth)</div>
-                <button onclick="copyCloudflareWorkerCode()" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#232325] text-[11px] font-medium text-[#a1a1a6]">Copy Free CF Worker Code</button>
+                <div class="font-medium text-sm text-[#ededed]">Custom stream proxy</div>
+                <button onclick="copyCloudflareWorkerCode()" class="px-2.5 py-1 rounded-full bg-[#232325] hover:bg-[#2d2d30] text-[11px] font-medium text-[#a1a1a6]">Copy Worker script</button>
               </div>
-              <p class="text-xs text-[#85858b]">All CORS-open HLS video segments (<code class="text-[#a1a1a6]">.ts/.m4s</code>) already stream straight from upstream CDNs to your browser. For streams that strictly block browser CORS headers, optionally paste your own free Cloudflare Worker URL (e.g. <code class="text-white">https://my-proxy.workers.dev/?url=</code>).</p>
+              <p class="text-xs text-[#85858b]">Optional Cloudflare Worker URL for streams that block browser CORS</p>
               <div class="flex flex-wrap gap-2">
                 <input id="extProxyInput" type="url" value="${(state.externalProxy || '').replace(/"/g, '&quot;')}" placeholder="https://your-worker.workers.dev/?url="
                   class="flex-1 min-w-0 bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
-                <button onclick="state.externalProxy=document.getElementById('extProxyInput').value.trim();localStorage.setItem('fubu_external_proxy',state.externalProxy);showToast(state.externalProxy ? 'External Stream Proxy saved' : 'Using Direct CDN mode');renderView()"
+                <button onclick="state.externalProxy=document.getElementById('extProxyInput').value.trim();localStorage.setItem('fubu_external_proxy',state.externalProxy);showToast(state.externalProxy ? 'Stream proxy saved' : 'Stream proxy cleared');renderView()"
                   class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Save</button>
-                ${state.externalProxy ? `<button onclick="state.externalProxy='';localStorage.removeItem('fubu_external_proxy');showToast('Cleared External Proxy');renderView()" class="px-3 py-2 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium">Clear</button>` : ''}
-              </div>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/30 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Open-source playback engines (v22.4)</div>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">50 GITHUB PATTERNS • ${state.channels.length} CHANNELS</span>
-              </div>
-              <div class="flex flex-wrap gap-1.5 text-[10px] font-medium">
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Liquid Glass UI</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Stats-for-Nerds HUD</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">MediaSession + WakeLock</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">WebAudio Compressor</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">Direct CDN &amp; Ad-Free HLS</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">EasyList/Hagezi Ad-Scrubber v2</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">AdGuard Anti-Hijack + Sandbox</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">hls.js ABR</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">mpegts.js (.ts)</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Shaka Player (.mpd)</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">Fuse.js Fuzzy</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">SortableJS Touch</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-emerald-300">LZ-String Sync</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Workbox SWR + ETag</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">In-Flight Coalescing + Server-Timing</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">LRU Manifest Cache (${state.healthInfo.engines?.lruCache?.hits || 0} hits)</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-[#a1a1a6]">Helmet + Rate Limit</span>
-                <span class="px-2 py-0.5 rounded bg-[#232325] text-amber-300">${escapeHtml(state.healthInfo.storageBackend || 'Cloud Store')}</span>
+                ${state.externalProxy ? `<button onclick="state.externalProxy='';localStorage.removeItem('fubu_external_proxy');showToast('Stream proxy cleared');renderView()" class="px-3 py-2 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium">Clear</button>` : ''}
               </div>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="font-medium text-sm text-[#a1a1a6]">Residential Cloudflare Tunnel URL (Anti-Datacenter Block)</div>
-              <p class="text-xs text-[#85858b]">When watching away from home on cloud hosting, enter your home PC's Cloudflare Tunnel URL (e.g. <code class="text-white">https://xxxx.trycloudflare.com</code>) to route Residential Tunnel links through your home IP.</p>
+              <div class="font-medium text-sm text-[#ededed]">Home tunnel URL</div>
+              <p class="text-xs text-[#85858b]">Optional Cloudflare Tunnel URL to route streams through your home connection</p>
               <div class="flex flex-wrap gap-2">
                 <input id="tunnelInput" type="url" value="${state.tunnelUrl}" placeholder="https://your-tunnel.trycloudflare.com"
                   class="flex-1 bg-[#232325] border border-white/15 rounded-lg px-3 py-2 text-xs text-white" />
-                <button onclick="testResidentialTunnel()" class="px-3 py-2 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">Test</button>
+                <button onclick="testResidentialTunnel()" class="px-3 py-2 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Test</button>
                 <button onclick="state.tunnelUrl=document.getElementById('tunnelInput').value.trim();localStorage.setItem('fubu_tunnel_url',state.tunnelUrl);showToast('Tunnel URL saved');renderView()"
                   class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Save</button>
               </div>
             </div>
 
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/10 flex items-center justify-between">
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] flex items-center justify-between">
               <div>
-                <div class="font-medium text-sm">Auto-Play Next Episode Countdown</div>
-                <div class="text-xs text-[#85858b]">Shows a 10-second Netflix-style "Up Next" countdown when an episode ends.</div>
+                <div class="font-medium text-sm text-[#ededed]">Auto-play next episode</div>
+                <div class="text-xs text-[#85858b]">Start the next episode after a 10-second countdown</div>
               </div>
-              <button onclick="toggleAutoPlayNext();renderView()" class="px-4 py-2 rounded-lg text-xs font-medium ${state.autoPlayNext ? 'btn-primary' : 'bg-[#232325]'}">${state.autoPlayNext ? 'ON' : 'OFF'}</button>
+              <button onclick="toggleAutoPlayNext();renderView()" class="px-4 py-2 rounded-lg text-xs font-medium ${state.autoPlayNext ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6]'}">${state.autoPlayNext ? 'On' : 'Off'}</button>
             </div>
 
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/10 flex items-center justify-between">
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] flex items-center justify-between">
               <div>
-                <div class="font-medium text-sm">Spoiler Mode (Blur Episode Descriptions & Thumbs)</div>
-                <div class="text-xs text-[#85858b]">Hides episode plots until clicked.</div>
+                <div class="font-medium text-sm text-[#ededed]">Hide spoilers</div>
+                <div class="text-xs text-[#85858b]">Blur episode plots, thumbnails, and final scores</div>
               </div>
-              <button onclick="toggleSpoilerMode();renderView()" class="px-4 py-2 rounded-lg text-xs font-medium ${state.spoilerMode ? 'btn-primary' : 'bg-[#232325]'}">${state.spoilerMode ? 'ON' : 'OFF'}</button>
+              <button onclick="toggleSpoilerMode();renderView()" class="px-4 py-2 rounded-lg text-xs font-medium ${state.spoilerMode ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6]'}">${state.spoilerMode ? 'On' : 'Off'}</button>
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] flex items-center justify-between gap-3">
               <div>
-                <div class="font-medium text-sm text-[#a1a1a6]">Strict HTML5 Iframe Sandbox (Enforced By Default)</div>
-                <div class="text-xs text-[#85858b]">Applies <code class="text-[#ededed]">sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"</code> (blocking pop-ups &amp; top redirects) on all external Live TV, Sports, VOD, and MultiView iframes. Direct Ad-Free HLS streams load first; use the per-player <b>Unblock Embed</b> toggle only if a fallback mirror requires it.</div>
+                <div class="font-medium text-sm text-[#ededed]">Pop-up &amp; ad shield ${state.adsBlockedCount >0 ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">${state.adsBlockedCount} blocked</span>` : ''}</div>
+                <div class="text-xs text-[#85858b]">Blocks pop-up tabs, redirects, and embedded ad scripts</div>
               </div>
-              <span class="px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 btn-primary">STRICT ON</span>
+              <button onclick="togglePopupShield();renderView()" class="px-4 py-2 rounded-lg text-xs font-medium shrink-0 ${state.shieldOn ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6]'}">${state.shieldOn ? 'On' : 'Off'}</button>
             </div>
 
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/10 flex items-center justify-between gap-3">
-              <div>
-                <div class="font-medium text-sm">Popup &amp; Ad-Redirect Shield ${state.adsBlockedCount >0 ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">${state.adsBlockedCount} blocked</span>` : ''}</div>
-                <div class="text-xs text-[#85858b]">Blocks unauthorized pop-under tabs, stake.com redirects, and strips EasyList/Hagezi ad scripts inside proxied frames.</div>
-              </div>
-              <button onclick="togglePopupShield();renderView()" class="px-4 py-2 rounded-lg text-xs font-medium shrink-0 ${state.shieldOn ? 'btn-primary' : 'bg-[#232325]'}">${state.shieldOn ? 'ON' : 'OFF'}</button>
-            </div>
-            <div class="p-4 rounded-xl bg-[#19191b] border border-emerald-500/25 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <div class="font-medium text-sm text-emerald-300">Zero-Ad Device Mode (Blocks Third-Party Iframe Banners)</div>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-medium text-emerald-300">100% Free</span>
-              </div>
-              <p class="text-xs text-[#85858b] leading-relaxed">Fubustreams already blocks 100% of pop-ups with strict HTML5 sandboxing and prioritizes ad-free Direct HLS streams. To also kill in-frame banners inside third-party sports embeds on Android/Pixel or TCL Google TV, set your device <b>Private DNS</b> to:</p>
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-2.5">
+              <div class="font-medium text-sm text-[#ededed]">Private DNS ad blocking</div>
+              <p class="text-xs text-[#85858b]">Set Private DNS on mobile or TV to block third-party banners inside external embeds</p>
               <div class="flex flex-wrap items-center gap-2">
-                <code class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/10 text-xs font-mono font-medium text-[#a1a1a6]">dns.adguard-dns.com</code>
-                <button onclick="navigator.clipboard?.writeText('dns.adguard-dns.com'); showToast('Copied dns.adguard-dns.com — paste in Private DNS settings')" class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.12] hover:bg-[#2d2d30] hover:text-white text-xs font-medium text-[#ededed]">Copy DNS</button>
-                <span class="text-[11px] text-[#85858b]">On laptop Chrome/Edge: use uBlock Origin or Brave.</span>
+                <code class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/10 text-xs font-mono font-medium text-[#ededed]">dns.adguard-dns.com</code>
+                <button onclick="navigator.clipboard?.writeText('dns.adguard-dns.com'); showToast('Copied dns.adguard-dns.com')" class="px-3 py-1.5 rounded-lg bg-[#232325] border border-white/[0.12] hover:bg-[#2d2d30] hover:text-white text-xs font-medium text-[#ededed]">Copy DNS</button>
               </div>
             </div>
           </div>`;
@@ -5226,11 +5181,11 @@
                     ${escapeHtml(item.desc || 'Stream full seasons and episodes on Fubustreams.')}
                   </p>
                   <div class="flex flex-wrap items-center gap-3 pt-2">
-                    <button data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, ${Number(firstPlaySeason) || 1}, ${Number(firstPlayEp) || 1})" class="px-6 py-2.5 rounded-xl btn-primary font-semibold text-sm shadow-lg  flex items-center gap-2">▶ Play ${item.type === 'tv' ? `S${Number(firstPlaySeason) || 1} E${Number(firstPlayEp) || 1}` : 'Now'}</button>
-                    <button data-item-id="${safeItemId}" onclick="toggleFavoriteById(this.dataset.itemId)" class="px-4 py-2.5 rounded-xl bg-[#232325] hover:bg-[#232325] border border-white/15 font-medium text-sm">
-                      ${fav ? ' Favorited' : '+ Favorite'}
+                    <button data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, ${Number(firstPlaySeason) || 1}, ${Number(firstPlayEp) || 1})" class="px-6 py-2.5 rounded-xl btn-primary font-semibold text-sm flex items-center gap-2">${uiIcon('play')}<span>Play ${item.type === 'tv' ? `S${Number(firstPlaySeason) || 1} E${Number(firstPlayEp) || 1}` : 'now'}</span></button>
+                    <button data-item-id="${safeItemId}" onclick="toggleFavoriteById(this.dataset.itemId)" class="px-4 py-2.5 rounded-xl bg-[#232325] hover:bg-[#2d2d30] border border-white/15 font-medium text-sm">
+                      ${fav ? 'Saved' : '+ Favorite'}
                     </button>
-                    <button onclick="shareCurrentItem()" class="p-2.5 rounded-xl bg-[#232325] hover:bg-[#232325] border border-white/15 text-sm">⤴</button>
+                    <button onclick="shareCurrentItem()" aria-label="Share" title="Share" class="p-2.5 rounded-xl bg-[#232325] hover:bg-[#2d2d30] border border-white/15 text-sm flex items-center justify-center">${uiIcon('share')}</button>
                   </div>
                 </div>
                 <div class="lg:col-span-4 bg-[#19191b]/85  p-4 rounded-xl border border-white/10 text-xs space-y-2">
@@ -5281,9 +5236,9 @@
                         class="rounded-xl overflow-hidden bg-[#19191b] border ${isEpWatched ? 'border-emerald-500/40' : 'border-white/10'} hover:border-white/[0.08] transition cursor-pointer group flex flex-col">
                         <div class="aspect-video relative bg-[#232325] overflow-hidden">
                           <img src="${escapeHtml(safeThumb)}" onerror="this.onerror=null;this.src='${thumbFallback.replace(/'/g, '%27')}'" alt="${escapeHtml(ep.name || '')}" class="w-full h-full object-cover group- transition ${state.spoilerMode ? 'spoiler-blur' : ''}" loading="lazy" />
-                          <button data-item-id="${safeItemId}" onclick="toggleEpisodeWatched(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1}, event)" title="Toggle Watched"
+                          <button data-item-id="${safeItemId}" onclick="toggleEpisodeWatched(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1}, event)" title="Toggle watched"
                             class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-medium ${isEpWatched ? 'bg-emerald-500 text-black' : 'bg-black/75 text-[#a1a1a6]'}">
-                            ${isEpWatched ? ' Watched' : '○ Mark'}
+                            ${isEpWatched ? 'Watched' : 'Mark watched'}
                           </button>
                           <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/80 text-[10px] font-medium text-[#a1a1a6]">S${Number(ep.season) || 1} E${Number(ep.number) || 1}</span>
                           ${state.spoilerMode ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/85 text-[10px] font-medium text-[#a1a1a6]">Plot hidden — click to play</span>` : ''}
@@ -5298,10 +5253,10 @@
                   </div>
                 ` : `
                   <div class="p-6 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-wrap items-center justify-between gap-4">
-                    <div class="text-xs text-[#a1a1a6]">${escapeHtml(state.detailError || 'Episode guide unavailable from TVMaze — you can still stream directly using Play S1 E1.')}</div>
+                    <div class="text-xs text-[#a1a1a6]">${escapeHtml(state.detailError || 'Episode list unavailable — play S1 E1 directly')}</div>
                     <div class="flex items-center gap-2">
-                      <button data-item-id="${safeItemId}" onclick="openDetailsById(this.dataset.itemId)" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#232325] text-xs font-medium">↺ Retry Episodes</button>
-                      <button data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, 1, 1)" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-medium">▶ Stream S1 E1</button>
+                      <button data-item-id="${safeItemId}" onclick="openDetailsById(this.dataset.itemId)" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Retry</button>
+                      <button data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, 1, 1)" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-medium flex items-center gap-1.5">${uiIcon('play')}<span>Play S1 E1</span></button>
                     </div>
                   </div>
                 `}
@@ -5349,15 +5304,11 @@
 
         main.innerHTML = `
           <div class="space-y-6">
-            <div class="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h1 class="text-3xl font-semibold">${state.view === 'movies' ? 'Movies' : 'TV Series'} (${list.length}${canFetchMoreRemote ? '+' : ''})</h1>
-                <p class="text-xs text-[#85858b] mt-1">Live trending charts &amp; on-demand discovery — load hundreds of titles without slowing down the app.</p>
-              </div>
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <h1 class="text-2xl font-semibold text-[#ededed]">${state.view === 'movies' ? 'Movies' : 'TV Series'} <span class="text-sm font-mono text-[#85858b] font-normal ml-1">(${list.length}${canFetchMoreRemote ? '+' : ''})</span></h1>
               <div class="flex items-center gap-2 text-xs">
-                <span class="text-[#85858b] font-semibold">Display</span>
-                <button onclick="state.displayMode='grid';renderView()" class="p-2 rounded-lg ${state.displayMode==='grid'?'btn-primary':'bg-[#19191b]'}">⊞</button>
-                <button onclick="state.displayMode='list';renderView()" class="p-2 rounded-lg ${state.displayMode==='list'?'btn-primary':'bg-[#19191b]'}" aria-label="List view">${uiIcon('list')}</button>
+                <button onclick="state.displayMode='grid';renderView()" aria-label="Grid view" class="p-2 rounded-lg ${state.displayMode==='grid'?'btn-primary':'bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${uiIcon('grid')}</button>
+                <button onclick="state.displayMode='list';renderView()" aria-label="List view" class="p-2 rounded-lg ${state.displayMode==='list'?'btn-primary':'bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${uiIcon('list')}</button>
               </div>
             </div>
 
@@ -5376,7 +5327,7 @@
                 <option value="recent" ${state.filterSort==='recent'?'selected':''}>Sort: Most recent</option>
                 <option value="rating" ${state.filterSort==='rating'?'selected':''}>Sort: Top rated</option>
               </select>
-              <button onclick="state.filterGenre='All';state.filterCountry='All';state.filterYear='All';state.filterSort='trending';renderView()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15 font-semibold">↺ Reset</button>
+              <button onclick="state.filterGenre='All';state.filterCountry='All';state.filterYear='All';state.filterSort='trending';renderView()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15 font-semibold">Reset</button>
             </div>
 
             <div class="${state.displayMode === 'grid' ? 'grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4' : 'space-y-2.5'}">
@@ -5398,9 +5349,9 @@
 
             ${(hasHiddenLocal || canFetchMoreRemote) ? `
               <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                ${hasHiddenLocal ? `<button onclick="state.catalogVisibleLimit=(state.catalogVisibleLimit||48)+48;renderView()" class="px-5 py-2.5 rounded-xl bg-[#19191b] hover:bg-[#232325] border border-white/15 text-xs font-semibold text-[#ededed]">Show More Loaded (${list.length - visibleList.length} ready)</button>` : ''}
-                ${canFetchMoreRemote ? `<button id="loadMoreCatalogBtn" ${state.catalogLoadingMore ? 'disabled' : ''} onclick="loadMoreCatalog('${targetType}')" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-semibold shadow ${state.catalogLoadingMore ? 'opacity-60 cursor-wait' : ''}">${state.catalogLoadingMore ? 'Loading 50 more titles…' : `Load 50 More ${targetType === 'tv' ? 'TV Series' : 'Movies'}`}</button>` : ''}
-                ${state.filterGenre !== 'All' ? `<button ${state.catalogLoadingMore ? 'disabled' : ''} data-genre="${escapeHtml(state.filterGenre)}" onclick="loadMoreCatalog('${targetType}', this.dataset.genre)" class="px-4 py-2.5 rounded-xl bg-[#232325] hover:bg-[#2d2d30] border border-white/10 text-xs font-medium text-[#a1a1a6] hover:text-[#ededed]">Discover More ${escapeHtml(state.filterGenre)}</button>` : ''}
+                ${hasHiddenLocal ? `<button onclick="state.catalogVisibleLimit=(state.catalogVisibleLimit||48)+48;renderView()" class="px-5 py-2.5 rounded-xl bg-[#19191b] hover:bg-[#232325] border border-white/15 text-xs font-semibold text-[#ededed]">Show more (${list.length - visibleList.length})</button>` : ''}
+                ${canFetchMoreRemote ? `<button id="loadMoreCatalogBtn" ${state.catalogLoadingMore ? 'disabled' : ''} onclick="loadMoreCatalog('${targetType}')" class="px-5 py-2.5 rounded-xl btn-primary text-xs font-semibold ${state.catalogLoadingMore ? 'opacity-60 cursor-wait' : ''}">${state.catalogLoadingMore ? 'Loading…' : `Load more ${targetType === 'tv' ? 'series' : 'movies'}`}</button>` : ''}
+                ${state.filterGenre !== 'All' ? `<button ${state.catalogLoadingMore ? 'disabled' : ''} data-genre="${escapeHtml(state.filterGenre)}" onclick="loadMoreCatalog('${targetType}', this.dataset.genre)" class="px-4 py-2.5 rounded-xl bg-[#232325] hover:bg-[#2d2d30] border border-white/10 text-xs font-medium text-[#a1a1a6] hover:text-[#ededed]">More ${escapeHtml(state.filterGenre)}</button>` : ''}
               </div>
             ` : ''}
           </div>`;
@@ -5412,8 +5363,8 @@
         const watchedEpTotal = Object.keys(state.watchedEpisodes || {}).length;
         const tabs = [
           { id: 'watchlist', label: `Watchlist (${state.favorites.length})` },
-          { id: 'channels', label: `Saved Channels (${savedChList.length})` },
-          { id: 'inprogress', label: `▶ In-Progress (${state.continueWatching.length})` },
+          { id: 'channels', label: `Channels (${savedChList.length})` },
+          { id: 'inprogress', label: `In Progress (${state.continueWatching.length})` },
           { id: 'history', label: `History (${state.history.length})` }
         ];
         const activeTab = state.myStuffTab || 'watchlist';
@@ -5421,32 +5372,32 @@
           <div class="space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 class="text-3xl font-semibold flex items-center gap-3">My Stuff • Favorites <span class="px-2.5 py-0.5 rounded-full btn-primary text-sm">${state.favorites.length + savedChList.length}</span></h1>
-                <p class="text-xs text-[#85858b] mt-1">${state.favorites.length} Watchlist • ${savedChList.length} Saved Channels • ${state.continueWatching.length} In-Progress • ${watchedEpTotal} Watched Episodes</p>
+                <h1 class="text-2xl font-semibold flex items-center gap-2.5 text-[#ededed]">Favorites <span class="text-sm font-mono text-[#85858b] font-normal">(${state.favorites.length + savedChList.length})</span></h1>
+                ${watchedEpTotal > 0 ? `<p class="text-xs text-[#85858b] mt-0.5">${watchedEpTotal} episodes watched</p>` : ''}
               </div>
               <div class="flex flex-wrap gap-1.5">
                 ${tabs.map(t => `
                   <button onclick="state.myStuffTab='${t.id}';renderView()"
-                    class="px-3 py-1.5 rounded-full text-xs font-medium transition ${activeTab === t.id ? 'btn-primary shadow' : 'bg-[#232325] hover:bg-[#232325] text-[#a1a1a6]'}">${t.label}</button>
+                    class="px-3 py-1.5 rounded-full text-xs font-medium transition ${activeTab === t.id ? 'nav-active text-[#ededed]' : 'bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6]'}">${t.label}</button>
                 `).join('')}
               </div>
             </div>
 
             ${activeTab === 'watchlist' ? (
               state.favorites.length === 0
-                ? `<div class="p-10 rounded-2xl bg-[#19191b] border border-white/10 text-center text-[#85858b] text-sm">No saved shows or movies yet. Tap "+ Favorite" on any title to build your watchlist.</div>`
+                ? `<div class="p-10 rounded-2xl bg-[#19191b] border border-white/10 text-center text-[#85858b] text-sm">No saved movies or series yet</div>`
                 : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">${state.favorites.map(item =>renderMediaCard(item, false)).join('')}</div>`
             ) : activeTab === 'channels' ? (
               savedChList.length === 0
-                ? `<div class="p-10 rounded-2xl bg-[#19191b] border border-white/10 text-center text-[#85858b] text-sm space-y-3"><div>No saved Live TV channels yet. Tap  on any channel card in Live TV or the player to save it here.</div><button onclick="switchView('livetv')" class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Browse Live TV</button></div>`
+                ? `<div class="p-10 rounded-2xl bg-[#19191b] border border-white/10 text-center text-[#85858b] text-sm space-y-3"><div>No saved channels yet</div><button onclick="switchView('livetv')" class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Browse Live TV</button></div>`
                 : `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">${renderChannelCards(savedChList, false)}</div>`
             ) : activeTab === 'inprogress' ? (
               state.continueWatching.length === 0
-                ? `<div class="p-10 rounded-2xl bg-[#19191b] border border-white/10 text-center text-[#85858b] text-sm">No in-progress episodes or movies yet. Start watching any show to track progress here.</div>`
+                ? `<div class="p-10 rounded-2xl bg-[#19191b] border border-white/10 text-center text-[#85858b] text-sm">Nothing in progress yet</div>`
                 : `<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">${state.continueWatching.map(item =>renderContinueWatchingCard(item)).join('')}</div>`
             ) : (
               state.history.length === 0
-                ? `<div class="p-10 rounded-2xl bg-[#19191b] border border-white/10 text-center text-[#85858b] text-sm">Your watch history is empty.</div>`
+                ? `<div class="p-10 rounded-2xl bg-[#19191b] border border-white/10 text-center text-[#85858b] text-sm">No watch history yet</div>`
                 : `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">${state.history.map(item =>renderMediaCard(item, false)).join('')}</div>`
             )}
           </div>`;
@@ -5472,16 +5423,13 @@
         main.innerHTML = `
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h1 class="text-2xl font-semibold">4-Screen MultiView</h1>
-                <p class="text-xs text-[#85858b]">Watch up to 4 live channels side-by-side • Tap the speaker icon on any screen for solo audio.</p>
-              </div>
+              <h1 class="text-2xl font-semibold text-[#ededed]">MultiView</h1>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button onclick="launchSportsQuad('ALL')" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-semibold shadow">⊞ Top 4 Sports Quad</button>
+                <button onclick="launchSportsQuad('ALL')" class="px-3 py-1.5 rounded-lg btn-primary text-xs font-semibold flex items-center gap-1.5">${uiIcon('grid')}<span>Sports Quad</span></button>
                 <button onclick="launchSportsQuad('NBA BASKETBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NBA</button>
                 <button onclick="launchSportsQuad('NFL FOOTBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NFL</button>
                 <button onclick="launchSportsQuad('NHL HOCKEY')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NHL</button>
-                <button onclick="state.multiViewSlots=[null,null,null,null];state.soloAudioSlot=-1;saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#232325] text-xs font-medium hover:bg-rose-600">Clear All</button>
+                <button onclick="state.multiViewSlots=[null,null,null,null];state.soloAudioSlot=-1;saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#232325] text-xs font-medium hover:bg-rose-600">Clear all</button>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -5748,10 +5696,7 @@
         main.innerHTML = `
           <div class="space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 class="text-2xl font-semibold text-[#ededed]">Live Sports</h1>
-                <p class="text-xs text-[#85858b] mt-0.5">Live streams, diagonal matchup cards, final scores, and full-game replays.</p>
-              </div>
+              <h1 class="text-2xl font-semibold text-[#ededed]">Live Sports</h1>
               <div class="flex flex-wrap items-center gap-1.5">
                 ${sportTypes.map(st => `
                   <button onclick="state.sportsFilter='${st}';renderView()"
@@ -6243,8 +6188,8 @@
         const leaderBit = (sp.awayLeaderName && sp.homeLeaderName) ? ` • ${sp.awayLeaderName} vs ${sp.homeLeaderName}` : '';
         slides.push({
           title: sp.title,
-          badge: `${sp.isLive ? 'LIVE SPORTS' : 'FEATURED GAME'} • ${sp.sport}`,
-          desc: `${sp.score || sp.time} on ${sp.network || 'TV'}${sp.venue ? ` at ${sp.venue}` : ''}${leaderBit} — stream instantly with Direct HLS & multi-source failover.`,
+          badge: `${sp.isLive ? 'Live' : 'Featured'} • ${formatSportLabel(sp.sport)}`,
+          desc: `${sp.score || sp.time} on ${sp.network || 'TV'}${sp.venue ? ` • ${sp.venue}` : ''}${leaderBit}`,
           backdrop: '',
           network: sp.network || 'LIVE',
           sportsIdx: 0,
@@ -6255,7 +6200,7 @@
       picks.forEach((item, i) => {
         slides.push({
           ...item,
-          badge: `#${i + 1} TRENDING TODAY • ${item.type === 'tv' ? 'TV SERIES' : 'MOVIE'}`,
+          badge: `#${i + 1} Today • ${item.type === 'tv' ? 'Series' : 'Movie'}`,
           isVod: true
         });
       });
@@ -6332,8 +6277,8 @@
           <div class="aspect-[2/3] relative overflow-hidden">
             ${posterImg(item)}
             <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border border-emerald-400/35 text-[9px] font-semibold text-emerald-300 max-w-[90%] truncate">${escapeHtml(matchTag)}</span>
-            <button onclick="event.stopPropagation(); playVodById('${escapeHtml(itemId)}', 1, 1)" aria-label="Quick Play ${escapeHtml(item.title)}" title="Quick Play ${escapeHtml(item.title)}"
-              class="absolute bottom-2 right-2 px-2 py-1 rounded-lg btn-primary text-[10px] font-semibold shadow opacity-95 transition">▶</button>
+            <button onclick="event.stopPropagation(); playVodById('${escapeHtml(itemId)}', 1, 1)" aria-label="Play ${escapeHtml(item.title)}" title="Play ${escapeHtml(item.title)}"
+              class="absolute bottom-2 right-2 w-7 h-7 rounded-lg btn-primary flex items-center justify-center opacity-95 transition">${uiIcon('play')}</button>
           </div>
           <div class="p-2.5 flex items-center justify-between gap-2">
             <div class="truncate">
@@ -6452,8 +6397,8 @@
       const shouldMute = state.soloAudioSlot >= 0 ? !isSolo : idx > 0;
       if (frameSrc && frameSrc.startsWith('/api/hls-player')) {
         if (shouldMute && !frameSrc.includes('muted=')) frameSrc += '&muted=1';
-        if (state.maxQuality && state.maxQuality !== 'auto' && !frameSrc.includes('maxQuality=')) {
-          frameSrc += `&maxQuality=${encodeURIComponent(state.maxQuality)}`;
+        if (!frameSrc.includes('maxQuality=')) {
+          frameSrc += `&maxQuality=${state.maxQuality === '480' ? '480' : '480'}`;
         }
       }
       return `
@@ -6761,7 +6706,7 @@
         const st = await fetch('/api/auth/status').then(r =>r.json());
         state.auth = st;
         hideInviteGate();
-        showToast(st.role === 'owner' ? 'Owner Admin access unlocked' : `Welcome ${st.label}! (${st.deviceCount}/${st.maxDevices} devices)`, 3500);
+        showToast(st.role === 'owner' ? 'Admin access unlocked' : `Signed in as ${st.label} (${st.deviceCount}/${st.maxDevices} devices)`, 3200);
         if (!appInitialized) {
           await loadAppData();
         } else {
@@ -6813,7 +6758,7 @@
         const d = await r.json();
         state.adminInvites = d.invites || [];
         state.adminInvitesLoaded = true;
-        if (showFeedback) showToast(`↻ Loaded ${state.adminInvites.length} invite codes`);
+        if (showFeedback) showToast(`Loaded ${state.adminInvites.length} invite codes`);
         if (state.view === 'settings') renderView();
       } catch (_) {}
     }
@@ -6902,7 +6847,7 @@
     function copyInviteLink(code) {
       const link = `${window.location.origin}/?invite=${encodeURIComponent(code)}`;
       navigator.clipboard?.writeText(link).then(() => {
-        showToast(`Copied personal link for ${code}!`, 3200);
+        showToast(`Copied invite link for ${code}`, 2800);
       }).catch(() =>showToast(`Share link: ${link}`, 4500));
     }
 
@@ -6926,7 +6871,7 @@
         try {
           await redeemInviteCodeRequest(urlInvite);
           state.auth = await fetch('/api/auth/status').then(r =>r.json());
-          showToast(`Welcome ${state.auth.label || 'Tester'}! (${state.auth.deviceCount}/${state.auth.maxDevices} devices)`, 3800);
+          showToast(`Signed in as ${state.auth.label || 'Member'} (${state.auth.deviceCount}/${state.auth.maxDevices} devices)`, 3200);
         } catch (err) {
           if (state.auth.gateEnabled) {
             const inp = document.getElementById('inviteCodeInput');

@@ -8,3 +8,5 @@ node_modules/
 
 .fubustreams-store.json
 QUICK-ACCESS.md
+
+.wrangler/

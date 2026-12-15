@@ -29,7 +29,7 @@ console.log(`\nRunning Fubustreams smoke tests against ${base} ...\n`);
 const hRes = await apiFetch(`${base}/api/health`);
 const h = await hRes.json();
 assert(hRes.status === 200 && h.ok === true, `/api/health HTTP 200 (v${h.version})`);
-assert(h.version === '22.4', `/api/health version is v22.4 (got ${h.version})`);
+assert(h.version === '23.0', `/api/health version is v23.0 (got ${h.version})`);
 assert(Boolean(hRes.headers.get('server-timing')), `/api/health emits Server-Timing telemetry header (${hRes.headers.get('server-timing')})`);
 assert(h.channelsCount === 100, `/api/health channelsCount=${h.channelsCount} (exact 100)`);
 assert(String(h.originOffload || '').includes('manifest-only'), `/api/health originOffload="${h.originOffload}"`);
@@ -156,7 +156,7 @@ const cnnCh = channels.find(c => c.slug === 'cnn');
 const anyDeadAynaott = channels.some(c => (c.links || []).some(l => /aynaott\.com/i.test(l.rawUrl || l.url || '')));
 assert(Boolean(cnnCh) && !anyDeadAynaott, `Zero dead 404 aynaott.com HLS links across all 90 channels`);
 const swTxt = await (await fetch(`${base}/sw.js`)).text();
-assert(swTxt.includes('fubustreams-shell-v47') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v47 & skips query-param caching`);
+assert(swTxt.includes('fubustreams-shell-v48') && swTxt.includes('url.search'), `/sw.js updated to fubustreams-shell-v48 & skips query-param caching`);
 assert(h?.engines?.streamExtractors === 'lib/extractors.js', `/api/health confirms lib/extractors.js wired cleanly`);
 assert(String(h?.engines?.adblocker || '').includes('@ghostery/adblocker'), `/api/health confirms @ghostery/adblocker engine active (${h?.engines?.adblocker || 'none'})`);
 
@@ -236,7 +236,13 @@ assert(indexHtmlTxt.includes('function safeImgSrc(') && !indexHtmlTxt.includes('
 assert(
   indexHtmlTxt.includes('function clearCloudSyncPin(') &&
   indexHtmlTxt.includes('if (d.expired)') &&
-  indexHtmlTxt.includes('Fubustreams v22.4') &&
+  indexHtmlTxt.includes('Fubustreams v23.0') &&
+  !indexHtmlTxt.includes('50 GITHUB PATTERNS') &&
+  !indexHtmlTxt.includes('Liquid Glass UI') &&
+  !indexHtmlTxt.includes('0 B Vercel') &&
+  !indexHtmlTxt.includes('diagonal matchup cards') &&
+  !indexHtmlTxt.includes('without slowing down the app') &&
+  !indexHtmlTxt.includes('stream instantly with Direct HLS') &&
   indexHtmlTxt.includes('clearTimeout(searchTimer)') &&
   indexHtmlTxt.includes("'KICKOFF'") &&
   indexHtmlTxt.includes('bottom-36') &&
