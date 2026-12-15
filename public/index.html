@@ -3884,7 +3884,7 @@
           : `<span class="ml-auto text-[11px] font-mono text-[#85858b] shrink-0">Embed</span>`;
         const speedTag = ms ? `<span class="text-[11px] font-mono tabular-nums text-[#85858b] shrink-0">${ms}ms</span>` : '';
         const isActive = i === cur.activeIdx;
-        const langTag = link.tag ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] font-mono text-[10px] shrink-0">${escapeHtml(link.tag)}</span>` : '';
+        const langTag = (link.tag && link.tag !== 'Clean' && link.tag !== 'HD') ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] font-mono text-[10px] shrink-0">${escapeHtml(link.tag)}</span>` : '';
         return `
         <button onclick="loadServerIndex(${i})"
           class="px-3 h-9 rounded-lg text-xs font-medium flex items-center gap-2 truncate border ${isActive ? 'nav-active' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]'}">
@@ -7142,7 +7142,16 @@
         });
       }, 90000);
 
-      async function toggleSubtitlesPopover(force) {
+      // Gentle Spotlight Carousel auto-rotation (pauses when preview or player is open)
+      setInterval(() => {
+        const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
+        if (state.view === 'home' && !state.spotlightPreviewActive && !playerOpen) {
+          stepSpotlight(1);
+        }
+      }, 8500);
+    }
+
+    async function toggleSubtitlesPopover(force) {
       const pop = document.getElementById('subsPopover');
       const listEl = document.getElementById('subsList');
       if (!pop || !listEl) return;
@@ -7213,15 +7222,6 @@
         if (!gpTimer) gpTimer = requestAnimationFrame(pollGamepads);
       });
     })();
-
-    // Gentle Spotlight Carousel auto-rotation (pauses when preview or player is open)
-      setInterval(() => {
-        const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
-        if (state.view === 'home' && !state.spotlightPreviewActive && !playerOpen) {
-          stepSpotlight(1);
-        }
-      }, 8500);
-    }
     init();
   </script>
 </body>
