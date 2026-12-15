@@ -57,9 +57,12 @@ if (ACCESS_GATE_ENABLED && !EXPLICIT_ACCESS_SECRET) {
   }
   console.warn('[Fubustreams] WARNING: FUBU_ACCESS_GATE=1 without FUBU_ACCESS_SECRET/FUBU_ADMIN_KEY; using ephemeral local secret.');
 }
-const FALLBACK_ACCESS_SECRET = crypto.randomBytes(32).toString('hex');
+let FALLBACK_ACCESS_SECRET = '';
 function getAccessSecret() {
-  return (process.env.FUBU_ACCESS_SECRET || process.env.FUBU_ADMIN_KEY || '').trim() || EXPLICIT_ACCESS_SECRET || FALLBACK_ACCESS_SECRET;
+  const configured = (process.env.FUBU_ACCESS_SECRET || process.env.FUBU_ADMIN_KEY || '').trim() || EXPLICIT_ACCESS_SECRET;
+  if (configured) return configured;
+  if (!FALLBACK_ACCESS_SECRET) FALLBACK_ACCESS_SECRET = crypto.randomBytes(32).toString('hex');
+  return FALLBACK_ACCESS_SECRET;
 }
 function getServerExternalProxy() {
   return (process.env.FUBU_EXTERNAL_PROXY || '').trim();
@@ -146,7 +149,7 @@ function coalesceInFlight(key, fn) {
 }
 
 // Gzip compression for JSON APIs & HTML shell (skip binary video proxy segments)
-app.use(compression({
+app.use(IS_CF_WORKER ? ((req, res, next) => next()) : compression({
   threshold: 1024,
   filter: (req, res) => {
     if (req.path.startsWith('/api/hls-proxy')) return false;
@@ -159,7 +162,30 @@ app.use((req, res, next) => {
   if (req.path.startsWith('/api/admin') || req.path.startsWith('/api/auth')) return next();
   return cors()(req, res, next);
 });
-app.use(express.json({ limit: '1mb' }));
+if (IS_CF_WORKER) {
+  // Lightweight JSON body reader (avoids body-parser/iconv-lite streams, which don't bundle on Workers)
+  app.use((req, res, next) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) || !/json/i.test(req.headers['content-type'] || '')) {
+      req.body = req.body || {};
+      return next();
+    }
+    let data = '';
+    let size = 0;
+    req.setEncoding('utf8');
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 1024 * 1024) { req.destroy(); return; }
+      data += c;
+    });
+    req.on('end', () => {
+      try { req.body = data ? JSON.parse(data) : {}; } catch (_) { return res.status(400).json({ error: 'Malformed JSON' }); }
+      next();
+    });
+    req.on('error', next);
+  });
+} else {
+  app.use(express.json({ limit: '1mb' }));
+}
 
 // Generous multi-user rate limiters (protects shared friends & family endpoints from loops/abuse)
 const syncLimiter = rateLimit({
@@ -794,7 +820,7 @@ const xmltvParser = new XMLParser({
   trimValues: true
 });
 
-let staticDir = __dirname;
+let staticDir = typeof __dirname === 'string' ? __dirname : '/';
 if (!IS_CF_WORKER) {
   try {
     if (fs.existsSync(path.join(__dirname, 'public'))) staticDir = path.join(__dirname, 'public');
@@ -3340,9 +3366,14 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
   const targetHlsUrls = rankedHls.map(h => h.directCdn ? h.url : `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
 
   // 1. Direct verified/community HLS sources (proxied or CORS-open direct CDN for Canadian geo-native feeds)
-  rankedHls.forEach((hlsItem, idx) => {
-    const streamUrl = targetHlsUrls[idx];
-    const fallbackChain = targetHlsUrls.filter((_, fi) => fi !== idx).join('|');
+  // On Cloudflare Workers, skip literal-IP http:// sources (Workers fetch blocks literal IPv4 with HTTP 403 Error 1003)
+  const cfSafeHls = IS_CF_WORKER
+    ? rankedHls.filter(h => !/^https?:\/\/\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\//i.test(h.url || ''))
+    : rankedHls;
+  const cfTargetHlsUrls = cfSafeHls.map(h => h.directCdn ? h.url : `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
+  cfSafeHls.forEach((hlsItem, idx) => {
+    const streamUrl = cfTargetHlsUrls[idx];
+    const fallbackChain = cfTargetHlsUrls.filter((_, fi) => fi !== idx).join('|');
     links.push({
       label: hlsItem.label || (idx === 0 ? 'Direct HLS (HD)' : `HLS Backup ${idx + 1}`),
       url: streamUrl,
@@ -3356,8 +3387,8 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
     });
   });
 
-  // 1b. Server-extracted Ad-Free Direct HLS (enabled only on unlimited Cloudflare Edge or local LAN — never burns metered origin bandwidth!)
-  const wideSlug = !isMeteredOriginHost() ? WIDEIPTV_CHANNEL_SLUGS[channelObj.slug] : null;
+  // 1b. Server-extracted Ad-Free Direct HLS (enabled only on local/residential LAN — wideiptv blocks Cloudflare Worker egress & burns metered origin bandwidth)
+  const wideSlug = (!IS_CF_WORKER && !isMeteredOriginHost()) ? WIDEIPTV_CHANNEL_SLUGS[channelObj.slug] : null;
   if (wideSlug) {
     const cleanUrl = `/api/clean-hls?p=wideiptv&slug=${encodeURIComponent(wideSlug)}`;
     links.push({
@@ -4066,7 +4097,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     bLowerCheck.includes(targetCh.name.toLowerCase()) ||
     (targetCh.aliases || []).some(a => a.length >= 3 && bLowerCheck.includes(a.toLowerCase()))
   );
-  if (broadcastExplicitlyMatches && targetCh && !isMeteredOriginHost()) {
+  if (broadcastExplicitlyMatches && targetCh && !IS_CF_WORKER && !isMeteredOriginHost()) {
     const wSlug = WIDEIPTV_CHANNEL_SLUGS[targetCh.slug];
     if (wSlug) {
       const cleanUrl = `/api/clean-hls?p=wideiptv&slug=${encodeURIComponent(wSlug)}`;
@@ -4896,61 +4927,6 @@ app.get('/api/episodes', async (req, res) => {
   } catch (_) {
     res.json({ episodes: [], seasons: [], show: null });
   }
-});
-
-// v21.5 Upgrade: VOD Links Endpoint with Multi-Source Failover (ArrowTV, Cinejoy, Movy, Chillflix)
-app.get('/api/vod-links', async (req, res) => {
-  const { id = '', tmdbId = '', imdbId = '', mazeId = '', title = '' } = req.query;
-  
-  // Build multi-source VOD links with failover (ArrowTV, Cinejoy, Movy, Chillflix)
-  let hasSources = false;
-  const sources = [
-    { label: 'ArrowTV', url: `https://arrowtv.net/api/series/${tmdbId || imdbId}`, embedUrl: `https://embed.arrowtv.net/player?title=${encodeURIComponent(title)}` },
-    { label: 'Cinejoy', url: `https://cinejoy.pk/api/tv/${tmdbId || imdbId}`, embedUrl: tmdbId ? `https://player.cinejoy.pk/embed.php?id=${tmdbId}` : null },
-    { label: 'Movy', url: `https://www.movy.sx/api/series/${mazeId || tmdbId}`, embedUrl: mazeId ? `https://play.movy.sx/embed?${encodeURIComponent(mazeId)}` : null },
-    { label: 'Chillflix', url: `https://www.chillflix.lol/api/tv/${tmdbId || imdbId}`, embedUrl: tmdbId ? `https://player.chillflix.lol/stream?id=${tmdbId}` : null }
-  ];
-
-  // Build VOD links array with multi-source support (unrestricted iframes, autoplay enabled)
-  const vodLinks = [];
-  
-  // Primary sources from ArrowTV, Cinejoy, Movy, Chillflix
-  for (const source of sources) {
-    if (!source.embedUrl) continue;
-    hasSources = true;
-    vodLinks.push({
-      label: source.label,
-      url: source.url,
-      embedUrl: source.embedUrl,
-      directUrl: `https://${source.label.toLowerCase()}.net/${tmdbId || imdbId || mazeId}`,
-      isHls: false,
-      isProxy: true,
-      iframeUrl: source.embedUrl.replace('embed.', 'player.').replace('/embed.php', '/stream'),
-      sourceType: 'direct-iframe'
-    });
-  }
-
-  // Fallback to embed URLs if direct sources fail
-  if (!hasSources) {
-    vodLinks.push({
-      label: 'Fallback (AutoEmbed)',
-      url: `https://autoembed.strem.io/vod/${tmdbId || imdbId}`,
-      embedUrl: tmdbId ? `https://player.autoembed.net/embed.php?id=${tmdbId}` : null,
-      directUrl: '',
-      isHls: true,
-      isProxy: false,
-      iframeUrl: tmdbId ? `https://autoembed.strem.io/player/${tmdbId}/index.m3u8` : null,
-      sourceType: 'hls-embed'
-    });
-  }
-
-  res.json({ 
-    ok: true,
-    count: vodLinks.length > 0 ? 1 : 0,
-    links: vodLinks,
-    resolvedIds: { tmdbId, imdbId, mazeId },
-    updatedAt: Date.now()
-  });
 });
 
 // Unified Search: Queries IMDb + TVMaze in parallel, MERGES metadata (mazeId + imdbId + tmdbId), and ranks exact matches first
