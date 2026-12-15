@@ -235,6 +235,7 @@ app.use('/api/search-shows', apiReadLimiter);
 app.use('/api/catalog/more', apiReadLimiter);
 app.use('/api/vod-links', apiReadLimiter);
 app.use('/api/episodes', apiReadLimiter);
+app.use('/api/subtitles', apiReadLimiter);
 app.use('/api/epg', apiReadLimiter);
 app.use('/api/stream-health', healthReportLimiter);
 
@@ -5120,8 +5121,15 @@ app.get('/api/vod-links', async (req, res) => {
   const links = isTv
     ? [
         ...(cleanTmdb ? [
-          { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed' },
-          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed' }
+          { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
+          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
+          { label: 'VidFast Mirror', url: `https://vidfast.vc/tv/${cleanTmdb}/${s}/${e}?autoPlay=true&theme=4cc38a`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'HD' },
+          { label: 'VidLove HD', url: `https://player.vidlove.cc/embed/tv/${cleanTmdb}/${s}/${e}?autoplay=true&primarycolor=4cc38a`, sandboxSafe: false, sourceType: 'embed', tag: 'HD' },
+          { label: 'Aether Multi', url: `https://aether.ist/media/tmdb-tv-${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed', tag: 'Multi-Lang' },
+          { label: 'VidRift HD', url: `https://embed.vidrift.net/embed/tv/${cleanTmdb}/${s}/${e}?title=true&hide=next,episodes,cast`, sandboxSafe: false, sourceType: 'embed', tag: 'Anime+' },
+          { label: 'VidNest HD', url: `https://vidnest.fun/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed', tag: 'Anime+' },
+          { label: 'Frembed FR', url: `https://frembed.uno/embed/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed', tag: 'FR' },
+          { label: 'VSEmbed HD', url: `https://vsembed.su/embed/tv/${cleanTmdb}/${s}/${e}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
         { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' },
         { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryImdbOrTmdb}&s=${s}&e=${e}`, sandboxSafe: false, sourceType: 'embed' },
@@ -5144,8 +5152,15 @@ app.get('/api/vod-links', async (req, res) => {
       ]
     : [
         ...(cleanTmdb ? [
-          { label: 'VidFast Pro', url: `https://vidfast.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed' },
-          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed' }
+          { label: 'VidFast Pro', url: `https://vidfast.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
+          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
+          { label: 'VidFast Mirror', url: `https://vidfast.vc/movie/${cleanTmdb}?autoPlay=true&theme=4cc38a`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'HD' },
+          { label: 'VidLove HD', url: `https://player.vidlove.cc/embed/movie/${cleanTmdb}?autoplay=true&primarycolor=4cc38a`, sandboxSafe: false, sourceType: 'embed', tag: 'HD' },
+          { label: 'Aether Multi', url: `https://aether.ist/media/tmdb-movie-${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed', tag: 'Multi-Lang' },
+          { label: 'VidRift HD', url: `https://embed.vidrift.net/embed/movie/${cleanTmdb}?title=true&hide=next,episodes,cast`, sandboxSafe: false, sourceType: 'embed', tag: 'Anime+' },
+          { label: 'VidNest HD', url: `https://vidnest.fun/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed', tag: 'Anime+' },
+          { label: 'Frembed FR', url: `https://frembed.uno/embed/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed', tag: 'FR' },
+          { label: 'VSEmbed HD', url: `https://vsembed.su/embed/movie/${cleanTmdb}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
         { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}`, sandboxSafe: false, sourceType: 'embed' },
         { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryImdbOrTmdb}`, sandboxSafe: false, sourceType: 'embed' },
@@ -5168,6 +5183,55 @@ app.get('/api/vod-links', async (req, res) => {
       ];
 
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
+});
+
+// Free Open-Source Subtitles Lookup (Wyzie Subs pattern from Streambert, cached 30m)
+const subtitleCache = new LRUCache({ max: 200, ttl: 30 * 60 * 1000 });
+app.get('/api/subtitles', async (req, res) => {
+  setApiCacheControl(res, 'public, max-age=300, s-maxage=900, stale-while-revalidate=1800', 300);
+  const tmdbId = /^\d+$/.test(String(req.query.tmdbId || '')) ? String(req.query.tmdbId) : '';
+  const imdbId = /^tt\d+$/i.test(String(req.query.imdbId || '')) ? String(req.query.imdbId) : '';
+  const lookupId = imdbId || tmdbId;
+  if (!lookupId) return res.json({ subtitles: [] });
+
+  const season = /^\d+$/.test(String(req.query.season || '')) ? String(req.query.season) : '';
+  const episode = /^\d+$/.test(String(req.query.episode || '')) ? String(req.query.episode) : '';
+  const lang = String(req.query.lang || 'en,fr,es').replace(/[^a-zA-Z,-]/g, '').slice(0, 24) || 'en';
+  const cacheKey = `${lookupId}:${season}:${episode}:${lang}`;
+  const cached = subtitleCache.get(cacheKey);
+  if (cached) return res.json({ subtitles: cached });
+
+  try {
+    const qs = new URLSearchParams({ id: lookupId, language: lang });
+    if (season && episode) {
+      qs.set('season', season);
+      qs.set('episode', episode);
+    }
+    const r = await extractors.safeFetch(`https://sub.wyzie.ru/search?${qs.toString()}`, {
+      headers: { 'User-Agent': extractors.DEFAULT_UA, 'Accept': 'application/json' },
+      timeoutMs: 5000,
+      maxRedirects: 2,
+      isBlockedPrivateHost
+    });
+    if (!r.ok) return res.json({ subtitles: [] });
+    const raw = JSON.parse(await readBoundedText(r, 512 * 1024));
+    const list = (Array.isArray(raw) ? raw : [])
+      .filter(s => s?.url && /^https?:\/\//i.test(s.url))
+      .slice(0, 16)
+      .map((s, idx) => ({
+        id: String(s.id || idx),
+        language: String(s.language || 'en'),
+        label: String(s.display || s.language || 'Subtitle'),
+        format: String(s.format || 'srt').toLowerCase(),
+        isHearingImpaired: Boolean(s.isHearingImpaired),
+        url: String(s.url),
+        source: 'Wyzie'
+      }));
+    subtitleCache.set(cacheKey, list);
+    res.json({ subtitles: list });
+  } catch (_) {
+    res.json({ subtitles: [] });
+  }
 });
 
 // Fallback lineups for non-daypart specialty channels (major sports/broadcast/news use EPG_DAYPARTS below)

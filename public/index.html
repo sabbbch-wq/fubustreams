@@ -524,10 +524,19 @@
               </select>
               <button id="speedBtn" onclick="cyclePlaybackRate()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Playback speed">1x</button>
               <button id="sleepTimerBtn" onclick="cycleSleepTimer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Sleep timer">Sleep</button>
+              <button id="subsBtn" onclick="toggleSubtitlesPopover()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Subtitles (Wyzie)">CC</button>
               <button id="statsHudBtn" onclick="toggleStatsHud()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Stream stats (I)">Stats</button>
               <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Fit</button>
               <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium inline-flex items-center">Direct tab</a>
             </div>
+          </div>
+          <!-- WYZIE SUBTITLES POPOVER -->
+          <div id="subsPopover" class="hidden mt-3 p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-[#ededed]">Subtitles (Wyzie)</span>
+              <button type="button" onclick="toggleSubtitlesPopover(false)" class="text-[#85858b] hover:text-[#ededed] text-[11px]">Close</button>
+            </div>
+            <div id="subsList" class="flex flex-wrap gap-1.5 text-[11px] text-[#85858b]">Loading subtitles…</div>
           </div>
           <!-- LIVE EPG NOW / NEXT BAR INSIDE PLAYER -->
           <div id="playerEpgBar" class="hidden mt-3 p-3 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-xs">
@@ -2743,6 +2752,8 @@
     }
 
     function updateSandboxButton() {
+      document.getElementById('subsBtn')?.classList.toggle('hidden', state.currentStream?.kind !== 'vod');
+      document.getElementById('subsPopover')?.classList.add('hidden');
       const btn = document.getElementById('sandboxBtn');
       if (!btn) return;
       const isIframeMode = !document.getElementById('mainIframe')?.classList.contains('hidden');
@@ -3873,12 +3884,13 @@
           : `<span class="ml-auto text-[11px] font-mono text-[#85858b] shrink-0">Embed</span>`;
         const speedTag = ms ? `<span class="text-[11px] font-mono tabular-nums text-[#85858b] shrink-0">${ms}ms</span>` : '';
         const isActive = i === cur.activeIdx;
+        const langTag = link.tag ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] font-mono text-[10px] shrink-0">${escapeHtml(link.tag)}</span>` : '';
         return `
         <button onclick="loadServerIndex(${i})"
           class="px-3 h-9 rounded-lg text-xs font-medium flex items-center gap-2 truncate border ${isActive ? 'nav-active' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]'}">
           <span class="w-4 text-center font-mono text-[11px] text-[#85858b] shrink-0">${i + 1}</span>
           <span class="truncate">${escapeHtml(link.label || '')}</span>
-          ${typeBadge}${speedTag}
+          ${langTag}${typeBadge}${speedTag}
         </button>`;
       }).join('');
     }
@@ -7130,7 +7142,79 @@
         });
       }, 90000);
 
-      // Gentle Spotlight Carousel auto-rotation (pauses when preview or player is open)
+      async function toggleSubtitlesPopover(force) {
+      const pop = document.getElementById('subsPopover');
+      const listEl = document.getElementById('subsList');
+      if (!pop || !listEl) return;
+      const open = typeof force === 'boolean' ? force : pop.classList.contains('hidden');
+      pop.classList.toggle('hidden', !open);
+      if (!open || !state.currentStream || state.currentStream.kind !== 'vod') return;
+
+      const cur = state.currentStream;
+      listEl.textContent = 'Searching Wyzie subtitles…';
+      try {
+        const qs = new URLSearchParams({
+          tmdbId: cur.tmdbId || '',
+          imdbId: cur.imdbId || '',
+          season: cur.season || '',
+          episode: cur.episode || '',
+          lang: 'en,fr,es'
+        });
+        const r = await fetch(`/api/subtitles?${qs.toString()}`);
+        const d = await r.json();
+        const subs = d.subtitles || [];
+        if (!subs.length) {
+          listEl.textContent = 'No external subtitles found for this title.';
+          return;
+        }
+        listEl.innerHTML = subs.map(s => `
+          <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#232325] hover:bg-[#2d2d30] border border-white/[0.08] text-[#ededed]">
+            <span>${escapeHtml(s.label)}</span>
+            <span class="text-[#85858b] font-mono uppercase">${escapeHtml(s.format || 'srt')}</span>
+          </a>
+        `).join('');
+      } catch (_) {
+        listEl.textContent = 'Subtitles unavailable right now.';
+      }
+    }
+
+    // Streambert-inspired Gamepad / Controller Spatial Navigation (zero overhead when no controller is connected)
+    (function initGamepadNav() {
+      let gpTimer = null;
+      let prevBtns = {};
+      function pollGamepads() {
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        let anyConnected = false;
+        for (const gp of pads || []) {
+          if (!gp) continue;
+          anyConnected = true;
+          const b = gp.buttons || [];
+          const pressed = (i) => Boolean(b[i]?.pressed) && !prevBtns[`${gp.index}_${i}`];
+          if (pressed(12) || (gp.axes?.[1] < -0.65 && !prevBtns.ayU)) moveSpatialFocus('ArrowUp');
+          if (pressed(13) || (gp.axes?.[1] > 0.65 && !prevBtns.ayD)) moveSpatialFocus('ArrowDown');
+          if (pressed(14) || (gp.axes?.[0] < -0.65 && !prevBtns.axL)) moveSpatialFocus('ArrowLeft');
+          if (pressed(15) || (gp.axes?.[0] > 0.65 && !prevBtns.axR)) moveSpatialFocus('ArrowRight');
+          if (pressed(0)) document.activeElement?.click?.();
+          if (pressed(1)) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          if (pressed(4)) window.prevChannel?.();
+          if (pressed(5)) window.nextChannel?.();
+          for (let i = 0; i < b.length; i++) prevBtns[`${gp.index}_${i}`] = Boolean(b[i]?.pressed);
+          prevBtns.ayU = gp.axes?.[1] < -0.65;
+          prevBtns.ayD = gp.axes?.[1] > 0.65;
+          prevBtns.axL = gp.axes?.[0] < -0.65;
+          prevBtns.axR = gp.axes?.[0] > 0.65;
+        }
+        if (anyConnected) gpTimer = requestAnimationFrame(pollGamepads);
+        else gpTimer = null;
+      }
+      window.addEventListener('gamepadconnected', () => {
+        if (!state.leanbackMode) toggleLeanbackMode(true);
+        if (!gpTimer) gpTimer = requestAnimationFrame(pollGamepads);
+      });
+    })();
+
+    // Gentle Spotlight Carousel auto-rotation (pauses when preview or player is open)
       setInterval(() => {
         const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
         if (state.view === 'home' && !state.spotlightPreviewActive && !playerOpen) {
