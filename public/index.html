@@ -154,8 +154,10 @@
     body.leanback-mode button:focus-visible,
     body.leanback-mode a:focus-visible,
     body.leanback-mode [tabindex]:focus-visible {
-      outline: 3px solid var(--text-primary) !important;
+      outline: 3px solid #4cc38a !important;
       outline-offset: 3px !important;
+      box-shadow: 0 0 0 5px rgba(76, 195, 138, 0.25) !important;
+      transform: scale(1.02);
       z-index: 25;
     }
     @media (min-width: 1024px) {
@@ -712,7 +714,8 @@
     let failoverTimer = null;
     let itemRegistry = {};
 
-    const IS_SMART_TV_WEBVIEW = /;\s*wv\b|\bWebView\b|TV\s*Bro|BrowseHere|Android TV|GoogleTV|AFT[A-Z0-9]|TCL|BRAVIA|Web0S|Tizen|SmartTV|MiTV|SHIELD/i.test(navigator.userAgent || '');
+    const IS_FUBU_TV_APK = /FubustreamsTV/i.test(navigator.userAgent || '');
+    const IS_SMART_TV_WEBVIEW = IS_FUBU_TV_APK || /;\s*wv\b|\bWebView\b|TV\s*Bro|BrowseHere|Android TV|GoogleTV|AFT[A-Z0-9]|TCL|BRAVIA|Web0S|Tizen|SmartTV|MiTV|SHIELD/i.test(navigator.userAgent || '');
 
     let state = {
       view: 'home',
@@ -1659,6 +1662,12 @@
         btn.innerHTML = `${uiIcon('tv')}<span>${state.leanbackMode ? 'TV mode: On' : 'TV mode'}</span>`;
       }
     }
+
+    document.addEventListener('focusin', (e) => {
+      if (state.leanbackMode && e.target && typeof e.target.scrollIntoView === 'function') {
+        try { e.target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch (_) {}
+      }
+    });
 
     function toggleLeanbackMode(force) {
       state.leanbackMode = typeof force === 'boolean' ? force : !state.leanbackMode;
@@ -3981,7 +3990,7 @@
       if (!keepSandboxChoice) {
         // Desktop/Mobile Live TV & Sports enforce Strict Kernel Sandbox by default;
         // VOD embeds & Smart TV Android WebView browsers (TV Bro, BrowseHere, WebView) open without restrictive sandbox so embedded players boot reliably
-        const defaultDirect = IS_SMART_TV_WEBVIEW || (cur.kind === 'vod' && !linkObj.isHls && !linkObj.isProxy);
+        const defaultDirect = (IS_SMART_TV_WEBVIEW && !IS_FUBU_TV_APK) || (cur.kind === 'vod' && !linkObj.isHls && !linkObj.isProxy);
         state.shieldTier = defaultDirect ? 'direct' : 'strict';
         state.strictSandbox = state.shieldTier === 'strict';
       }
@@ -3998,7 +4007,7 @@
       const unmutePill = document.getElementById('unmutePill');
       const startTs = Date.now();
 
-      const needsPopupShield = !IS_SMART_TV_WEBVIEW && state.shieldOn && state.shieldTier === 'direct';
+      const needsPopupShield = (!IS_SMART_TV_WEBVIEW || IS_FUBU_TV_APK) && state.shieldOn && state.shieldTier === 'direct';
       state.clickTrapLeft = needsPopupShield ? 1 : 0;
       const trapTxt = document.getElementById('clickShieldText');
       if (trapTxt && needsPopupShield) {
@@ -4214,7 +4223,7 @@
           iframe.removeAttribute('srcdoc');
           iframe.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
           iframe.setAttribute('allowfullscreen', 'true');
-          if (!IS_SMART_TV_WEBVIEW && state.shieldTier === 'strict' && !isFirstPartyHlsPlayer) {
+          if ((!IS_SMART_TV_WEBVIEW || IS_FUBU_TV_APK) && state.shieldTier === 'strict' && !isFirstPartyHlsPlayer) {
             iframe.setAttribute('sandbox', STRICT_SANDBOX_ATTR);
           } else {
             iframe.removeAttribute('sandbox');
@@ -6446,7 +6455,7 @@
         </div>
         <div class="relative aspect-video w-full bg-black">
           ${slot
-            ? `<iframe id="mvFrame-${idx}" data-hls-frame="${frameSrc.startsWith('/api/hls-player') ? '1' : '0'}" src="${escapeHtml(frameSrc)}" ${(!IS_SMART_TV_WEBVIEW && !frameSrc.startsWith('/api/hls-player')) ? `sandbox="${STRICT_SANDBOX_ATTR}"` : ''} class="w-full h-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen="true"></iframe>`
+            ? `<iframe id="mvFrame-${idx}" data-hls-frame="${frameSrc.startsWith('/api/hls-player') ? '1' : '0'}" src="${escapeHtml(frameSrc)}" ${((!IS_SMART_TV_WEBVIEW || IS_FUBU_TV_APK) && !frameSrc.startsWith('/api/hls-player')) ? `sandbox="${STRICT_SANDBOX_ATTR}"` : ''} class="w-full h-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen="true"></iframe>`
             : `<div class="w-full h-full flex items-center justify-center text-[#85858b] text-xs px-4 text-center">Select a channel above to start streaming</div>`}
         </div>
       </div>`;

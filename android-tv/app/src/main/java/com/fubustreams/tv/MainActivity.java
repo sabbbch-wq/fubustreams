@@ -1,10 +1,12 @@
 package com.fubustreams.tv;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Message;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -16,6 +18,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import java.io.ByteArrayInputStream;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -25,7 +28,7 @@ import java.util.Set;
 public class MainActivity extends Activity {
   private static final String APP_URL = "https://fubustreams.fubustreams.workers.dev/";
   private static final String TV_UA =
-    "Mozilla/5.0 (Linux; Android 13; GoogleTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    "Mozilla/5.0 (Linux; Android 13; GoogleTV; FubustreamsTV/23.3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
   private static final Set<String> AD_HOSTS = new HashSet<>(Arrays.asList(
     "doubleclick.net", "googlesyndication.com", "googleadservices.com", "googletagmanager.com",
@@ -42,14 +45,17 @@ public class MainActivity extends Activity {
     "melbet.com", "bet365.com", "bovada.lv", "pushwoosh.com", "onesignal.com",
     "tsyndicate.com", "realsrv.com", "syndication.realsrv.com", "magsrv.com",
     "betterbanner.org", "adserver.juicyads.com", "tpc.googlesyndication.com",
-    "cdn.jsdelivr.net.evil", "jads.co", "ero-advertising.com", "trafficstars.com",
-    "clickaine.com", "adtng.com", "adxpansion.com", "puhtml.com", "pussl3.com",
-    "wpadmngr.com", "d1v9u01k62k5x.cloudfront.net", "bidgear.com", "ezoic.net",
-    "mediavine.com", "adthrive.com", "sharethrough.com", "33across.com", "indexexchange.com"
+    "jads.co", "ero-advertising.com", "trafficstars.com", "clickaine.com", "adtng.com",
+    "adxpansion.com", "puhtml.com", "pussl3.com", "wpadmngr.com", "bidgear.com",
+    "ezoic.net", "mediavine.com", "adthrive.com", "sharethrough.com", "33across.com",
+    "indexexchange.com", "adskeeper.co.uk", "outbrainimg.com", "mgid.com", "dtscout.com",
+    "alwingulla.com", "glimtors.net", "ouphouch.com", "doodstream.com", "mixdrop.co",
+    "boun.ec", "cloudfront-ads.com", "adtrue.com", "popmyads.com", "propu.sh"
   ));
 
   private WebView webView;
   private FrameLayout rootLayout;
+  private ProgressBar loadingSpinner;
   private View customView;
   private WebChromeClient.CustomViewCallback customViewCallback;
   private WebChromeClient chromeClient;
@@ -62,7 +68,7 @@ public class MainActivity extends Activity {
     if (h.endsWith("fubustreams.workers.dev")) return false;
 
     String full = uri.toString().toLowerCase(Locale.US);
-    // Never block actual HLS/DASH media playlists or segments
+    // Never block actual HLS/DASH media playlists, segments, or app CDN assets
     if (full.contains(".m3u8") || full.contains(".mpd") || full.contains(".ts?") || full.endsWith(".ts") || full.contains(".m4s")) {
       return false;
     }
@@ -74,7 +80,7 @@ public class MainActivity extends Activity {
     String path = uri.getPath() != null ? uri.getPath().toLowerCase(Locale.US) : "";
     if (path.contains("popunder") || path.contains("popads") || path.contains("aclib")
       || path.contains("adserver") || path.contains("lolo_") || path.endsWith("/ads.js")
-      || path.endsWith("/ad.js") || path.contains("monetag")) {
+      || path.endsWith("/ad.js") || path.contains("monetag") || path.contains("pagead")) {
       return true;
     }
     return false;
@@ -95,10 +101,21 @@ public class MainActivity extends Activity {
 
     webView = new WebView(this);
     webView.setBackgroundColor(Color.parseColor("#0f0f10"));
+    webView.setFocusable(true);
+    webView.setFocusableInTouchMode(true);
     rootLayout.addView(webView, new FrameLayout.LayoutParams(
       FrameLayout.LayoutParams.MATCH_PARENT,
       FrameLayout.LayoutParams.MATCH_PARENT
     ));
+
+    loadingSpinner = new ProgressBar(this);
+    loadingSpinner.setIndeterminate(true);
+    FrameLayout.LayoutParams spParams = new FrameLayout.LayoutParams(
+      FrameLayout.LayoutParams.WRAP_CONTENT,
+      FrameLayout.LayoutParams.WRAP_CONTENT,
+      Gravity.CENTER
+    );
+    rootLayout.addView(loadingSpinner, spParams);
 
     CookieManager cm = CookieManager.getInstance();
     cm.setAcceptCookie(true);
@@ -112,6 +129,8 @@ public class MainActivity extends Activity {
     ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
     ws.setUseWideViewPort(true);
     ws.setLoadWithOverviewMode(true);
+    ws.setSupportZoom(false);
+    ws.setBuiltInZoomControls(false);
     ws.setSupportMultipleWindows(true);
     ws.setJavaScriptCanOpenWindowsAutomatically(false);
     ws.setUserAgentString(TV_UA);
@@ -137,7 +156,9 @@ public class MainActivity extends Activity {
 
       @Override
       public void onPageFinished(WebView view, String url) {
+        if (loadingSpinner != null) loadingSpinner.setVisibility(View.GONE);
         CookieManager.getInstance().flush();
+        view.requestFocus();
       }
     });
 
@@ -180,7 +201,22 @@ public class MainActivity extends Activity {
     webView.setWebChromeClient(chromeClient);
 
     enterImmersiveMode();
-    webView.loadUrl(APP_URL);
+    String launchUrl = APP_URL;
+    Intent intent = getIntent();
+    if (intent != null && intent.getData() != null) {
+      String host = intent.getData().getHost();
+      if (host != null && host.endsWith("fubustreams.workers.dev")) {
+        launchUrl = intent.getData().toString();
+      }
+    }
+    webView.loadUrl(launchUrl);
+    webView.requestFocus();
+  }
+
+  private void evalJs(String js) {
+    if (webView != null) {
+      webView.evaluateJavascript(js, null);
+    }
   }
 
   private void enterImmersiveMode() {
@@ -211,6 +247,27 @@ public class MainActivity extends Activity {
         webView.goBack();
         return true;
       }
+    } else if (keyCode == KeyEvent.KEYCODE_CHANNEL_UP) {
+      evalJs("window.nextChannel && window.nextChannel();");
+      return true;
+    } else if (keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+      evalJs("window.prevChannel && window.prevChannel();");
+      return true;
+    } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+      evalJs("(function(){var v=document.getElementById('hlsVideoPlayer');if(v&&!v.classList.contains('hidden')){v.paused?v.play():v.pause();}})();");
+      return true;
+    } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) {
+      evalJs("(function(){var v=document.getElementById('hlsVideoPlayer');if(v&&!v.classList.contains('hidden'))v.play();})();");
+      return true;
+    } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+      evalJs("(function(){var v=document.getElementById('hlsVideoPlayer');if(v&&!v.classList.contains('hidden'))v.pause();})();");
+      return true;
+    } else if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_GUIDE) {
+      evalJs("window.toggleMiniGuide && window.toggleMiniGuide();");
+      return true;
+    } else if (keyCode == KeyEvent.KEYCODE_INFO) {
+      evalJs("window.toggleStatsHud && window.toggleStatsHud();");
+      return true;
     }
     return super.onKeyDown(keyCode, event);
   }
