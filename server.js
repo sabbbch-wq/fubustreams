@@ -187,34 +187,40 @@ if (IS_CF_WORKER) {
   app.use(express.json({ limit: '1mb' }));
 }
 
-// Generous multi-user rate limiters (protects shared friends & family endpoints from loops/abuse)
+// Generous multi-user rate limiters (protects shared friends & family endpoints from loops/abuse; CF-Connecting-IP aware)
+const clientIpKey = (req) => String(req.headers['cf-connecting-ip'] || req.ip || 'unknown').split(',')[0].trim();
 const syncLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 60,
+  keyGenerator: clientIpKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false
 });
 const castLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 180,
+  keyGenerator: clientIpKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false
 });
 const proxyLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 600,
+  keyGenerator: clientIpKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false
 });
 const apiReadLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 180,
+  keyGenerator: clientIpKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false
 });
 const healthReportLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 120,
+  keyGenerator: clientIpKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false
 });
@@ -227,12 +233,15 @@ app.use('/api/clean-hls', proxyLimiter);
 app.use('/api/stream-frame', apiReadLimiter);
 app.use('/api/search-shows', apiReadLimiter);
 app.use('/api/catalog/more', apiReadLimiter);
+app.use('/api/vod-links', apiReadLimiter);
+app.use('/api/episodes', apiReadLimiter);
 app.use('/api/epg', apiReadLimiter);
 app.use('/api/stream-health', healthReportLimiter);
 
 const authRedeemLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
+  keyGenerator: clientIpKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many invite code attempts. Try again in 15 minutes.' }
@@ -242,6 +251,7 @@ app.use('/api/auth/redeem', authRedeemLimiter);
 const cloudReadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 25,
+  keyGenerator: clientIpKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many Cloud PIN lookups. Try again in 15 minutes.' }
@@ -3185,7 +3195,7 @@ async function syncFamelackHls() {
       const r = await fetch(url, { signal: controller.signal });
       clearTimeout(timer);
       if (!r.ok) return;
-      const text = await r.text();
+      const text = await readBoundedText(r, 4 * 1024 * 1024);
       const lines = text.split('\n');
       let currentTitle = '';
       let rawTitle = '';
@@ -3233,7 +3243,7 @@ async function fetchFromActiveMirror(endpoint) {
       });
       clearTimeout(timer);
       if (res.ok) {
-        const text = await res.text();
+        const text = await readBoundedText(res, 2 * 1024 * 1024);
         if (text.length > 10000) {
           liveDirectoryCache.activeDomain = domain;
           return { text, domain };
@@ -5642,7 +5652,8 @@ function isExplicitOwner(req) {
   const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
   if (session?.role === 'owner') return true;
   const headerKey = String(req.headers['x-admin-key'] || '').trim();
-  return Boolean(ADMIN_KEY && headerKey && timingSafeStrEqual(headerKey, ADMIN_KEY));
+  const activeAdminKey = getAdminKey();
+  return Boolean(activeAdminKey && headerKey && timingSafeStrEqual(headerKey, activeAdminKey));
 }
 
 // Multi-User 6-Digit Cloud Sync PIN API (Protected with writeToken / session ownership)
@@ -5674,7 +5685,7 @@ app.post('/api/cloud-sync', async (req, res) => {
   } else {
     for (let attempt = 0; attempt < 8; attempt++) {
       const candidate = String(crypto.randomInt(100000, 1000000));
-      if (!memKvStore.has(`sync-${candidate}`)) {
+      if (!memKvStore.has(`sync-${candidate}`) && !(await kvGet(`sync-${candidate}`))) {
         cleanPin = candidate;
         break;
       }
@@ -5713,7 +5724,7 @@ app.get('/api/cloud-sync/:pin', cloudReadLimiter, async (req, res) => {
     return res.status(404).json({ error: 'No cloud profile found for that 6-digit PIN' });
   }
   // When Private Beta Gate is enabled, prevent other testers from enumerating and reading someone else's profile/M3U URLs
-  if (ACCESS_GATE_ENABLED && record.ownerCode) {
+  if (isAccessGateEnabled() && record.ownerCode) {
     const callerOwner = req.fubuAuth?.valid ? String(req.fubuAuth.code || '') : '';
     const providedToken = String(req.query.token || req.headers['x-fubu-write-token'] || '').trim();
     const tokenMatches = Boolean(record.writeToken && providedToken && timingSafeStrEqual(providedToken, record.writeToken));
@@ -5742,7 +5753,7 @@ function isTvRoomAuthorized(req, room, providedToken = '') {
   const callerOwner = req.fubuAuth?.valid ? String(req.fubuAuth.code || '') : '';
   if (callerOwner && room.ownerCode && callerOwner === room.ownerCode) return true;
   // Legacy room without roomToken in unlocked local dev
-  if (!ACCESS_GATE_ENABLED && !room.roomToken) return true;
+  if (!isAccessGateEnabled() && !room.roomToken) return true;
   return false;
 }
 

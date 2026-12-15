@@ -117,6 +117,10 @@
       scroll-margin: 96px;
     }
     [tabindex="0"]:focus-visible,
+    :focus-visible {
+      outline: 2px solid rgba(76, 195, 138, 0.85);
+      outline-offset: 2px;
+    }
     #playerSection button:focus-visible,
     #playerSection select:focus-visible,
     #serverLinksContainer button:focus-visible,
@@ -252,20 +256,20 @@
         </button>
 
         <div id="profileMenu" class="hidden absolute right-0 top-11 w-64 bg-[#19191b] border border-white/[0.10] rounded-xl shadow-2xl p-2 z-50 text-xs space-y-1">
-          <div class="px-3 h-9 flex items-center justify-between rounded-lg hover:bg-[#232325] cursor-pointer" onclick="toggleSpoilerMode()">
+          <button type="button" class="w-full px-3 h-9 flex items-center justify-between rounded-lg hover:bg-[#232325] cursor-pointer" onclick="toggleSpoilerMode()">
             <span class="font-medium text-[#ededed] flex items-center gap-2.5">
               <svg class="ui-icon text-[#85858b]" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
               <span>Spoiler mode</span>
             </span>
             <span id="spoilerTogglePill" class="px-2 py-0.5 rounded-md font-mono text-[11px] bg-[#232325] text-[#85858b]">Off</span>
-          </div>
-          <div class="px-3 h-9 flex items-center justify-between rounded-lg hover:bg-[#232325] cursor-pointer" onclick="togglePopupShield()">
+          </button>
+          <button type="button" class="w-full px-3 h-9 flex items-center justify-between rounded-lg hover:bg-[#232325] cursor-pointer" onclick="togglePopupShield()">
             <span class="font-medium text-[#ededed] flex items-center gap-2.5">
               <svg class="ui-icon text-[#85858b]" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
               <span>Popup shield</span>
             </span>
             <span id="shieldMenuPill" class="px-2 py-0.5 rounded-md font-mono text-[11px] bg-[#4cc38a]/15 text-[#4cc38a]">On</span>
-          </div>
+          </button>
           <hr class="border-white/[0.08] my-1" />
           <button onclick="switchView('continue'); toggleProfileMenu(false)" class="w-full text-left px-3 h-9 rounded-lg hover:bg-[#232325] text-[#ededed] font-medium flex items-center justify-between">
             <span class="flex items-center gap-2.5"><svg class="ui-icon text-[#85858b]" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Continue watching</span></span>
@@ -946,8 +950,9 @@
       showToast('TV Receiver stopped');
     }
 
+    let tvPollErrorCount = 0;
     async function pollTvRoom() {
-      if (!state.tvReceiverActive || !state.tvReceiverCode) return;
+      if (document.hidden || !state.tvReceiverActive || !state.tvReceiverCode) return;
       try {
         const tokenQs = state.tvReceiverToken ? `&token=${encodeURIComponent(state.tvReceiverToken)}` : '';
         const r = await fetch(`/api/tv-pair/${state.tvReceiverCode}/poll?since=${state.tvReceiverSeq}${tokenQs}`);
@@ -956,7 +961,11 @@
           showToast('TV Pairing room expired — generate a new code when ready', 3800);
           return;
         }
-        if (!r.ok) return;
+        if (!r.ok) {
+          if (++tvPollErrorCount >= 5) stopTvReceiverMode();
+          return;
+        }
+        tvPollErrorCount = 0;
         const d = await r.json();
         if (d.expired) {
           clearInterval(tvPollTimer);
@@ -2529,6 +2538,16 @@
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
       const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
+
+      // Keyboard activation (Enter / Space) for custom [role="button"][tabindex="0"] cards
+      if ((e.key === 'Enter' || e.key === ' ') && !isTyping) {
+        const activeBtn = document.activeElement?.closest?.('[role="button"][tabindex="0"]');
+        if (activeBtn && activeBtn === document.activeElement) {
+          e.preventDefault();
+          activeBtn.click();
+          return;
+        }
+      }
 
       // Cmd+K / Ctrl+K Smart Global Command Palette (works anywhere)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -5113,7 +5132,7 @@
                     ${matchedSports.map(ev => {
                       const spIdx = state.sports.findIndex(x =>x.id === ev.id);
                       return `
-                      <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-3.5 rounded-xl bg-[#19191b] border ${ev.isLive ? 'border-white/[0.08]' : 'border-white/10'} hover:border-white/[0.08] transition flex items-center justify-between gap-3">
+                      <div tabindex="0" role="button" onclick="playSportsByIndex(${spIdx})" class="cursor-pointer p-3.5 rounded-xl bg-[#19191b] border ${ev.isLive ? 'border-white/[0.08]' : 'border-white/10'} hover:border-white/[0.08] transition flex items-center justify-between gap-3">
                         <div class="min-w-0">
                           <div class="text-[10px] font-medium text-[#a1a1a6] ">${escapeHtml(ev.sport || '')} • ${escapeHtml(ev.network || 'LIVE')}</div>
                           <div class="font-medium text-sm text-white truncate">${escapeHtml(ev.title || '')}</div>
@@ -5236,7 +5255,7 @@
                       const thumbFallback = episodeThumbSvg(ep.name, ep.season, ep.number);
                       const safeThumb = safeImgSrc(ep.image) || safeImgSrc(item.backdrop) || safeImgSrc(item.poster) || thumbFallback;
                       return `
-                      <div tabindex="0" data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1})"
+                      <div tabindex="0" role="button" data-item-id="${safeItemId}" onclick="playVodById(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1})"
                         class="rounded-xl overflow-hidden bg-[#19191b] border ${isEpWatched ? 'border-emerald-500/40' : 'border-white/10'} hover:border-white/[0.08] transition cursor-pointer group flex flex-col">
                         <div class="aspect-video relative bg-[#232325] overflow-hidden">
                           <img src="${escapeHtml(safeThumb)}" onerror="this.onerror=null;this.src='${thumbFallback.replace(/'/g, '%27')}'" alt="${escapeHtml(ep.name || '')}" class="w-full h-full object-cover group- transition ${state.spoilerMode ? 'spoiler-blur' : ''}" loading="lazy" />
@@ -5338,7 +5357,7 @@
               ${visibleList.map(item => {
                 const itemId = registerItem(item);
                 return state.displayMode === 'grid' ? renderMediaCard(item) : `
-                <div tabindex="0" data-item-id="${escapeHtml(itemId)}" onclick="openDetailsById(this.dataset.itemId)" class="cursor-pointer p-3 rounded-xl bg-[#19191b] border border-white/10 hover:border-white/[0.08] flex items-center justify-between gap-4">
+                <div tabindex="0" role="button" data-item-id="${escapeHtml(itemId)}" onclick="openDetailsById(this.dataset.itemId)" class="cursor-pointer p-3 rounded-xl bg-[#19191b] border border-white/10 hover:border-white/[0.08] flex items-center justify-between gap-4">
                   <div class="flex items-center gap-3">
                     <div class="w-12 h-16 rounded overflow-hidden shrink-0">${posterImg(item)}</div>
                     <div>
@@ -5551,7 +5570,7 @@
           const leagueShort = formatSportLabel(ev.sport);
           const tipOffStr = formatTipOffClock(ev);
           return `
-          <div tabindex="0" onclick="playSportsByIndex(${spIdx})" class="sports-matchup-card cursor-pointer rounded-2xl overflow-hidden bg-[#19191b] border ${isFavTeam ? 'border-white/30' : 'border-white/[0.08]'} hover:border-white/25 flex flex-col justify-between transition">
+          <div tabindex="0" role="button" onclick="playSportsByIndex(${spIdx})" class="sports-matchup-card cursor-pointer rounded-2xl overflow-hidden bg-[#19191b] border ${isFavTeam ? 'border-white/30' : 'border-white/[0.08]'} hover:border-white/25 flex flex-col justify-between transition">
             <!-- DIAGONAL SPLIT-COLOR TEAM MATCHUP STAGE -->
             <div class="relative h-36 sm:h-40 w-full overflow-hidden select-none" style="background: linear-gradient(135deg, ${awayCol} 0%, #0f1014 100%);">
               <div class="absolute inset-0 matchup-split-right" style="background: linear-gradient(135deg, ${homeCol} 0%, #0f1014 100%);"></div>
@@ -5642,7 +5661,7 @@
           const awayWon = Number(ev.awayScore) > Number(ev.homeScore);
           const homeWon = Number(ev.homeScore) > Number(ev.awayScore);
           return `
-          <div tabindex="0" onclick="openSportsReplayModal(${spIdx})" class="sports-matchup-card cursor-pointer rounded-2xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 overflow-hidden flex flex-col justify-between">
+          <div tabindex="0" role="button" onclick="openSportsReplayModal(${spIdx})" class="sports-matchup-card cursor-pointer rounded-2xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 overflow-hidden flex flex-col justify-between">
             <div class="p-4 sm:p-5 bg-[#151517] border-b border-white/[0.06] flex items-center justify-between gap-2">
               <div class="flex flex-col items-center text-center w-[30%] min-w-0">
                 <div class="w-14 h-14 rounded-2xl bg-[#202024] border border-white/[0.08] flex items-center justify-center p-2 mb-2">
@@ -5893,7 +5912,7 @@
                   class="shrink-0 w-60 sm:w-64 text-left p-3.5 rounded-xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 flex flex-col justify-between gap-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <span class="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#a1a1a6] truncate">${card.isLive ? '<span class="on-air-dot"></span>' : ''}<span>${card.badge}</span></span>
-                    ${card.logo ? `<img src="${card.logo}" onerror="this.style.display='none'" class="h-4 w-9 object-contain shrink-0" />` : '<span class="text-[11px] font-mono text-[#85858b]">Tune</span>'}
+                    ${card.logo ? `<img src="${card.logo}" alt="${escapeHtml(card.title || '')}" onerror="this.style.display='none'" class="h-4 w-9 object-contain shrink-0" />` : '<span class="text-[11px] font-mono text-[#85858b]">Tune</span>'}
                   </div>
                   <div class="min-w-0">
                     <div class="text-sm font-medium text-[#ededed] truncate">${card.title}</div>
@@ -5970,7 +5989,7 @@
               return top10List.map((item, idx) => {
                 const itemId = registerItem(item);
                 return `
-              <div tabindex="0" class="rank-card shrink-0 flex items-end gap-1.5 cursor-pointer group" data-item-id="${escapeHtml(itemId)}" onclick="openDetailsById(this.dataset.itemId)">
+              <div tabindex="0" role="button" class="rank-card shrink-0 flex items-end gap-1.5 cursor-pointer group" data-item-id="${escapeHtml(itemId)}" onclick="openDetailsById(this.dataset.itemId)">
                 <span class="rank-number select-none leading-none pb-1">${idx + 1}</span>
                 <div class="w-32 sm:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-[#19191b] border border-white/[0.08] group-hover:border-white/25 relative">
                   ${posterImg(item)}
@@ -6589,7 +6608,7 @@
             const safeName = escapeHtml(ch.name || '');
             const safeSub = epg ? `On Now: ${escapeHtml(epg.now || '')}` : `${escapeHtml(ch.category || '')} • CH ${escapeHtml(String(ch.id || ''))}`;
             return `
-            <div onclick="searchDropdown.classList.add('hidden'); playChannelByIndex(${idx})"
+            <div tabindex="0" role="button" onclick="searchDropdown.classList.add('hidden'); playChannelByIndex(${idx})"
               class="p-2.5 hover:bg-[#232325] cursor-pointer flex items-center gap-3 border-b border-white/5">
               ${safeLogo ? `<img src="${escapeHtml(safeLogo)}" onerror="this.style.display='none'" alt="${safeName}" class="w-10 h-6 object-contain shrink-0" />` : ''}
               <div class="min-w-0 flex-1">
@@ -6605,7 +6624,7 @@
           html += matchedSports.slice(0, 3).map(ev => {
             const idx = state.sports.indexOf(ev);
             return `
-            <div onclick="searchDropdown.classList.add('hidden'); playSportsByIndex(${idx})"
+            <div tabindex="0" role="button" onclick="searchDropdown.classList.add('hidden'); playSportsByIndex(${idx})"
               class="p-2.5 hover:bg-[#232325] cursor-pointer flex items-center justify-between gap-2 border-b border-white/5">
               <div class="min-w-0 flex-1">
                 <div class="text-xs font-medium text-white truncate">${escapeHtml(ev.title || '')}</div>
@@ -6620,7 +6639,7 @@
           html += allVod.slice(0, 5).map(item => {
             const itemId = registerItem(item);
             return `
-            <div onclick="searchDropdown.classList.add('hidden'); openDetailsById('${escapeHtml(itemId)}')"
+            <div tabindex="0" role="button" onclick="searchDropdown.classList.add('hidden'); openDetailsById('${escapeHtml(itemId)}')"
               class="p-2.5 hover:bg-[#232325] cursor-pointer flex items-center gap-3 border-b border-white/5">
               <div class="w-9 h-12 rounded overflow-hidden shrink-0 bg-[#232325]">${posterImg(item)}</div>
               <div class="min-w-0 flex-1">
