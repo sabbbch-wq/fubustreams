@@ -524,7 +524,7 @@
               </select>
               <button id="speedBtn" onclick="cyclePlaybackRate()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Playback speed">1x</button>
               <button id="sleepTimerBtn" onclick="cycleSleepTimer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Sleep timer">Sleep</button>
-              <button id="subsBtn" onclick="toggleSubtitlesPopover()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Subtitles (Wyzie)">CC</button>
+              <button id="subsBtn" onclick="toggleSubtitlesPopover()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Subtitles">CC</button>
               <button id="statsHudBtn" onclick="toggleStatsHud()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Stream stats (I)">Stats</button>
               <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Fit</button>
               <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium inline-flex items-center">Direct tab</a>
@@ -533,7 +533,7 @@
           <!-- WYZIE SUBTITLES POPOVER -->
           <div id="subsPopover" class="hidden mt-3 p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-medium text-[#ededed]">Subtitles (Wyzie)</span>
+              <span class="font-medium text-[#ededed]">Subtitles</span>
               <button type="button" onclick="toggleSubtitlesPopover(false)" class="text-[#85858b] hover:text-[#ededed] text-[11px]">Close</button>
             </div>
             <div id="subsList" class="flex flex-wrap gap-1.5 text-[11px] text-[#85858b]">Loading subtitles…</div>
@@ -7151,7 +7151,7 @@
       if (!open || !state.currentStream || state.currentStream.kind !== 'vod') return;
 
       const cur = state.currentStream;
-      listEl.textContent = 'Searching Wyzie subtitles…';
+      listEl.textContent = 'Searching subtitles…';
       try {
         const qs = new URLSearchParams({
           tmdbId: cur.tmdbId || '',

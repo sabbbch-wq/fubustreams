@@ -5185,48 +5185,52 @@ app.get('/api/vod-links', async (req, res) => {
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
 });
 
-// Free Open-Source Subtitles Lookup (Wyzie Subs pattern from Streambert, cached 30m)
+// Free Keyless Subtitles Lookup (OpenSubtitles v3 Stremio API, cached 30m)
 const subtitleCache = new LRUCache({ max: 200, ttl: 30 * 60 * 1000 });
+const SUB_LANG_LABELS = { eng: 'English', en: 'English', fre: 'French', fra: 'French', fr: 'French', spa: 'Spanish', es: 'Spanish', por: 'Portuguese', pt: 'Portuguese', ger: 'German', deu: 'German', de: 'German', ita: 'Italian', it: 'Italian', ara: 'Arabic', ar: 'Arabic' };
 app.get('/api/subtitles', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=300, s-maxage=900, stale-while-revalidate=1800', 300);
-  const tmdbId = /^\d+$/.test(String(req.query.tmdbId || '')) ? String(req.query.tmdbId) : '';
   const imdbId = /^tt\d+$/i.test(String(req.query.imdbId || '')) ? String(req.query.imdbId) : '';
-  const lookupId = imdbId || tmdbId;
-  if (!lookupId) return res.json({ subtitles: [] });
+  if (!imdbId) return res.json({ subtitles: [] });
 
   const season = /^\d+$/.test(String(req.query.season || '')) ? String(req.query.season) : '';
   const episode = /^\d+$/.test(String(req.query.episode || '')) ? String(req.query.episode) : '';
-  const lang = String(req.query.lang || 'en,fr,es').replace(/[^a-zA-Z,-]/g, '').slice(0, 24) || 'en';
-  const cacheKey = `${lookupId}:${season}:${episode}:${lang}`;
+  const isTv = Boolean(season && episode);
+  const cacheKey = `${imdbId}:${season}:${episode}`;
   const cached = subtitleCache.get(cacheKey);
   if (cached) return res.json({ subtitles: cached });
 
   try {
-    const qs = new URLSearchParams({ id: lookupId, language: lang });
-    if (season && episode) {
-      qs.set('season', season);
-      qs.set('episode', episode);
-    }
-    const r = await extractors.safeFetch(`https://sub.wyzie.ru/search?${qs.toString()}`, {
+    const endpoint = isTv
+      ? `https://opensubtitles-v3.strem.io/subtitles/series/${encodeURIComponent(imdbId)}:${season}:${episode}.json`
+      : `https://opensubtitles-v3.strem.io/subtitles/movie/${encodeURIComponent(imdbId)}.json`;
+    const r = await extractors.safeFetch(endpoint, {
       headers: { 'User-Agent': extractors.DEFAULT_UA, 'Accept': 'application/json' },
       timeoutMs: 5000,
       maxRedirects: 2,
       isBlockedPrivateHost
     });
     if (!r.ok) return res.json({ subtitles: [] });
-    const raw = JSON.parse(await readBoundedText(r, 512 * 1024));
-    const list = (Array.isArray(raw) ? raw : [])
-      .filter(s => s?.url && /^https?:\/\//i.test(s.url))
-      .slice(0, 16)
-      .map((s, idx) => ({
-        id: String(s.id || idx),
-        language: String(s.language || 'en'),
-        label: String(s.display || s.language || 'Subtitle'),
-        format: String(s.format || 'srt').toLowerCase(),
-        isHearingImpaired: Boolean(s.isHearingImpaired),
+    const raw = JSON.parse(await readBoundedText(r, 1024 * 1024));
+    const preferred = new Set(['eng', 'en', 'fre', 'fra', 'fr', 'spa', 'es', 'por', 'pt', 'ger', 'deu', 'de', 'ita', 'it', 'ara', 'ar']);
+    const seenLang = {};
+    const list = [];
+    for (const s of Array.isArray(raw?.subtitles) ? raw.subtitles : []) {
+      const code = String(s?.lang || '').toLowerCase();
+      if (!s?.url || !/^https?:\/\//i.test(s.url) || !preferred.has(code)) continue;
+      const langName = SUB_LANG_LABELS[code] || code.toUpperCase();
+      seenLang[langName] = (seenLang[langName] || 0) + 1;
+      if (seenLang[langName] > 3) continue;
+      list.push({
+        id: String(s.id || list.length),
+        language: code,
+        label: `${langName}${seenLang[langName] > 1 ? ` #${seenLang[langName]}` : ''}`,
+        format: 'srt',
         url: String(s.url),
-        source: 'Wyzie'
-      }));
+        source: 'OpenSubtitles'
+      });
+      if (list.length >= 15) break;
+    }
     subtitleCache.set(cacheKey, list);
     res.json({ subtitles: list });
   } catch (_) {
