@@ -3468,8 +3468,8 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
       health: { status: 'ready', latencyMs: null }
     });
   }
-  const cdnHit = resolveCdnLiveMatchForChannel(channelObj.slug, cdnDir);
-  if (cdnHit && !process.env.VERCEL && !process.env.RENDER) {
+  const cdnHit = (!IS_CF_WORKER && !process.env.VERCEL && !process.env.RENDER) ? resolveCdnLiveMatchForChannel(channelObj.slug, cdnDir) : null;
+  if (cdnHit) {
     const cleanUrl = `/api/clean-hls?p=cdn&n=${encodeURIComponent(cdnHit.name)}&c=${encodeURIComponent(cdnHit.code || '')}`;
     links.push({
       label: `${channelObj.name} Clean HD (Direct HLS)`,
@@ -4178,8 +4178,8 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
         gameSpecific: true
       });
     }
-    const cdnCh = resolveCdnLiveMatchForChannel(targetCh.slug, cdnDir);
-    if (cdnCh && !process.env.VERCEL && !process.env.RENDER) {
+    const cdnCh = (!IS_CF_WORKER && !process.env.VERCEL && !process.env.RENDER) ? resolveCdnLiveMatchForChannel(targetCh.slug, cdnDir) : null;
+    if (cdnCh) {
       const cleanUrl = `/api/clean-hls?p=cdn&n=${encodeURIComponent(cdnCh.name)}&c=${encodeURIComponent(cdnCh.code || '')}`;
       pushLink({
         label: `${targetCh.name} Clean HD (Direct HLS)`,
