@@ -2035,7 +2035,7 @@ const AD_TRACKER_DOMAINS = [
   'partner.googleadservices.com', 'tpc.googlesyndication.com', 'googletagmanager.com',
   'effectivegatecpm.com', 'onclicka.com', 'xstats.st', 'betteradsystem.com',
   'pubfuture.com', 'tsyndicate.net', 'dolohen.com', 'wpadmngr.com', 'jads.co', 'a-ads.com',
-  'reportswop.net', 'palledanswer.com', 'propu.sh', 'alwingulla.com', 'glimtors.net', 'ouphouch.com'
+  'palledanswer.com', 'propu.sh', 'alwingulla.com', 'glimtors.net', 'ouphouch.com'
 ];
 
 const AD_DOMAIN_REGEX = new RegExp(
@@ -2136,8 +2136,16 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
     return match;
   });
 
-  // 3. Strip hidden/ad iframes and ad preconnect/preload links pointing to known ad networks
-  html = html.replace(/<iframe\b[^>]*\bsrc=["']([^"']+)["'][^>]*>[\s\S]*?<\/iframe>/gi, (match, src) => {
+  // 3. Strip hidden/ad iframes (NEVER strip the primary 100% video player iframe like #thatframe)
+  html = html.replace(/<iframe\b([^>]*)\bsrc=["']([^"']+)["']([^>]*)>[\s\S]*?<\/iframe>/gi, (match, pre, src, post) => {
+    const attrs = `${pre} ${post}`;
+    if (/id=["']thatframe["']|width=["']100%["']/i.test(attrs)) {
+      // Sandbox inner player iframe to block popups/top-redirects inside the scrubbed frame
+      if (!/\bsandbox=/i.test(attrs)) {
+        return `<iframe${pre}src="${src}" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"${post}></iframe>`;
+      }
+      return match;
+    }
     if (isAdTrackerUrl(src, srcOrigin)) {
       strippedCount++;
       return '';
@@ -5253,9 +5261,6 @@ app.get('/api/vod-links', async (req, res) => {
           { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VidFast Mirror', url: `https://vidfast.vc/tv/${cleanTmdb}/${s}/${e}?autoPlay=true&theme=4cc38a`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'HD' },
-          { label: 'VidLove HD', url: `https://player.vidlove.cc/embed/tv/${cleanTmdb}/${s}/${e}?autoplay=true&primarycolor=4cc38a`, sandboxSafe: false, sourceType: 'embed', tag: 'HD' },
-          { label: 'VidRift HD', url: `https://embed.vidrift.net/embed/tv/${cleanTmdb}/${s}/${e}?title=true&hide=next,episodes,cast`, sandboxSafe: false, sourceType: 'embed', tag: 'Anime+' },
-          { label: 'VidNest HD', url: `https://vidnest.fun/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed', tag: 'Anime+' },
           { label: 'Frembed FR', url: `https://frembed.uno/embed/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed', tag: 'FR' },
           { label: 'VSEmbed HD', url: `https://vsembed.su/embed/tv/${cleanTmdb}/${s}/${e}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
@@ -5283,9 +5288,6 @@ app.get('/api/vod-links', async (req, res) => {
           { label: 'VidFast Pro', url: `https://vidfast.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VidFast Mirror', url: `https://vidfast.vc/movie/${cleanTmdb}?autoPlay=true&theme=4cc38a`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'HD' },
-          { label: 'VidLove HD', url: `https://player.vidlove.cc/embed/movie/${cleanTmdb}?autoplay=true&primarycolor=4cc38a`, sandboxSafe: false, sourceType: 'embed', tag: 'HD' },
-          { label: 'VidRift HD', url: `https://embed.vidrift.net/embed/movie/${cleanTmdb}?title=true&hide=next,episodes,cast`, sandboxSafe: false, sourceType: 'embed', tag: 'Anime+' },
-          { label: 'VidNest HD', url: `https://vidnest.fun/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed', tag: 'Anime+' },
           { label: 'Frembed FR', url: `https://frembed.uno/embed/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed', tag: 'FR' },
           { label: 'VSEmbed HD', url: `https://vsembed.su/embed/movie/${cleanTmdb}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
