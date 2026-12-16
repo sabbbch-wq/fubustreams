@@ -2034,7 +2034,8 @@ const AD_TRACKER_DOMAINS = [
   'moatads.com', 'adsafeprotected.com', 'amazon-adsystem.com', 'pagead2.googlesyndication.com',
   'partner.googleadservices.com', 'tpc.googlesyndication.com', 'googletagmanager.com',
   'effectivegatecpm.com', 'onclicka.com', 'xstats.st', 'betteradsystem.com',
-  'pubfuture.com', 'tsyndicate.net', 'dolohen.com', 'wpadmngr.com', 'jads.co', 'a-ads.com'
+  'pubfuture.com', 'tsyndicate.net', 'dolohen.com', 'wpadmngr.com', 'jads.co', 'a-ads.com',
+  'reportswop.net', 'palledanswer.com', 'propu.sh', 'alwingulla.com', 'glimtors.net', 'ouphouch.com'
 ];
 
 const AD_DOMAIN_REGEX = new RegExp(
@@ -2240,6 +2241,31 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
     var f = e.target;
     if (f && (f.target === '_blank' || isAd(f.action))) { e.preventDefault(); e.stopImmediatePropagation(); notifyBlocked(); }
   }, true);
+  try {
+    var origCreateEl = document.createElement.bind(document);
+    document.createElement = function(tag){
+      var el = origCreateEl(tag);
+      var t = String(tag || '').toLowerCase();
+      if (t === 'script' || t === 'iframe') {
+        var origSetAttr = el.setAttribute.bind(el);
+        el.setAttribute = function(k, v){
+          if (String(k).toLowerCase() === 'src' && isAd(v)) { notifyBlocked(); return; }
+          return origSetAttr(k, v);
+        };
+        try {
+          var desc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'src');
+          if (desc && desc.set) {
+            Object.defineProperty(el, 'src', {
+              configurable: true,
+              get: function(){ return desc.get ? desc.get.call(el) : ''; },
+              set: function(v){ if (isAd(v)) { notifyBlocked(); return; } desc.set.call(el, v); }
+            });
+          }
+        } catch(_) {}
+      }
+      return el;
+    };
+  } catch(_) {}
   function neutralizeOverlays(){
     try {
       var els = document.querySelectorAll('div, a, ins');
@@ -3501,6 +3527,14 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
         fallbackDomains: [dlCastPlayer, dlStreamPlayer, dlWatchPrimary]
       },
       {
+        label: 'Ad-Scrubbed Frame',
+        url: `/api/stream-frame?url=${encodeURIComponent(dlCastPlayer)}`,
+        iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlCastPlayer)}`,
+        directUrl: dlCastPlayer,
+        isProxy: true,
+        sourceType: 'scrubbed'
+      },
+      {
         label: `${channelObj.name || 'Live'} Backup Player`,
         url: dlStreamPlayer,
         iframeUrl: dlStreamPlayer,
@@ -3508,14 +3542,6 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
         domainGroup: 'daddylive',
         sourceType: 'embed',
         fallbackDomains: [dlStreamPlayer, dlWatchPrimary]
-      },
-      {
-        label: 'Ad-Scrubbed Frame',
-        url: `/api/stream-frame?url=${encodeURIComponent(dlCastPlayer)}`,
-        iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlCastPlayer)}`,
-        directUrl: dlCastPlayer,
-        isProxy: true,
-        sourceType: 'scrubbed'
       },
       {
         label: `${new URL(primaryMirror).hostname} All Servers`,

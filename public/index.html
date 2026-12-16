@@ -4014,7 +4014,7 @@
       if (!keepSandboxChoice) {
         // Desktop/Mobile Live TV & Sports enforce Strict Kernel Sandbox by default;
         // VOD embeds & Smart TV Android WebView browsers (TV Bro, BrowseHere, WebView) open without restrictive sandbox so embedded players boot reliably
-        const defaultDirect = (IS_SMART_TV_WEBVIEW && !IS_FUBU_TV_APK) || (cur.kind === 'vod' && !linkObj.isHls && !linkObj.isProxy);
+        const defaultDirect = (IS_SMART_TV_WEBVIEW && !IS_FUBU_TV_APK) || (cur.kind === 'vod' && !linkObj.isHls && !linkObj.isProxy && !linkObj.sandboxSafe);
         state.shieldTier = defaultDirect ? 'direct' : 'strict';
         state.strictSandbox = state.shieldTier === 'strict';
       }
