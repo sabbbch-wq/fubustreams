@@ -711,7 +711,7 @@ app.get('/api/admin/invites', requireAdmin, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const store = await loadInviteStore(true);
   const invites = Object.values(store.codes || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  res.json({ ok: true, gateEnabled: ACCESS_GATE_ENABLED, count: invites.length, invites });
+  res.json({ ok: true, gateEnabled: isAccessGateEnabled(), count: invites.length, invites });
 });
 
 app.post('/api/admin/invites/create', requireAdmin, async (req, res) => {
@@ -3888,6 +3888,11 @@ app.post('/api/parse-m3u', async (req, res) => {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36' }
       });
       if (!upstream.ok) return res.status(502).json({ error: `Upstream returned HTTP ${upstream.status}` });
+      const ct = String(upstream.headers.get('content-type') || '').toLowerCase();
+      if (/^(image|video|audio)\/|application\/(pdf|zip|octet-stream|x-msdownload)/i.test(ct)) {
+        try { await upstream.body?.cancel(); } catch (_) {}
+        return res.status(400).json({ error: 'Unsupported binary file type — expected M3U/M3U8 text playlist' });
+      }
       rawText = await readBoundedText(upstream, 5 * 1024 * 1024);
 
       // If the URL itself is a direct HLS media playlist (.m3u8 with #EXT-X-TARGETDURATION / #EXT-X-STREAM-INF), return it as 1 playable custom channel!
