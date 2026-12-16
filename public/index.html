@@ -321,7 +321,7 @@
       <nav id="drawerNavList" class="space-y-1 text-sm font-medium"></nav>
     </div>
     <div class="p-3 rounded-xl bg-[#19191b] border border-white/[0.08] text-xs text-[#85858b] space-y-1">
-      <div class="font-medium text-[#ededed] font-mono">Fubustreams v24.0</div>
+      <div class="font-medium text-[#ededed] font-mono">Fubustreams v24.2</div>
       <div>150 live channels, sports &amp; on-demand</div>
     </div>
   </aside>
@@ -512,7 +512,7 @@
               <button id="skipIntroBtn" onclick="skipIntro85()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] hover:bg-[#232325] font-medium" title="Skip intro (+85s)">Skip intro</button>
               <button id="autoNextPillBtn" onclick="toggleAutoPlayNext(); updateAutoNextPill();" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium" title="Auto-play next episode">Auto-next: On</button>
               <button id="quickNextEpBtn" onclick="playNextEpisodeNow()" class="hidden px-2.5 h-7 rounded-md btn-primary font-medium" title="Next episode">Next episode</button>
-              <button id="upNextCountdownBtn" onclick="startNextEpisodeCountdown(10)" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] font-medium" title="Preview up next (N)">Up next</button>
+              <button id="upNextCountdownBtn" onclick="startNextEpisodeCountdown(5)" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] font-medium" title="Preview up next (N)">Up next</button>
               <button id="chPrevBtn" onclick="prevChannel()" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Previous channel ([)">CH -</button>
               <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Next channel (])">CH +</button>
               <button id="minimizePlayerBtn" onclick="minimizePlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Minimize player">Mini</button>
@@ -2053,7 +2053,7 @@
       document.getElementById('nextEpCountdownOverlay')?.classList.add('hidden');
     }
 
-    function startNextEpisodeCountdown(seconds = 10) {
+    function startNextEpisodeCountdown(seconds = 5) {
       const next = getNextEpisodeInfo();
       if (!next) {
         showToast('You reached the latest available episode');
