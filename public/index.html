@@ -1962,10 +1962,10 @@
         }
         const remSec = vodTotalSec - vodElapsedSec;
         if (vodElapsedSec % 30 === 0) updateAutoNextPill();
-        if (remSec <= 10 && !vodCountdownTriggered && state.autoPlayNext) {
+        if (remSec <= 5 && !vodCountdownTriggered && state.autoPlayNext) {
           vodCountdownTriggered = true;
           markCurrentEpisodeWatched();
-          startNextEpisodeCountdown(10);
+          startNextEpisodeCountdown(5);
         }
       }, 1000);
     }
@@ -1997,19 +1997,19 @@
         vodTotalSec = Math.round(duration);
         const ratio = currentTime / duration;
         if (ratio >= 0.85 && !vodWatchedMarked) markCurrentEpisodeWatched();
-        if ((ratio >= 0.98 || duration - currentTime <= 12) && !vodCountdownTriggered && state.autoPlayNext) {
+        if ((ratio >= 0.98 || duration - currentTime <= 8) && !vodCountdownTriggered && state.autoPlayNext) {
           vodCountdownTriggered = true;
           markCurrentEpisodeWatched();
-          startNextEpisodeCountdown(10);
+          startNextEpisodeCountdown(5);
           return;
         }
       }
 
-      if (['ended', 'complete', 'finished', 'video_ended', 'playback_ended'].includes(evtType)) {
+      if (['ended', 'complete', 'finished', 'video_ended', 'playback_ended', 'media_ended', 'media_end', 'end'].includes(evtType)) {
         markCurrentEpisodeWatched();
         if (!vodCountdownTriggered && state.autoPlayNext) {
           vodCountdownTriggered = true;
-          startNextEpisodeCountdown(10);
+          startNextEpisodeCountdown(5);
         }
       }
     });
@@ -3743,6 +3743,11 @@
       localStorage.setItem('fubu_history', JSON.stringify(state.history));
       updateHeaderBadges();
 
+      const preferredVodMap = JSON.parse(localStorage.getItem('fubu_vod_sources') || '{}');
+      const showSrcKey = String(updatedItem.id || updatedItem.imdbId || updatedItem.title || '');
+      const savedLabel = preferredVodMap[showSrcKey] || preferredVodMap.__last__ || '';
+      const matchedIdx = savedLabel ? data.links.findIndex(l => l.label === savedLabel) : -1;
+
       state.currentStream = {
         kind: 'vod',
         item: updatedItem,
@@ -3752,7 +3757,7 @@
         title: labelTitle,
         links: data.links,
         badge: item.type === 'tv' ? `S${season} • E${episode}` : 'MOVIE',
-        activeIdx: 0
+        activeIdx: matchedIdx >= 0 ? matchedIdx : 0
       };
       openPlayerUI();
     }
@@ -4019,6 +4024,15 @@
         state.strictSandbox = state.shieldTier === 'strict';
       }
       cur.activeIdx = idx;
+      if (cur.kind === 'vod' && linkObj?.label) {
+        try {
+          const map = JSON.parse(localStorage.getItem('fubu_vod_sources') || '{}');
+          const key = String(cur.item?.id || cur.item?.imdbId || cur.item?.title || '');
+          if (key) map[key] = linkObj.label;
+          map.__last__ = linkObj.label;
+          localStorage.setItem('fubu_vod_sources', JSON.stringify(map));
+        } catch (_) {}
+      }
       let finalUrl = resolveStreamUrl(linkObj);
       const rawExternalUrl = linkObj.directUrl || linkObj.url || '';
       const isDirectHlsUrl = Boolean(linkObj.isHls || /\.m3u8(\?|$)/i.test(rawExternalUrl) || finalUrl.startsWith('/api/hls-proxy') || finalUrl.startsWith('/api/clean-hls'));
