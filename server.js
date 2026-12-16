@@ -2167,6 +2167,8 @@ function cleanStreamHtml(rawHtml = '', origin = '') {
   const blockedListJson = safeJsonForScript(AD_TRACKER_DOMAINS);
   const antiHijackHead = `<base href="${escapeHtml(origin)}/">
 <style>
+  html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: #000; }
+  iframe#thatframe, iframe[width="100%"] { width: 100% !important; height: 100% !important; display: block; border: 0; }
   a[target="_blank"][style*="position: fixed"], a[target="_blank"][style*="position:fixed"],
   div[style*="z-index: 2147483647"], div[style*="z-index:2147483647"],
   div[id^="html"][style*="position: fixed"], div[id^="button"][style*="position: fixed"],
