@@ -145,7 +145,7 @@ const hasTheGameId = vodLinks.some(l => /tt0772137|\/211\b/.test(l.url || ''));
 const hasWrongId = vodLinks.some(l => /tt0098844|4601/.test(l.url || ''));
 const vodFirstSafe = Boolean(vodLinks[0]?.sandboxSafe);
 assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links locks "The Game" to tt0772137/211 (never Law & Order)`);
-assert(vodFirstSafe && vodLinks[0]?.label === 'VidFast Pro', `/api/vod-links ranks VidFast Pro first (${vodLinks[0]?.label || 'none'})`);
+assert(vodFirstSafe && (vodLinks[0]?.adFreeExtracted || vodLinks[0]?.label === 'VidFast Pro'), `/api/vod-links ranks Ad-Free Direct HLS or VidFast Pro first (${vodLinks[0]?.label || 'none'})`);
 
 // 7. Service worker cache version, Channel Source Accuracy, Zero Dead ZLive & Ad-Shield engine
 const anyDeadZliveChannels = channels.some(c => (c.links || []).some(l => l.domainGroup === 'zlive' || /zlive\.st/i.test(l.url || '')));

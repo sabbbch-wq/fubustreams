@@ -230,6 +230,7 @@ app.use('/api/resolve-stream', syncLimiter);
 app.use('/api/tv-pair', castLimiter);
 app.use('/api/hls-proxy', proxyLimiter);
 app.use('/api/clean-hls', proxyLimiter);
+app.use('/api/vod-hls', proxyLimiter);
 app.use('/api/stream-frame', apiReadLimiter);
 app.use('/api/search-shows', apiReadLimiter);
 app.use('/api/catalog/more', apiReadLimiter);
@@ -5200,6 +5201,50 @@ async function resolveTmdbFromCinemeta(imdbId, isTv) {
   return '';
 }
 
+const vodHlsCache = new LRUCache({ max: 250, ttl: 10 * 60 * 1000 });
+async function getVidRockStreamsCached({ type = 'movie', tmdbId = '', season = 1, episode = 1 }) {
+  const cleanId = /^\d+$/.test(String(tmdbId)) ? String(tmdbId) : '';
+  if (!cleanId) return [];
+  const isTv = type === 'tv';
+  const s = Math.max(1, Number(season) || 1);
+  const e = Math.max(1, Number(episode) || 1);
+  const key = isTv ? `tv:${cleanId}:${s}:${e}` : `movie:${cleanId}`;
+  const cached = vodHlsCache.get(key);
+  if (cached) return cached;
+  const streams = await extractors.resolveVidRockStreams({
+    type: isTv ? 'tv' : 'movie',
+    tmdbId: cleanId,
+    season: s,
+    episode: e,
+    isBlockedPrivateHost
+  });
+  if (streams.length) vodHlsCache.set(key, streams);
+  return streams;
+}
+
+app.get('/api/vod-hls', async (req, res) => {
+  applyStreamProxyCorsHeaders(res, { stripCsp: true });
+  const type = req.query.type === 'tv' ? 'tv' : 'movie';
+  const tmdbId = /^\d+$/.test(String(req.query.tmdbId || '')) ? String(req.query.tmdbId) : '';
+  const season = Math.max(1, Number(req.query.season) || 1);
+  const episode = Math.max(1, Number(req.query.episode) || 1);
+  const srv = String(req.query.srv || 'Nova').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+  if (!tmdbId) return res.status(400).send('Invalid tmdbId');
+  try {
+    const streams = await getVidRockStreamsCached({ type, tmdbId, season, episode });
+    const match = streams.find(x => x.server.toLowerCase() === srv.toLowerCase()) || streams[0];
+    if (!match) return res.status(503).send('Ad-free VOD stream temporarily unavailable');
+    const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({
+      Referer: 'https://vidrock.net/',
+      Origin: 'https://vidrock.net'
+    }));
+    const needsCb = !/planetaryodyssey\.xyz/i.test(match.url);
+    return res.redirect(302, `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}${needsCb ? '&cb=1' : ''}`);
+  } catch (err) {
+    return res.status(503).send('Ad-free VOD stream unavailable');
+  }
+});
+
 app.get('/api/vod-links', async (req, res) => {
   const { type = 'movie', tmdbId = '', imdbId = '', mazeId = '', title = '', year = '', season = 1, episode = 1 } = req.query;
   const isTv = type === 'tv';
@@ -5257,7 +5302,28 @@ app.get('/api/vod-links', async (req, res) => {
   const e = Number(episode) || 1;
 
   // Rank most reliable VOD engines FIRST (VidFast Pro verified #1 across movies & series; VidSrc Pro last due to DevTools redirect)
-  const links = isTv
+  let directVodHlsLinks = [];
+  if (cleanTmdb && !IS_CF_WORKER && !isMeteredOriginHost()) {
+    const vrStreams = await getVidRockStreamsCached({ type: isTv ? 'tv' : 'movie', tmdbId: cleanTmdb, season: s, episode: e });
+    directVodHlsLinks = vrStreams.map(st => {
+      const vodHlsUrl = `/api/vod-hls?type=${isTv ? 'tv' : 'movie'}&tmdbId=${cleanTmdb}${isTv ? `&season=${s}&episode=${e}` : ''}&srv=${encodeURIComponent(st.server)}`;
+      return {
+        label: `${st.server} HD (Ad-Free HLS)`,
+        url: vodHlsUrl,
+        iframeUrl: `/api/hls-player?src=${encodeURIComponent(vodHlsUrl)}`,
+        directUrl: vodHlsUrl,
+        isHls: true,
+        adFreeExtracted: true,
+        sandboxSafe: true,
+        sourceType: 'hls',
+        tag: 'Ad-Free'
+      };
+    });
+  }
+
+  const links = [
+    ...directVodHlsLinks,
+    ...(isTv
     ? [
         ...(cleanTmdb ? [
           { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
@@ -5311,7 +5377,7 @@ app.get('/api/vod-links', async (req, res) => {
           sandboxSafe: false,
           sourceType: 'embed'
         }
-      ];
+      ])];
 
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
 });
