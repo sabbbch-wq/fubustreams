@@ -5238,7 +5238,7 @@ app.get('/api/vod-hls', async (req, res) => {
       Referer: 'https://vidrock.net/',
       Origin: 'https://vidrock.net'
     }));
-    const needsCb = !/planetaryodyssey\.xyz/i.test(match.url);
+    const needsCb = true;
     return res.redirect(302, `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}${needsCb ? '&cb=1' : ''}`);
   } catch (err) {
     return res.status(503).send('Ad-free VOD stream unavailable');
