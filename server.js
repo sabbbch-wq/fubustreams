@@ -2396,7 +2396,7 @@ app.get('/api/hls-proxy', async (req, res) => {
   const isManifestUrl = /\.m3u8?(\?|$)/i.test(targetUrl) || /\.mpd(\?|$)/i.test(targetUrl);
   // NEVER pipe raw .ts/.m4s video chunks through metered origins (Vercel/Render). Only allow on unlimited Cloudflare Workers or local LAN when no external proxy is set.
   const allowHttpMixedContentBridge = !meteredOrigin && !activeExtProxy && req.query.mc === '1' && parsed.protocol === 'http:' && !isManifestUrl;
-  const allowCorsSegmentBridge = !meteredOrigin && !activeExtProxy && req.query.cb === '1' && !isManifestUrl && /(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(parsed.hostname);
+  const allowCorsSegmentBridge = !meteredOrigin && !activeExtProxy && req.query.cb === '1' && !isManifestUrl && (/(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(parsed.hostname) || (req.query.seg === '1' && /(^|\.)(planetaryodyssey\.xyz|ngcloud\.app)$/i.test(parsed.hostname)));
   const allowSegmentBridge = allowHttpMixedContentBridge || allowCorsSegmentBridge;
 
   // HARD GUARD: Never proxy heavy video chunks (.ts/.m4s/.aac/.mp4) through metered origin servers!
@@ -2526,8 +2526,8 @@ app.get('/api/hls-proxy', async (req, res) => {
           if (cbManifestFlag) {
             try {
               const segHost = new URL(absUrl).hostname;
-              if (/(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(segHost)) {
-                return `/api/hls-proxy?cb=1&url=${encodeURIComponent(absUrl)}${headerParam}`;
+              if (/(^|\.)(cdnlivetv\.tv|hdm1\.net|planetaryodyssey\.xyz|ngcloud\.app)$/i.test(segHost)) {
+                return `/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}`;
               }
             } catch (_) {}
           }
