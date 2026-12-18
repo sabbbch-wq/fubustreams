@@ -1375,7 +1375,6 @@ const VERIFIED_CHANNELS = [
     aliases: ['ici rdi', 'rdi', 'radio-canada rdi'],
     m3uKeys: [],
     verifiedHls: [
-      { label: 'ICI RDI 720p (Direct HLS)', url: 'https://rcavlive.akamaized.net/hls/live/704025/xcanrdi/master.m3u8', exactNetwork: true },
       { label: 'ICI RDI Canada (Direct CDN HLS)', url: 'https://rcavlive.akamaized.net/hls/live/704026/canrdi/master.m3u8', exactNetwork: true, directCdn: true }
     ]
   },
@@ -2695,8 +2694,6 @@ const CDNLIVETV_CHANNEL_NAMES = {
   espnews: ['ESPN News FHD US'],
   espnplus: ['ESPN Deportes US'],
   tnt: ['TNT US'],
-  nbatv: ['NBA TV FHD US'],
-  tsn2: ['TSN 2 FHD CA'],
   tsn3: ['TSN 3 FHD CA'],
   tsn4: ['TSN 4 FHD CA'],
   tsn5: ['TSN 5 FHD CA'],
@@ -2707,8 +2704,6 @@ const CDNLIVETV_CHANNEL_NAMES = {
   mlbnet: ['MLB Network HD US'],
   golf: ['Golf Channel FHD US'],
   tennis: ['Tennis Channel HD US'],
-  rds: ['RDS CA'],
-  tvasports: ['TVA Sports CA'],
   abc: ['ABC US'],
   cbs: ['CBS US'],
   nbc: ['NBC US'],
@@ -2721,7 +2716,6 @@ const CDNLIVETV_CHANNEL_NAMES = {
   foxnews: ['FOX NEWS UHD US'],
   usa: ['USA Network US'],
   tbs: ['TBS UHD US'],
-  trutv: ['Tru TV UHD US'],
   lifetime: ['Lifetime UHD US'],
   tlc: ['TLC UHD US'],
   discovery: ['Discovery Channel FHD UK'],
@@ -3408,7 +3402,7 @@ function findMatchingHlsList(channelObj, hlsMap) {
   for (const key of channelObj.m3uKeys || []) {
     if (hlsMap[key]) {
       for (const u of hlsMap[key]) {
-        if (/aynaott\.com/i.test(u)) continue;
+        if (/aynaott\.com|pbs\.lls\.cdn\.pbs\.org/i.test(u)) continue;
         if (!seen.has(u) && found.length < 4) {
           seen.add(u);
           found.push({ label: `Community HLS (${found.length + 1})`, url: u });
@@ -5329,19 +5323,8 @@ app.get('/api/vod-links', async (req, res) => {
           { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VidFast Mirror', url: `https://vidfast.vc/tv/${cleanTmdb}/${s}/${e}?autoPlay=true&theme=4cc38a`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'HD' },
-          { label: 'Frembed FR', url: `https://frembed.uno/embed/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed', tag: 'FR' },
           { label: 'VSEmbed HD', url: `https://vsembed.su/embed/tv/${cleanTmdb}/${s}/${e}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
-        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' },
-        { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryImdbOrTmdb}&s=${s}&e=${e}`, sandboxSafe: false, sourceType: 'embed' },
-        {
-          label: 'MultiEmbed HD',
-          url: cleanImdb
-            ? `https://multiembed.mov/?video_id=${cleanImdb}&s=${s}&e=${e}`
-            : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1&s=${s}&e=${e}`,
-          sandboxSafe: false,
-          sourceType: 'embed'
-        },
         {
           label: 'VidSrc Pro',
           url: cleanImdb
@@ -5356,19 +5339,8 @@ app.get('/api/vod-links', async (req, res) => {
           { label: 'VidFast Pro', url: `https://vidfast.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VidFast Mirror', url: `https://vidfast.vc/movie/${cleanTmdb}?autoPlay=true&theme=4cc38a`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'HD' },
-          { label: 'Frembed FR', url: `https://frembed.uno/embed/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed', tag: 'FR' },
           { label: 'VSEmbed HD', url: `https://vsembed.su/embed/movie/${cleanTmdb}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
-        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}`, sandboxSafe: false, sourceType: 'embed' },
-        { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryImdbOrTmdb}`, sandboxSafe: false, sourceType: 'embed' },
-        {
-          label: 'MultiEmbed HD',
-          url: cleanImdb
-            ? `https://multiembed.mov/?video_id=${cleanImdb}`
-            : `https://multiembed.mov/?video_id=${cleanTmdb}&tmdb=1`,
-          sandboxSafe: false,
-          sourceType: 'embed'
-        },
         {
           label: 'VidSrc Pro',
           url: cleanImdb

@@ -3746,7 +3746,8 @@
       const preferredVodMap = JSON.parse(localStorage.getItem('fubu_vod_sources') || '{}');
       const showSrcKey = String(updatedItem.id || updatedItem.imdbId || updatedItem.title || '');
       const savedLabel = preferredVodMap[showSrcKey] || preferredVodMap.__last__ || '';
-      const matchedIdx = savedLabel ? data.links.findIndex(l => l.label === savedLabel) : -1;
+      const rawMatchedIdx = savedLabel ? data.links.findIndex(l => l.label === savedLabel) : -1;
+      const matchedIdx = (rawMatchedIdx >= 0 && (!data.links[0]?.adFreeExtracted || data.links[rawMatchedIdx]?.isHls)) ? rawMatchedIdx : 0;
 
       state.currentStream = {
         kind: 'vod',
@@ -4035,7 +4036,7 @@
       }
       let finalUrl = resolveStreamUrl(linkObj);
       const rawExternalUrl = linkObj.directUrl || linkObj.url || '';
-      const isDirectHlsUrl = Boolean(linkObj.isHls || /\.m3u8(\?|$)/i.test(rawExternalUrl) || finalUrl.startsWith('/api/hls-proxy') || finalUrl.startsWith('/api/clean-hls'));
+      const isDirectHlsUrl = Boolean(linkObj.isHls || /\.m3u8(\?|$)/i.test(rawExternalUrl) || finalUrl.startsWith('/api/hls-proxy') || finalUrl.startsWith('/api/clean-hls') || finalUrl.startsWith('/api/vod-hls'));
       if (state.shieldTier === 'guarded' && !isDirectHlsUrl && /^https?:\/\//i.test(rawExternalUrl) && !finalUrl.startsWith('/api/stream-frame')) {
         finalUrl = `/api/stream-frame?url=${encodeURIComponent(rawExternalUrl)}`;
       }
