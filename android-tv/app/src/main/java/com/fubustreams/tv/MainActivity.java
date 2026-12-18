@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.Set;
 
 public class MainActivity extends Activity {
-  private static final String APP_URL = "https://fubustreams.fubustreams.workers.dev/";
+  private static final String APP_URL = "https://fubustreams.duckdns.org/";
   private static final String TV_UA =
     "Mozilla/5.0 (Linux; Android 13; GoogleTV; FubustreamsTV/23.3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
     String host = uri.getHost();
     if (host == null) return false;
     String h = host.toLowerCase(Locale.US);
-    if (h.endsWith("fubustreams.workers.dev")) return false;
+    if (h.equals("fubustreams.duckdns.org") || h.endsWith("fubustreams.workers.dev")) return false;
 
     String full = uri.toString().toLowerCase(Locale.US);
     // Never block actual HLS/DASH media playlists, segments, or app CDN assets
@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         String host = request.getUrl() != null ? request.getUrl().getHost() : "";
-        if (host != null && (host.endsWith("fubustreams.workers.dev") || host.equals("localhost"))) {
+        if (host != null && (host.equals("fubustreams.duckdns.org") || host.endsWith("fubustreams.workers.dev") || host.equals("localhost"))) {
           return false;
         }
         // Block unwanted popup / top-level ad redirects inside TV WebView
@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
     Intent intent = getIntent();
     if (intent != null && intent.getData() != null) {
       String host = intent.getData().getHost();
-      if (host != null && host.endsWith("fubustreams.workers.dev")) {
+      if (host != null && (host.equals("fubustreams.duckdns.org") || host.endsWith("fubustreams.workers.dev"))) {
         launchUrl = intent.getData().toString();
       }
     }
