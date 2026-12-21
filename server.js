@@ -4639,8 +4639,12 @@ app.get('/api/sports', async (req, res) => {
   const makeFallback = (id, sport, network, time, title, score, chObj, extra = {}) => {
     const exactId = resolveExactChannelId(chObj, map);
     const info = buildSportsGameLinks(null, chObj, exactId, activeDomain, sportsSched.embedBase, findMatchingHlsList(chObj, hlsMap));
+    const lgCode = /nhl/i.test(sport) ? 'nhl' : /nfl/i.test(sport) ? 'nfl' : 'nba';
+    const leagueLogo = `https://a.espncdn.com/i/teamlogos/leagues/500/${lgCode}.png`;
+    const replayUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} ${lgCode.toUpperCase()} full game highlights`)}`;
     return {
       id, state: 'in', isLive: true, period: 3, displayClock: '04:12', scoreDiff: 3, isOvertime: false, isCloseLate: false,
+      leagueLogo, replayUrl,
       sport, network, channelSlug: chObj.slug, matchVerified: false, verifiedFeed: chObj.name, time, title, score, ...extra,
       links: info.links
     };
