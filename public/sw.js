@@ -1,7 +1,8 @@
-const CACHE_NAME = 'fubustreams-shell-v51';
+const CACHE_NAME = 'fubustreams-shell-v52';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
+  '/ts-ad-detector.js',
   '/icon-192.png',
   '/icon-512.png',
   '/icon.svg'

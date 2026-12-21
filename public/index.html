@@ -23,6 +23,7 @@
   <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js" defer></script>
+  <script src="/ts-ad-detector.js" defer></script>
   <style>
     /* Unslop Design System — Dark Graphite Broadcast Monitor (unslop by @heydamir, CC BY 4.0) */
     :root {
@@ -167,6 +168,98 @@
     body.leanback-mode #topNavPills button { font-size: 0.95rem !important; padding: 0.5rem 1rem !important; }
     body.leanback-mode h1 { font-size: 2.25rem !important; }
     body.leanback-mode h2 { font-size: 1.5rem !important; }
+
+    /* High-Craft Micro-Interactions (Dark Graphite) */
+    header.surface-bar {
+      transition: background-color 200ms var(--ease), box-shadow 200ms var(--ease), border-color 200ms var(--ease);
+    }
+    header.surface-bar.is-scrolled {
+      background-color: rgba(12, 12, 13, 0.98);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    #topNavPills button {
+      position: relative;
+    }
+    #topNavPills button::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 2px;
+      height: 1.5px;
+      background: rgba(237, 237, 237, 0.72);
+      border-radius: 999px;
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 200ms var(--ease);
+      pointer-events: none;
+    }
+    #topNavPills button:hover::after,
+    #topNavPills button.nav-active::after {
+      transform: scaleX(1);
+    }
+    .media-card,
+    .channel-card,
+    .sports-matchup-card {
+      position: relative;
+      --mx: 50%;
+      --my: 50%;
+      transition: transform 180ms var(--ease), border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .media-card::after,
+      .channel-card::after,
+      .sports-matchup-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: radial-gradient(240px circle at var(--mx) var(--my), rgba(255, 255, 255, 0.08), transparent 65%);
+        opacity: 0;
+        transition: opacity 220ms var(--ease);
+        pointer-events: none;
+        z-index: 2;
+      }
+      .media-card:hover::after,
+      .channel-card:hover::after,
+      .sports-matchup-card:hover::after {
+        opacity: 1;
+      }
+    }
+    @keyframes badgePop {
+      0% { transform: scale(0.75); }
+      60% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+    .badge-pop {
+      animation: badgePop 260ms var(--ease);
+    }
+    @keyframes toggleSquash {
+      0% { transform: scale(1, 1); }
+      40% { transform: scale(1.12, 0.88); }
+      100% { transform: scale(1, 1); }
+    }
+    .toggle-squash {
+      animation: toggleSquash 220ms var(--ease);
+    }
+    @keyframes toastSpring {
+      0% { opacity: 0; transform: translate(-50%, 12px) scale(0.96); }
+      70% { opacity: 1; transform: translate(-50%, -2px) scale(1.01); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastSpring 240ms var(--ease) forwards;
+    }
+    .fubu-reveal {
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 260ms var(--ease), transform 260ms var(--ease);
+    }
+    .fubu-reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -719,6 +812,18 @@
     const legacyWatchlist = JSON.parse(localStorage.getItem('fubu_watchlist') || '[]');
     let savedFavs = JSON.parse(localStorage.getItem('fubu_favorites') || '[]');
     let hlsInstance = null;
+    let ptsAdDetector = null;
+    let ptsAdDetectorAbort = null;
+    function destroyPtsAdDetector() {
+      if (ptsAdDetectorAbort) {
+        try { ptsAdDetectorAbort.abort(); } catch (_) {}
+        ptsAdDetectorAbort = null;
+      }
+      if (ptsAdDetector) {
+        try { ptsAdDetector.destroy(); } catch (_) {}
+        ptsAdDetector = null;
+      }
+    }
     let mpegtsPlayer = null;
     let shakaPlayer = null;
     let channelSortable = null;
@@ -3161,8 +3266,14 @@
       document.getElementById('cwCount').textContent = state.continueWatching.length;
       document.getElementById('histCount').textContent = state.history.length;
       const dot = document.getElementById('favBadgeDot');
+      const prevSavedText = dot.textContent;
       dot.textContent = totalSaved;
       dot.classList.toggle('hidden', totalSaved === 0);
+      if (totalSaved > 0 && prevSavedText !== String(totalSaved)) {
+        dot.classList.remove('badge-pop');
+        void dot.offsetWidth;
+        dot.classList.add('badge-pop');
+      }
 
       document.getElementById('adsPillDot').className = `w-1.5 h-1.5 rounded-full ${state.shieldOn ? 'bg-[#4cc38a]' : 'bg-[#85858b]'}`;
       const adsLbl = document.getElementById('adsPillLabel');
@@ -4087,6 +4198,7 @@
       document.getElementById('clickShieldOverlay').classList.toggle('hidden', !needsPopupShield);
       unmutePill.classList.add('hidden');
 
+      destroyPtsAdDetector();
       if (hlsInstance) {
         hlsInstance.destroy();
         hlsInstance = null;
@@ -4227,6 +4339,34 @@
               });
               hlsInstance.loadSource(finalUrl);
               hlsInstance.attachMedia(video);
+              destroyPtsAdDetector();
+              if (window.FubuTsAdDetector?.createTsPtsAdDetector) {
+                ptsAdDetector = window.FubuTsAdDetector.createTsPtsAdDetector({
+                  video,
+                  getHls: () => hlsInstance,
+                  isInitialSeekPending: () => false
+                });
+                ptsAdDetectorAbort = new AbortController();
+                const sig = ptsAdDetectorAbort.signal;
+                hlsInstance.on(Hls.Events.FRAG_LOADED, (_, data) => {
+                  if (ptsAdDetector && data?.frag && data?.payload instanceof ArrayBuffer) {
+                    ptsAdDetector.onFragPayload(data.frag, data.payload);
+                  }
+                });
+                hlsInstance.on(Hls.Events.INIT_PTS_FOUND, (_, data) => {
+                  if (ptsAdDetector && data?.frag) {
+                    ptsAdDetector.onInitPtsFound(data.frag, data.initPTS, data.timescale);
+                  }
+                });
+                hlsInstance.on(Hls.Events.FRAG_BUFFERED, () => {
+                  ptsAdDetector?.onFragBuffered();
+                });
+                video.addEventListener('timeupdate', () => ptsAdDetector?.onTimeUpdate(), { signal: sig });
+                video.addEventListener('seeking', () => ptsAdDetector?.onSeek(), { signal: sig });
+                ['play', 'pause', 'waiting', 'stalled'].forEach((ev) => {
+                  video.addEventListener(ev, () => ptsAdDetector?.onPlaybackStateChange(), { signal: sig });
+                });
+              }
               hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
                 applyHlsQualityCap(hlsInstance);
                 populatePlayerQualitySelect(hlsInstance);
@@ -4378,6 +4518,7 @@
       if (audioCtx && audioCtx.state === 'running') {
         audioCtx.suspend().catch(() => {});
       }
+      destroyPtsAdDetector();
       if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
       if (mpegtsPlayer) {
         try { mpegtsPlayer.pause(); mpegtsPlayer.unload(); mpegtsPlayer.detachMediaElement(); mpegtsPlayer.destroy(); } catch (_) {}
@@ -7344,6 +7485,40 @@
         if (!state.leanbackMode) toggleLeanbackMode(true);
         if (!gpTimer) gpTimer = requestAnimationFrame(pollGamepads);
       });
+    })();
+    // High-Craft Micro-Interactions (sticky header shrink + card pointer spotlight)
+    (function initFubuMicroInteractions() {
+      const headerEl = document.querySelector('header.surface-bar');
+      if (headerEl) {
+        let lastScrolled = false;
+        const onScroll = () => {
+          const scrolled = window.scrollY > 18;
+          if (scrolled !== lastScrolled) {
+            lastScrolled = scrolled;
+            headerEl.classList.toggle('is-scrolled', scrolled);
+          }
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+      if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        let rafPending = false;
+        let lastEv = null;
+        document.addEventListener('pointermove', (e) => {
+          lastEv = e;
+          if (rafPending) return;
+          rafPending = true;
+          requestAnimationFrame(() => {
+            rafPending = false;
+            const ev = lastEv;
+            const card = ev?.target?.closest?.('.media-card, .channel-card, .sports-matchup-card');
+            if (!card) return;
+            const r = card.getBoundingClientRect();
+            card.style.setProperty('--mx', `${Math.round(ev.clientX - r.left)}px`);
+            card.style.setProperty('--my', `${Math.round(ev.clientY - r.top)}px`);
+          });
+        }, { passive: true });
+      }
     })();
     init();
   </script>
