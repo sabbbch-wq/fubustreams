@@ -846,6 +846,7 @@ if (!IS_CF_WORKER) {
 
 // Active DaddyLive mirror domains (ordered by verified reachability)
 const DL_MIRRORS = [
+  'https://dlstreams.pk',
   'https://thedaddy.li',
   'https://thedaddy.pk',
   'https://dlhd.pk'
@@ -868,9 +869,7 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPN', color: '#dc2626', accent: '#991b1b',
     aliases: ['espn usa', 'espn hd', 'espn'],
     m3uKeys: ['espn', 'espn 1'],
-    verifiedHls: [
-      { label: 'ESPN HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-HD/index.m3u8', exactNetwork: true }
-    ]
+    verifiedHls: []
   },
   {
     id: '45', slug: 'espn2', name: 'ESPN 2', category: 'Sports',
@@ -878,7 +877,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['espn2 usa', 'espn2', 'espn 2'],
     m3uKeys: ['espn 2', 'espn2'],
     verifiedHls: [
-      { label: 'ESPN 2 HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-2-HD/index.m3u8', exactNetwork: true }
+      { label: 'ESPN 2 HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-2-HD/index.m3u8', exactNetwork: true },
+      { label: 'ESPN 2 US 1080p (Backup HLS)', url: 'http://23.237.104.27:8080/USA_ESPN2/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -974,9 +974,7 @@ const VERIFIED_CHANNELS = [
     badge: 'YES', color: '#1d4ed8', accent: '#38bdf8',
     aliases: ['yes network usa', 'yes network'],
     m3uKeys: ['yes network'],
-    verifiedHls: [
-      { label: 'YES Network HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_YES_NETWORK/index.m3u8', exactNetwork: true }
-    ]
+    verifiedHls: []
   },
   {
     id: '765', slug: 'msg', name: 'MSG Network', category: 'Sports',
@@ -1043,8 +1041,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['disney xd', 'disney xd usa'],
     m3uKeys: ['disney xd'],
     verifiedHls: [
-      { label: 'Boomerang US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_BOOMERANG/index.m3u8' },
-      { label: 'Pluto Kids Classics (Backup HLS)', url: 'https://jmp2.uk/plu-609e7e423e9173000706a681.m3u8' }
+      { label: 'Pluto Kids Classics (Direct HLS)', url: 'https://jmp2.uk/plu-609e7e423e9173000706a681.m3u8' }
     ]
   },
   {
@@ -1063,8 +1060,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['cartoon network', 'cartoon network usa', 'cn'],
     m3uKeys: ['cartoon network usa'],
     verifiedHls: [
-      { label: 'Cartoon Network US (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023160/tooneast/noslate/VIDEO_3_1928000.m3u8' },
-      { label: 'Boomerang US HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_BOOMERANG/index.m3u8' }
+      { label: 'Cartoon Network US (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023160/tooneast/noslate/VIDEO_3_1928000.m3u8' }
     ]
   },
   {
@@ -1074,8 +1070,7 @@ const VERIFIED_CHANNELS = [
     m3uKeys: ['nicktoons (united states)', 'nickelodeon'],
     verifiedHls: [
       { label: 'Nickelodeon US/CA HD (Direct HLS)', url: 'https://jmp2.uk/plu-654ca7f92c1d3300086b608c.m3u8' },
-      { label: 'Nickelodeon Live HD (Backup HLS)', url: 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/nickelodeon/live.livx/playlist.m3u8' },
-      { label: 'Boomerang Kids US (HLS Fallback)', url: 'http://23.237.104.106:8080/USA_BOOMERANG/index.m3u8' }
+      { label: 'Nickelodeon Live HD (Backup HLS)', url: 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/nickelodeon/live.livx/playlist.m3u8' }
     ]
   },
   {
@@ -1129,9 +1124,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['the food network', 'food network', 'food network usa'],
     m3uKeys: ['food network', 'cooking channel', 'pluto tv food'],
     verifiedHls: [
-      { label: 'Food Network US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_FOOD_NETWORK/index.m3u8' },
-      { label: 'Cooking Channel US (Backup HLS)', url: 'http://23.237.104.106:8080/USA_COOKING/index.m3u8' },
-      { label: 'Pluto TV Food (HLS Fallback)', url: 'https://jmp2.uk/plu-5dc280c9aa218c0009724b4b.m3u8' }
+      { label: 'Pluto TV Food (Direct HLS)', url: 'https://jmp2.uk/plu-5dc280c9aa218c0009724b4b.m3u8' }
     ]
   },
   {
@@ -1214,7 +1207,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['espnu usa', 'espnu', 'espn u'],
     m3uKeys: ['espnu', 'espn u'],
     verifiedHls: [
-      { label: 'ESPNU HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-U-HD/index.m3u8', exactNetwork: true }
+      { label: 'ESPNU HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-U-HD/index.m3u8', exactNetwork: true },
+      { label: 'ESPNU 720p (Backup HLS)', url: 'http://edge02.cdn.omxx.net/live/en/us/unit/espnu/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -1528,9 +1522,7 @@ const VERIFIED_CHANNELS = [
     badge: 'SYFY', color: '#4c1d95', accent: '#a855f7',
     aliases: ['syfy usa', 'syfy'],
     m3uKeys: ['syfy'],
-    verifiedHls: [
-      { label: 'Syfy US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_SYFY/index.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '310', slug: 'comedycentral', name: 'Comedy Central', category: 'Entertainment',
@@ -1538,7 +1530,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['comedy central', 'comedy central usa'],
     m3uKeys: ['comedy central'],
     verifiedHls: [
-      { label: 'Comedy Central US (Direct HLS)', url: 'http://23.237.104.27:8080/USA_COMEDY_CENTRAL/index.m3u8' }
+      { label: 'Comedy Central Pluto TV (Direct HLS)', url: 'https://jmp2.uk/plu-5ca671f215a62078d2ec0abf.m3u8' },
+      { label: 'Comedy Central Animation (Backup HLS)', url: 'https://jmp2.uk/plu-64f8a949f5b5e4000862467c.m3u8' }
     ]
   },
   {
@@ -1547,7 +1540,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['paramount network', 'paramount'],
     m3uKeys: ['paramount network'],
     verifiedHls: [
-      { label: 'Paramount Network US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_PARAMOUNT_NETWORK/index.m3u8' }
+      { label: 'Paramount Movie Channel (Direct HLS)', url: 'https://jmp2.uk/plu-5cb0cae7a461406ffe3f5213.m3u8' },
+      { label: 'Paramount+ Picks (Backup HLS)', url: 'https://jmp2.uk/plu-5ff8c708653d080007361b14.m3u8' }
     ]
   },
   {
@@ -1593,7 +1587,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['discovery channel', 'discovery usa'],
     m3uKeys: ['discovery channel'],
     verifiedHls: [
-      { label: 'Discovery Channel US (Direct HLS)', url: 'http://23.237.104.27:8080/USA_DISCOVERY/index.m3u8' }
+      { label: 'Discovery Channel UK HD (Direct HLS)', url: 'http://85.237.89.70:9590/uk-s/Discovery-Channel/index.m3u8' }
     ]
   },
   {
@@ -1615,9 +1609,7 @@ const VERIFIED_CHANNELS = [
     badge: 'ANIMAL PL', color: '#15803d', accent: '#4ade80',
     aliases: ['animal planet', 'animal planet usa'],
     m3uKeys: ['animal planet'],
-    verifiedHls: [
-      { label: 'Animal Planet US (Direct HLS)', url: 'http://23.237.104.106:8080/USA_ANIMAL_PLANET/index.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Movies & Premium
@@ -1680,8 +1672,9 @@ const VERIFIED_CHANNELS = [
     aliases: ['mtv usa', 'mtv'],
     m3uKeys: ['mtv usa'],
     verifiedHls: [
-      { label: 'MTV US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_MTV/index.m3u8' },
-      { label: 'MTV Live HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_MTV_LIVE/index.m3u8' }
+      { label: 'MTV Pluto TV (Direct HLS)', url: 'https://jmp2.uk/plu-5ca672f515a62078d2ec0ad2.m3u8' },
+      { label: 'MTV Biggest Pop (Backup HLS)', url: 'https://jmp2.uk/plu-5d14fd1a252d35decbc4080c.m3u8' },
+      { label: 'MTV Classics (HLS Fallback)', url: 'https://jmp2.uk/plu-5f92b56a367e170007cd43f4.m3u8' }
     ]
   },
   {
@@ -1699,7 +1692,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['cmt usa', 'cmt'],
     m3uKeys: ['cmt usa'],
     verifiedHls: [
-      { label: 'CMT US HD (Direct HLS)', url: 'http://23.237.104.106:8080/USA_CMT/index.m3u8' }
+      { label: 'CMT Equal Play US (Direct HLS)', url: 'https://jmp2.uk/plu-5f68f53eb1e5800007390bf8.m3u8' }
     ]
   },
   // Expanded Sports & Regional (14)
@@ -3254,7 +3247,7 @@ function isNonEnglishRegion(rawTitle) {
 }
 
 function isBadCommunityStreamUrl(streamUrl = '') {
-  return /\/slate\/|zhongying|kanal_|calabasas|186\.33\.57\.100|31\.148\.5\.241|103\.255\.250\.188|212\.5\.144\.156|stream\.mcquack\.net|aynascope\.net|stream\.cammonitorplus\.net|109\.104\.153\.220|45\.153\.24\.78|168\.228\.44\.241|cache0\.wonvt\.st|cbsnews\.akamaized\.net\/hls\/live\/2020607/i.test(streamUrl);
+  return /\/slate\/|zhongying|kanal_|calabasas|186\.33\.57\.100|31\.148\.5\.241|103\.255\.250\.188|212\.5\.144\.156|stream\.mcquack\.net|aynascope\.net|stream\.cammonitorplus\.net|109\.104\.153\.220|45\.153\.24\.78|168\.228\.44\.241|cache0\.wonvt\.st|cbsnews\.akamaized\.net\/hls\/live\/2020607|85\.237\.89\.160:9590\/usa-s\/ESPN-HD|23\.237\.104\.106:8080\/USA_(?:YES_NETWORK|BOOMERANG|FOOD_NETWORK|COOKING|SYFY|PARAMOUNT_NETWORK|ANIMAL_PLANET|MTV|MTV_LIVE|CMT)|23\.237\.104\.27:8080\/USA_(?:COMEDY_CENTRAL|DISCOVERY|ESPN1)/i.test(streamUrl);
 }
 
 // Multi-Source Public HLS Directory (IPTV-Org US/CA/Sports/Entertainment/Kids/Cooking + Free-TV)
@@ -5295,7 +5288,7 @@ app.get('/api/vod-links', async (req, res) => {
   const s = Number(season) || 1;
   const e = Number(episode) || 1;
 
-  // Rank most reliable VOD engines FIRST (VidFast Pro verified #1 across movies & series; VidSrc Pro last due to DevTools redirect)
+  // Rank most reliable VOD engines FIRST (Ad-Free VidRock HLS -> VidLink Pro -> VSEmbed HD -> 2Embed HD -> AutoEmbed HD -> VidSrc Pro; VidFast blocked ERR_BLOCKED_BY_RESPONSE)
   let directVodHlsLinks = [];
   if (cleanTmdb && !IS_CF_WORKER && !isMeteredOriginHost()) {
     const vrStreams = await getVidRockStreamsCached({ type: isTv ? 'tv' : 'movie', tmdbId: cleanTmdb, season: s, episode: e });
@@ -5320,11 +5313,11 @@ app.get('/api/vod-links', async (req, res) => {
     ...(isTv
     ? [
         ...(cleanTmdb ? [
-          { label: 'VidFast Pro', url: `https://vidfast.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
-          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
-          { label: 'VidFast Mirror', url: `https://vidfast.vc/tv/${cleanTmdb}/${s}/${e}?autoPlay=true&theme=4cc38a`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'HD' },
+          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VSEmbed HD', url: `https://vsembed.su/embed/tv/${cleanTmdb}/${s}/${e}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
+        { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryImdbOrTmdb}&s=${s}&e=${e}`, sandboxSafe: true, sourceType: 'embed' },
+        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' },
         {
           label: 'VidSrc Pro',
           url: cleanImdb
@@ -5336,11 +5329,11 @@ app.get('/api/vod-links', async (req, res) => {
       ]
     : [
         ...(cleanTmdb ? [
-          { label: 'VidFast Pro', url: `https://vidfast.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
-          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'Clean' },
-          { label: 'VidFast Mirror', url: `https://vidfast.vc/movie/${cleanTmdb}?autoPlay=true&theme=4cc38a`, sandboxSafe: true, sourceType: 'clean-embed', tag: 'HD' },
+          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VSEmbed HD', url: `https://vsembed.su/embed/movie/${cleanTmdb}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
+        { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryImdbOrTmdb}`, sandboxSafe: true, sourceType: 'embed' },
+        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}`, sandboxSafe: false, sourceType: 'embed' },
         {
           label: 'VidSrc Pro',
           url: cleanImdb

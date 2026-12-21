@@ -7120,7 +7120,7 @@
       // Refresh persisted 4-Cam MultiView slots with fresh links & auto-heal legacy dembed.st 403 URLs
       if (state.channels.length) {
         const healSlotUrl = (u) =>typeof u === 'string'
-          ? u.replace(/^https?:\/\/dembed\.st\/premiumtv\/daddy\.php\?id=(\d+)/i, 'https://thedaddy.li/stream/stream-$1.php')
+          ? u.replace(/^https?:\/\/dembed\.st\/premiumtv\/daddy\.php\?id=(\d+)/i, 'https://dlstreams.pk/stream/stream-$1.php')
           : u;
         state.multiViewSlots = state.multiViewSlots.map(slot => {
           if (!slot || !slot.title) return null;

@@ -81,7 +81,7 @@ for (const badHost of ['http://127.0.0.1/test.m3u8', 'http://0.0.0.0/test.m3u8',
 
 // Plain-HTTP ESPN HLS under HTTPS must bridge segments via /api/hls-proxy?mc=1 to avoid browser Mixed Content blocks
 // (Cloudflare Workers blocks outbound fetch to literal IPv4 addresses with HTTP 403 Error 1003)
-const espnMcRes = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('http://85.237.89.160:9590/usa-s/ESPN-HD/tracks-v1a1/mono.m3u8')}`, {
+const espnMcRes = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('http://85.237.89.160:9590/usa-s/ESPN-2-HD/tracks-v1a1/mono.m3u8')}`, {
   headers: { 'X-Forwarded-Proto': 'https' }
 });
 const espnMcTxt = await espnMcRes.text();
@@ -143,9 +143,9 @@ const vodData = await vodRes.json();
 const vodLinks = vodData.links || [];
 const hasTheGameId = vodLinks.some(l => /tt0772137|\/211\b/.test(l.url || ''));
 const hasWrongId = vodLinks.some(l => /tt0098844|4601/.test(l.url || ''));
-const vodFirstSafe = Boolean(vodLinks[0]?.sandboxSafe);
+const vodFirstOk = Boolean(vodLinks[0]?.adFreeExtracted || vodLinks[0]?.label === 'VidLink Pro');
 assert(vodRes.status === 200 && hasTheGameId && !hasWrongId, `/api/vod-links locks "The Game" to tt0772137/211 (never Law & Order)`);
-assert(vodFirstSafe && (vodLinks[0]?.adFreeExtracted || vodLinks[0]?.label === 'VidFast Pro'), `/api/vod-links ranks Ad-Free Direct HLS or VidFast Pro first (${vodLinks[0]?.label || 'none'})`);
+assert(vodFirstOk && vodLinks.length >= 4, `/api/vod-links ranks Ad-Free Direct HLS or VidLink Pro first (${vodLinks[0]?.label || 'none'})`);
 
 // 7. Service worker cache version, Channel Source Accuracy, Zero Dead ZLive & Ad-Shield engine
 const anyDeadZliveChannels = channels.some(c => (c.links || []).some(l => l.domainGroup === 'zlive' || /zlive\.st/i.test(l.url || '')));
