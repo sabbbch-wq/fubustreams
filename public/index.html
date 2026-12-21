@@ -4367,7 +4367,13 @@
                   video.addEventListener(ev, () => ptsAdDetector?.onPlaybackStateChange(), { signal: sig });
                 });
               }
-              hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+              hlsInstance.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+                const levels = data?.levels || hlsInstance?.levels || [];
+                const ac3Only = levels.length > 0 && levels.every(l => /\b(ac-3|ec-3)\b/i.test(l.audioCodec || '')) && typeof MediaSource !== 'undefined' && !MediaSource.isTypeSupported('audio/mp4;codecs="ac-3"');
+                if (!levels.length || ac3Only) {
+                  triggerFailover(cur, idx, ac3Only ? 'Unsupported AC-3 audio' : 'Empty HLS manifest');
+                  return;
+                }
                 applyHlsQualityCap(hlsInstance);
                 populatePlayerQualitySelect(hlsInstance);
                 attemptAutoplay(video);
@@ -4376,9 +4382,9 @@
               hlsInstance.on(Hls.Events.ERROR, (_, data) => {
                 if (!data.fatal || state.currentStream !== cur || cur.activeIdx !== idx) return;
                 const httpCode = Number(data.response?.code || 0);
-                // Instant failover (< 0.5s) when an extracted HLS source reports 403/404/502/503 offline
-                if (data.details === 'manifestLoadError' && httpCode >= 400) {
-                  triggerFailover(cur, idx, `Source offline (${httpCode})`);
+                // Instant failover (< 0.5s) when an extracted HLS source reports 403/404/502/503 offline or unsupported codecs
+                if ((data.details === 'manifestLoadError' && httpCode >= 400) || data.details === 'manifestIncompatibleCodecsError' || data.details === 'bufferAddCodecError') {
+                  triggerFailover(cur, idx, data.details === 'manifestLoadError' ? `Source offline (${httpCode})` : 'Unsupported stream codec');
                   return;
                 }
                 if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
