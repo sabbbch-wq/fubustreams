@@ -237,7 +237,7 @@
           <svg class="ui-icon" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.001M10 8h.001M14 8h.001M18 8h.001M8 12h.001M12 12h.001M16 12h.001M7 16h10"/></svg>
         </button>
 
-        <button onclick="toggleTvCastModal(true)" id="castHeaderBtn" class="hidden sm:flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="Phone-to-TV remote and cast">
+        <button onclick="toggleTvCastModal(true)" id="castHeaderBtn" class="flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="Phone-to-TV remote and cast">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg>
           <span class="hidden xl:inline">Cast</span>
         </button>
@@ -516,7 +516,7 @@
               <button id="chPrevBtn" onclick="prevChannel()" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Previous channel ([)">CH -</button>
               <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Next channel (])">CH +</button>
               <button id="minimizePlayerBtn" onclick="minimizePlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Minimize player">Mini</button>
-              <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Cast to paired TV">Cast to TV</button>
+              <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Cast to paired TV">Cast</button>
               <button id="theaterBtn" onclick="toggleTheaterMode()" class="hidden md:inline-flex items-center px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Theater mode (T)">Theater</button>
               <button id="pipBtn" onclick="togglePip()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Picture-in-picture (P)">PiP</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium" title="Auto-switch if stream stalls">Failover: On</button>
@@ -855,7 +855,8 @@
         }
       }
       if (playerBtn) {
-        playerBtn.classList.toggle('hidden', !state.tvRemoteTargetCode);
+        playerBtn.classList.remove('hidden');
+        playerBtn.textContent = state.tvRemoteTargetCode ? `Cast → ${state.tvRemoteTargetCode}` : 'Cast to TV';
       }
     }
 
@@ -903,11 +904,11 @@
       } else {
         body.innerHTML = `
           <div class="p-4 rounded-xl bg-[#232325] border border-white/10 space-y-3">
-            <div class="text-xs text-[#a1a1a6]">Enter the 4-digit code shown on your TV</div>
+            <div class="text-xs text-[#a1a1a6]">Enter the 4-digit TV code (same account) or paste the TV pairing link</div>
             <div class="flex gap-2">
-              <input id="remoteTvCodeInput" type="text" maxlength="4" value="${escapeHtml(state.tvRemoteTargetCode)}" placeholder="4829"
-                class="w-32 bg-[#0f0f10] border border-white/[0.08] rounded-lg px-3 py-2 text-center text-base font-mono font-semibold tracking-widest text-[#ededed]" />
-              <button id="connectRemoteBtn" onclick="connectPhoneRemote()" class="flex-1 px-4 py-2 rounded-lg btn-primary text-xs font-semibold">Pair with TV</button>
+              <input id="remoteTvCodeInput" type="text" value="${escapeHtml(state.tvRemoteTargetCode)}" placeholder="4829 or #pair=..."
+                class="flex-1 min-w-0 bg-[#0f0f10] border border-white/[0.08] rounded-lg px-3 py-2 text-center text-sm font-mono font-semibold text-[#ededed]" />
+              <button id="connectRemoteBtn" onclick="connectPhoneRemote()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold whitespace-nowrap">Pair with TV</button>
               ${state.tvRemoteTargetCode ? `<button onclick="disconnectPhoneRemote()" class="px-3 py-2 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-xs font-medium">Unpair</button>` : ''}
             </div>
             ${state.tvRemoteTargetCode ? `
@@ -1013,16 +1014,19 @@
         if (idx >= 0) {
           toggleTvCastModal(false);
           playChannelByIndex(idx);
+          document.getElementById('playerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           showToast(` ${from} cast ${state.channels[idx].name} to TV`, 3500);
         }
       } else if (cmd.type === 'play_sports' && p.gameId) {
         toggleTvCastModal(false);
         playSportsById(p.gameId);
+        document.getElementById('playerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         showToast(` ${from} cast Live Sports to TV`, 3500);
       } else if (cmd.type === 'play_vod' && p.item) {
         toggleTvCastModal(false);
         const id = registerItem(p.item);
         playVodById(id, p.season || 1, p.episode || 1);
+        document.getElementById('playerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         showToast(` ${from} cast ${p.item.title} to TV`, 3500);
       } else if (cmd.type === 'ch_next') {
         nextChannel();
@@ -1042,18 +1046,40 @@
       }
     }
 
-    function connectPhoneRemote(explicitCode = '', explicitToken = '') {
+    async function connectPhoneRemote(explicitCode = '', explicitToken = '') {
       const inp = document.getElementById('remoteTvCodeInput');
-      const code = String(explicitCode || inp?.value || '').replace(/\D/g, '');
-      if (!/^\d{4}$/.test(code)) return showToast('Enter a 4-digit TV Pairing Code');
+      const rawInput = String(explicitCode || inp?.value || '').trim();
+      let code = '';
+      let token = String(explicitToken || '').trim();
+      const pairMatch = rawInput.match(/#?pair=(\d{4})(?::([a-f0-9]+))?/i) || rawInput.match(/^(\d{4}):([a-f0-9]+)$/i);
+      if (pairMatch) {
+        code = pairMatch[1];
+        if (!token && pairMatch[2]) token = pairMatch[2];
+      } else {
+        code = rawInput.replace(/\D/g, '').slice(0, 4);
+      }
+      if (!/^\d{4}$/.test(code)) return showToast('Enter a valid 4-digit TV code or pairing link');
+
       const prevCode = state.tvRemoteTargetCode;
+      const effectiveToken = token || (code === prevCode ? state.tvRemoteTargetToken : '');
+      try {
+        const tokenQs = effectiveToken ? `&token=${encodeURIComponent(effectiveToken)}` : '';
+        const res = await fetch(`/api/tv-pair/${code}/poll?since=0${tokenQs}`);
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 403) {
+          return showToast('Scan the TV QR code or paste the TV pairing link to authorize', 4000);
+        }
+        if (!res.ok || data.expired) {
+          return showToast('TV code not found or expired — click Generate pairing code on your TV', 4000);
+        }
+      } catch (_) {}
+
       state.tvRemoteTargetCode = code;
       localStorage.setItem('fubu_tv_remote_code', code);
-      if (explicitToken) {
-        state.tvRemoteTargetToken = String(explicitToken).trim();
-        localStorage.setItem('fubu_tv_remote_token', state.tvRemoteTargetToken);
-      } else if (code !== prevCode) {
-        // Clear any stale room token from a previously paired TV room
+      if (effectiveToken) {
+        state.tvRemoteTargetToken = effectiveToken;
+        localStorage.setItem('fubu_tv_remote_token', effectiveToken);
+      } else {
         state.tvRemoteTargetToken = '';
         localStorage.removeItem('fubu_tv_remote_token');
       }
@@ -1101,7 +1127,13 @@
     function castCurrentStreamToTv() {
       const cur = state.currentStream;
       if (!cur) return;
-      if (cur.kind === 'live' && cur.slug) {
+      if (!state.tvRemoteTargetCode) {
+        toggleTvCastModal(true, 'remote');
+        return showToast('Pair with your TV first to cast this stream');
+      }
+      if (cur.sportsEvent?.id) {
+        sendTvCommand('play_sports', { gameId: cur.sportsEvent.id });
+      } else if (cur.kind === 'live' && cur.slug) {
         sendTvCommand('play_channel', { slug: cur.slug });
       } else if (cur.kind === 'vod' && cur.item) {
         sendTvCommand('play_vod', {
