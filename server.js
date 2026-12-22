@@ -549,6 +549,21 @@ function isAdminAuthorized(req) {
   return false;
 }
 
+function signCastStreamToken(ttlMs = 4 * 3600 * 1000) {
+  const exp = Date.now() + ttlMs;
+  const sig = crypto.createHmac('sha256', ACCESS_SECRET).update(`cast:${exp}`).digest('base64url');
+  return `${exp}.${sig}`;
+}
+
+function verifyCastStreamToken(rawToken) {
+  const parts = String(rawToken || '').trim().split('.');
+  if (parts.length !== 2) return false;
+  const exp = Number(parts[0]);
+  if (!Number.isFinite(exp) || Date.now() > exp) return false;
+  const expected = crypto.createHmac('sha256', ACCESS_SECRET).update(`cast:${exp}`).digest('base64url');
+  return timingSafeStrEqual(parts[1], expected);
+}
+
 async function requireBetaAccess(req, res, next) {
   const p = req.path || '';
   if (
@@ -557,6 +572,9 @@ async function requireBetaAccess(req, res, next) {
     p.startsWith('/admin/') ||
     p.startsWith('/logo/')
   ) {
+    return next();
+  }
+  if ((p === '/hls-proxy' || p === '/clean-hls' || p === '/vod-hls') && req.query?.ct && verifyCastStreamToken(req.query.ct)) {
     return next();
   }
   if (!isAccessGateEnabled()) return next();
@@ -2380,6 +2398,8 @@ app.get('/api/hls-proxy', async (req, res) => {
   );
   const encodedHeaderStr = extractors.encodeHeaderParam(customHeaders);
   const headerParam = encodedHeaderStr ? `&h=${encodeURIComponent(encodedHeaderStr)}` : '';
+  const rawCt = typeof req.query.ct === 'string' && verifyCastStreamToken(req.query.ct) ? req.query.ct.trim() : '';
+  const ctParam = rawCt ? `&ct=${encodeURIComponent(rawCt)}` : '';
 
   const isHttpsOrigin = Boolean(IS_CF_WORKER || process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
   const meteredOrigin = isMeteredOriginHost();
@@ -2457,7 +2477,7 @@ app.get('/api/hls-proxy', async (req, res) => {
   }
 
   const cbManifestFlag = !meteredOrigin && !activeExtProxy && req.query.cb === '1';
-  const cacheKey = `${targetUrl}::${encodedHeaderStr}::${activeExtProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}::${cbManifestFlag ? 'cb1' : 'cb0'}`;
+  const cacheKey = `${targetUrl}::${encodedHeaderStr}::${activeExtProxy || ''}::${isHttpsOrigin ? 'https' : 'http'}::${cbManifestFlag ? 'cb1' : 'cb0'}::${rawCt}`;
   // Serve tiny rewritten manifests from shared LRU cache (cuts repeated upstream manifest fetches)
   if (!isLivePipe) {
     const cached = hlsSegmentCache.get(cacheKey);
@@ -2515,17 +2535,17 @@ app.get('/api/hls-proxy', async (req, res) => {
         const mapMediaSegmentUrl = (absUrl) => {
           if (activeExtProxy) return formatExternalProxyUrl(activeExtProxy, absUrl);
           // Propagate Referer/CORS segment bridge ONLY on unlimited Cloudflare Workers or local LAN (never on metered origins)
-          if (cbManifestFlag) {
+            if (cbManifestFlag) {
             try {
               const segHost = new URL(absUrl).hostname;
               if (/(^|\.)(cdnlivetv\.tv|hdm1\.net|planetaryodyssey\.xyz|ngcloud\.app)$/i.test(segHost)) {
-                return `/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}`;
+                return `/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
               }
             } catch (_) {}
           }
           // HTTPS pages & Smart TV WebViews block plain http:// XHR segments/keys as Mixed Content -> bridge on unlimited Edge/local
           if (!meteredOrigin && (isHttpsOrigin || req.query.mc === '1') && /^http:\/\//i.test(absUrl)) {
-            return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}`;
+            return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
           }
           return absUrl;
         };
@@ -2597,7 +2617,7 @@ app.get('/api/hls-proxy', async (req, res) => {
             const isSubPlaylist = wasVariant || (/\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs));
             if (isSubPlaylist) {
               // Lightweight text sub-playlist (1-4 KB) stays on manifest rewriter
-              outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}`);
+              outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}${ctParam}`);
             } else {
               // HTTPS media segments -> DIRECT client-to-CDN (0 Vercel bytes); plain http:// on HTTPS -> Mixed-Content HTTPS bridge
               outLines.push(mapMediaSegmentUrl(abs));
@@ -2997,18 +3017,21 @@ app.get('/api/clean-hls', async (req, res) => {
     const meteredOrigin = isMeteredOriginHost();
     const serverExtProxy = getServerExternalProxy();
 
+    const rawCt = typeof req.query.ct === 'string' && verifyCastStreamToken(req.query.ct) ? req.query.ct.trim() : '';
+    const ctParam = rawCt ? `&ct=${encodeURIComponent(rawCt)}` : '';
+
     const rewriteLineUrl = (absUrl, isPlaylist) => {
       if (isPlaylist) {
-        return `/api/hls-proxy?url=${encodeURIComponent(absUrl)}${hdrParam}${target.needsCorsBridge ? '&cb=1' : ''}`;
+        return `/api/hls-proxy?url=${encodeURIComponent(absUrl)}${hdrParam}${target.needsCorsBridge ? '&cb=1' : ''}${ctParam}`;
       }
       if (serverExtProxy) {
         return formatExternalProxyUrl(serverExtProxy, absUrl);
       }
       if (target.needsCorsBridge && !meteredOrigin) {
-        return `/api/hls-proxy?cb=1&url=${encodeURIComponent(absUrl)}${hdrParam}`;
+        return `/api/hls-proxy?cb=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctParam}`;
       }
       if (!meteredOrigin && isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
-        return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${hdrParam}`;
+        return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctParam}`;
       }
       return absUrl;
     };
@@ -6020,6 +6043,35 @@ async function saveTvRoom(code, room) {
   }
   return 'Memory (2h TTL)';
 }
+
+app.post('/api/cast/sign-url', (req, res) => {
+  const rawUrl = String(req.body?.url || '').trim();
+  if (!rawUrl) return res.status(400).json({ error: 'Missing url' });
+  const ct = signCastStreamToken();
+  if (/^\/api\/(clean-hls|hls-proxy|vod-hls)\b/i.test(rawUrl)) {
+    const sep = rawUrl.includes('?') ? '&' : '?';
+    return res.json({ ok: true, signedUrl: `${rawUrl}${sep}ct=${encodeURIComponent(ct)}` });
+  }
+  return res.json({ ok: true, signedUrl: rawUrl });
+});
+
+app.get('/api/tv-pair/devices', async (req, res) => {
+  const now = Date.now();
+  const devices = [];
+  for (const [code, room] of tvRoomStore.entries()) {
+    if (!room || (room.expiresAt && now > room.expiresAt)) continue;
+    if (!isTvRoomAuthorized(req, room, '')) continue;
+    devices.push({
+      code,
+      tvName: room.tvName || 'Living Room TV',
+      roomToken: room.roomToken || '',
+      updatedAt: room.updatedAt || now,
+      seq: Number(room.seq) || 0
+    });
+  }
+  devices.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  res.json({ ok: true, devices });
+});
 
 app.post('/api/tv-pair/create', async (req, res) => {
   const { existingCode = '', existingToken = '', tvName = 'TCL Google TV' } = req.body || {};

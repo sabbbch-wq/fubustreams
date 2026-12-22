@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fubustreams-shell-v52';
+const CACHE_NAME = 'fubustreams-shell-v53';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',

@@ -24,6 +24,7 @@
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js" defer></script>
   <script src="/ts-ad-detector.js" defer></script>
+  <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" defer></script>
   <style>
     /* Unslop Design System — Dark Graphite Broadcast Monitor (unslop by @heydamir, CC BY 4.0) */
     :root {
@@ -542,7 +543,7 @@
             <iframe id="mainIframe" class="w-full h-full border-0"
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowfullscreen="true"></iframe>
-            <video id="hlsVideoPlayer" class="hidden w-full h-full bg-black object-contain" controls autoplay playsinline webkit-playsinline x5-playsinline="true" crossorigin="anonymous"></video>
+            <video id="hlsVideoPlayer" class="hidden w-full h-full bg-black object-contain" controls autoplay playsinline webkit-playsinline x5-playsinline="true" x-webkit-airplay="allow" crossorigin="anonymous"></video>
             <div id="streamStatusPill" class="hidden absolute top-3 left-3 z-20 px-2.5 py-1 rounded-md bg-[#0f0f10]/90 border border-white/[0.10] text-[11px] font-mono text-[#ededed] pointer-events-none">Connecting</div>
             <!-- STATS-FOR-NERDS TELEMETRY HUD (Toggle with I or Stats) -->
             <div id="playerStatsHud" style="background: rgba(15, 15, 16, 0.90);" class="hidden absolute top-11 left-3 z-[25] px-3 py-2.5 rounded-lg border border-white/[0.10] text-[11px] font-mono tabular-nums text-[#ededed] space-y-1 min-w-[216px] pointer-events-none">
@@ -938,15 +939,192 @@
       epgRealMatched: 0
     };
 
-    // Phone-to-TV Companion Remote & Instant Cast Engine
+    // Phone-to-TV Companion Remote & Instant Cast Engine (Google Cast + AirPlay + Account Auto-Discovery)
     let tvPollTimer = null;
+    let castFrameworkReady = false;
+    let activeCastDeviceName = '';
+    let discoveredTvDevices = [];
+
+    window.__onGCastApiAvailable = function(isAvailable) {
+      if (!isAvailable || !window.cast?.framework || !window.chrome?.cast) return;
+      try {
+        const ctx = cast.framework.CastContext.getInstance();
+        ctx.setOptions({
+          receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+          autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+        });
+        castFrameworkReady = true;
+        ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, () => {
+          const session = ctx.getCurrentSession();
+          activeCastDeviceName = session ? (session.getCastDevice()?.friendlyName || 'TV') : '';
+          updateCastIndicators();
+          const modal = document.getElementById('tvCastModal');
+          if (modal && !modal.classList.contains('hidden')) renderTvCastModal();
+        });
+      } catch (_) {}
+    };
+
+    async function resolveCastableHlsUrl(cur) {
+      if (!cur) return '';
+      const links = Array.isArray(cur.links) ? cur.links : [];
+      const active = links[cur.activeIdx];
+      let candidate = (active && active.isHls) ? (active.url || active.rawUrl || '') : '';
+      if (!candidate) {
+        const firstHls = links.find(l => l.isHls && (l.url || l.rawUrl));
+        candidate = firstHls ? (firstHls.url || firstHls.rawUrl || '') : '';
+      }
+      if (!candidate && cur.kind === 'vod' && cur.item?.tmdbId) {
+        try {
+          const qs = new URLSearchParams({
+            type: cur.item.type || 'movie',
+            tmdbId: String(cur.item.tmdbId),
+            season: String(cur.season || 1),
+            episode: String(cur.episode || 1),
+            server: 'nova'
+          });
+          const r = await fetch(`/api/vod-hls?${qs.toString()}`);
+          if (r.ok) {
+            const txt = await r.text();
+            if (txt.includes('#EXTM3U')) candidate = `/api/vod-hls?${qs.toString()}`;
+          }
+        } catch (_) {}
+      }
+      if (!candidate) return '';
+      if (candidate.startsWith('/')) {
+        try {
+          const sr = await fetch('/api/cast/sign-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: candidate })
+          });
+          const sd = await sr.json().catch(() => ({}));
+          if (sr.ok && sd.signedUrl) candidate = sd.signedUrl;
+        } catch (_) {}
+        return new URL(candidate, window.location.origin).href;
+      }
+      return candidate;
+    }
+
+    async function castCurrentStreamToChromecast(cur = state.currentStream) {
+      const videoEl = document.getElementById('hlsVideoPlayer');
+      if (!cur) {
+        if (castFrameworkReady && window.cast?.framework) {
+          try { await cast.framework.CastContext.getInstance().requestSession(); } catch (_) {}
+        } else {
+          showToast('Start playing a channel, movie, or show first');
+        }
+        return false;
+      }
+
+      const hlsUrl = await resolveCastableHlsUrl(cur);
+      if (!hlsUrl) {
+        showToast('This source is embed-only — use a Fubustreams TV below to mirror it', 3500);
+        return false;
+      }
+
+      if (castFrameworkReady && window.cast?.framework && window.chrome?.cast) {
+        try {
+          const ctx = cast.framework.CastContext.getInstance();
+          let session = ctx.getCurrentSession();
+          if (!session) {
+            await ctx.requestSession();
+            session = ctx.getCurrentSession();
+          }
+          if (!session) return false;
+
+          const mediaInfo = new chrome.cast.media.MediaInfo(hlsUrl, 'application/x-mpegURL');
+          mediaInfo.streamType = cur.kind === 'live'
+            ? chrome.cast.media.StreamType.LIVE
+            : chrome.cast.media.StreamType.BUFFERED;
+          const meta = new chrome.cast.media.GenericMediaMetadata();
+          meta.title = cur.title || 'Fubustreams';
+          meta.subtitle = cur.badge || (cur.kind === 'live' ? 'Live TV' : 'VOD');
+          const img = cur.item?.backdrop || cur.item?.poster || '';
+          if (img && /^https?:\/\//i.test(img)) meta.images = [new chrome.cast.Image(img)];
+          mediaInfo.metadata = meta;
+
+          const req = new chrome.cast.media.LoadRequest(mediaInfo);
+          req.autoplay = true;
+          await session.loadMedia(req);
+          activeCastDeviceName = session.getCastDevice()?.friendlyName || 'TV';
+          updateCastIndicators();
+          toggleTvCastModal(false);
+          showToast(`Casting ${cur.title} to ${activeCastDeviceName}`, 3200);
+          return true;
+        } catch (err) {
+          if (err !== 'cancel') showToast(`Chromecast error: ${err?.message || err || 'Could not connect'}`);
+          return false;
+        }
+      }
+
+      // AirPlay / Native RemotePlayback fallback (Safari / Edge / Android Chrome)
+      if (videoEl) {
+        try {
+          if (typeof videoEl.webkitShowPlaybackTargetPicker === 'function') {
+            videoEl.src = hlsUrl;
+            videoEl.webkitShowPlaybackTargetPicker();
+            return true;
+          }
+          if (videoEl.remote && typeof videoEl.remote.prompt === 'function') {
+            videoEl.src = hlsUrl;
+            await videoEl.remote.prompt();
+            return true;
+          }
+        } catch (_) {}
+      }
+      showToast('Chromecast requires Chrome — or select a Fubustreams TV below', 3200);
+      return false;
+    }
+
+    async function loadDiscoveredTvDevices() {
+      try {
+        const res = await fetch('/api/tv-pair/devices');
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && Array.isArray(data.devices)) {
+          discoveredTvDevices = data.devices.filter(d => d.code !== state.tvReceiverCode);
+          const listEl = document.getElementById('discoveredTvList');
+          if (listEl) listEl.innerHTML = renderDiscoveredTvRows();
+        }
+      } catch (_) {}
+    }
+
+    function renderDiscoveredTvRows() {
+      if (!discoveredTvDevices.length) {
+        return `<div class="text-[11px] text-[#85858b] py-1">No active Fubustreams TVs found yet — open Fubustreams on your TV or use Chromecast above.</div>`;
+      }
+      return discoveredTvDevices.map(d => {
+        const isConnected = state.tvRemoteTargetCode === d.code;
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#19191b] border ${isConnected ? 'border-[#4cc38a]/50' : 'border-white/[0.08]'}">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-[#ededed] truncate">${escapeHtml(d.tvName || 'Living Room TV')}</div>
+              <div class="text-[11px] font-mono text-[#85858b]">Code ${escapeHtml(d.code)} ${isConnected ? '• Connected' : ''}</div>
+            </div>
+            <button onclick="quickCastToDiscoveredTv('${escapeHtml(d.code)}','${escapeHtml(d.roomToken || '')}')" class="px-3 h-7 rounded-md ${isConnected ? 'bg-[#4cc38a]/20 text-[#4cc38a]' : 'btn-primary'} text-[11px] font-semibold shrink-0">
+              ${state.currentStream ? 'Cast now' : (isConnected ? 'Connected' : 'Connect')}
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    async function quickCastToDiscoveredTv(code, token) {
+      await connectPhoneRemote(code, token);
+      if (state.currentStream && state.tvRemoteTargetCode === code) {
+        castCurrentStreamToTv(true);
+        toggleTvCastModal(false);
+      }
+    }
 
     function updateCastIndicators() {
       const hdr = document.getElementById('castHeaderBtn');
       const playerBtn = document.getElementById('castToTvPlayerBtn');
       const castIcon = '<svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg>';
       if (hdr) {
-        if (state.tvRemoteTargetCode) {
+        if (activeCastDeviceName) {
+          hdr.classList.add('nav-active');
+          hdr.classList.remove('bg-emerald-600/30', 'border-emerald-400/50', 'text-emerald-200');
+          hdr.innerHTML = `${castIcon}<span class="hidden xl:inline truncate max-w-[110px]">${escapeHtml(activeCastDeviceName)}</span>`;
+        } else if (state.tvRemoteTargetCode) {
           hdr.classList.add('nav-active');
           hdr.classList.remove('bg-emerald-600/30', 'border-emerald-400/50', 'text-emerald-200');
           hdr.innerHTML = `${castIcon}<span class="hidden xl:inline font-mono">TV ${escapeHtml(state.tvRemoteTargetCode)}</span>`;
@@ -961,7 +1139,9 @@
       }
       if (playerBtn) {
         playerBtn.classList.remove('hidden');
-        playerBtn.textContent = state.tvRemoteTargetCode ? `Cast → ${state.tvRemoteTargetCode}` : 'Cast to TV';
+        playerBtn.textContent = activeCastDeviceName
+          ? `Casting → ${activeCastDeviceName}`
+          : (state.tvRemoteTargetCode ? `Cast → ${state.tvRemoteTargetCode}` : 'Cast to TV');
       }
     }
 
@@ -971,7 +1151,10 @@
       if (tab) state.tvCastTab = tab;
       const open = typeof force === 'boolean' ? force : modal.classList.contains('hidden');
       modal.classList.toggle('hidden', !open);
-      if (open) renderTvCastModal();
+      if (open) {
+        renderTvCastModal();
+        if (state.tvCastTab !== 'receiver') loadDiscoveredTvDevices();
+      }
     }
 
     function renderTvCastModal() {
@@ -1008,33 +1191,56 @@
           </div>`;
       } else {
         body.innerHTML = `
-          <div class="p-4 rounded-xl bg-[#232325] border border-white/10 space-y-3">
-            <div class="text-xs text-[#a1a1a6]">Enter the 4-digit TV code (same account) or paste the TV pairing link</div>
-            <div class="flex gap-2">
-              <input id="remoteTvCodeInput" type="text" value="${escapeHtml(state.tvRemoteTargetCode)}" placeholder="4829 or #pair=..."
-                class="flex-1 min-w-0 bg-[#0f0f10] border border-white/[0.08] rounded-lg px-3 py-2 text-center text-sm font-mono font-semibold text-[#ededed]" />
-              <button id="connectRemoteBtn" onclick="connectPhoneRemote()" class="px-4 py-2 rounded-lg btn-primary text-xs font-semibold whitespace-nowrap">Pair with TV</button>
-              ${state.tvRemoteTargetCode ? `<button onclick="disconnectPhoneRemote()" class="px-3 py-2 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-xs font-medium">Unpair</button>` : ''}
-            </div>
-            ${state.tvRemoteTargetCode ? `
-              <div class="pt-3 border-t border-white/10 space-y-2.5">
-                <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300"><span class="on-air-dot"></span><span>Connected to TV <span class="font-mono">${escapeHtml(state.tvRemoteTargetCode)}</span></span></div>
-                <div class="grid grid-cols-3 gap-2 text-xs">
-                  <button onclick="sendTvCommand('ch_prev')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">CH -</button>
-                  <button onclick="sendTvCommand('ch_last')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">Last ch</button>
-                  <button onclick="sendTvCommand('ch_next')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">CH +</button>
+          <div class="space-y-3">
+            <div class="p-3.5 rounded-xl bg-[#232325] border border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-semibold text-[#ededed]">Wi-Fi TVs (Chromecast / Google TV / AirPlay)</div>
+                  <div class="text-[11px] text-[#85858b]">Stream directly to any Cast-enabled TV on your network</div>
                 </div>
-                <div class="grid grid-cols-2 gap-2 text-xs">
-                  <button onclick="beamProfileToTv()" class="py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] font-medium">Sync profile to TV</button>
-                  <button onclick="sendTvCommand('close_player')" class="py-2 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white font-medium">Stop playback</button>
-                </div>
+                <button onclick="castCurrentStreamToChromecast()" class="px-3.5 h-8 rounded-lg btn-primary text-xs font-semibold whitespace-nowrap shrink-0">
+                  ${activeCastDeviceName ? 'Cast Again' : 'Choose TV'}
+                </button>
               </div>
-            ` : ''}
+              ${activeCastDeviceName ? `<div class="inline-flex items-center gap-1.5 text-[11px] text-[#4cc38a] font-medium"><span class="on-air-dot"></span><span>Connected to ${escapeHtml(activeCastDeviceName)}</span></div>` : ''}
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-[#232325] border border-white/10 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-[#ededed]">Fubustreams TVs on Your Account</span>
+                <button onclick="loadDiscoveredTvDevices()" class="text-[11px] text-[#a1a1a6] hover:text-white">Refresh</button>
+              </div>
+              <div id="discoveredTvList" class="space-y-1.5">${renderDiscoveredTvRows()}</div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-[#232325] border border-white/10 space-y-3">
+              <div class="text-xs text-[#a1a1a6]">Or enter a 4-digit TV code / paste pairing link</div>
+              <div class="flex gap-2">
+                <input id="remoteTvCodeInput" type="text" value="${escapeHtml(state.tvRemoteTargetCode)}" placeholder="4829 or #pair=..."
+                  class="flex-1 min-w-0 bg-[#0f0f10] border border-white/[0.08] rounded-lg px-3 py-2 text-center text-sm font-mono font-semibold text-[#ededed]" />
+                <button id="connectRemoteBtn" onclick="connectPhoneRemote()" class="px-4 py-2 rounded-lg bg-[#19191b] hover:bg-[#2d2d30] border border-white/[0.10] text-xs font-semibold whitespace-nowrap">Pair</button>
+                ${state.tvRemoteTargetCode ? `<button onclick="disconnectPhoneRemote()" class="px-3 py-2 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-xs font-medium">Unpair</button>` : ''}
+              </div>
+              ${state.tvRemoteTargetCode ? `
+                <div class="pt-3 border-t border-white/10 space-y-2.5">
+                  <div class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300"><span class="on-air-dot"></span><span>Connected to TV <span class="font-mono">${escapeHtml(state.tvRemoteTargetCode)}</span></span></div>
+                  <div class="grid grid-cols-3 gap-2 text-xs">
+                    <button onclick="sendTvCommand('ch_prev')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">CH -</button>
+                    <button onclick="sendTvCommand('ch_last')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">Last ch</button>
+                    <button onclick="sendTvCommand('ch_next')" class="py-2 rounded-lg bg-[#19191b] hover:bg-[#232325] font-medium">CH +</button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 text-xs">
+                    <button onclick="beamProfileToTv()" class="py-2 rounded-lg bg-[#232325] border border-white/[0.08] hover:bg-[#2d2d30] hover:text-[#ededed] text-[#a1a1a6] font-medium">Sync profile to TV</button>
+                    <button onclick="sendTvCommand('close_player')" class="py-2 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-200 hover:text-white font-medium">Stop playback</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
           </div>`;
       }
     }
 
-    async function startTvReceiverMode() {
+    async function startTvReceiverMode(silent = false) {
       try {
         const res = await fetch('/api/tv-pair/create', {
           method: 'POST',
@@ -1042,7 +1248,7 @@
           body: JSON.stringify({
             existingCode: state.tvReceiverCode,
             existingToken: state.tvReceiverToken,
-            tvName: state.profileName || 'Living Room TV'
+            tvName: state.profileName || (IS_SMART_TV_WEBVIEW ? 'Smart TV' : 'Living Room TV')
           })
         });
         const data = await res.json();
@@ -1056,10 +1262,12 @@
         clearInterval(tvPollTimer);
         tvPollTimer = setInterval(pollTvRoom, 2500);
         updateCastIndicators();
-        renderTvCastModal();
-        showToast(`TV Pairing Code ${data.code} active`, 3200);
+        if (!silent) {
+          renderTvCastModal();
+          showToast(`TV Pairing Code ${data.code} active`, 3200);
+        }
       } catch (err) {
-        showToast(`TV Pairing error: ${err.message}`);
+        if (!silent) showToast(`TV Pairing error: ${err.message}`);
       }
     }
 
@@ -1110,29 +1318,38 @@
       } catch (_) {}
     }
 
-    function executeTvCastCommand(cmd) {
+    async function executeTvCastCommand(cmd) {
       if (!cmd || !cmd.type) return;
       const p = cmd.payload || {};
       const from = cmd.senderName || 'Phone Remote';
       if (cmd.type === 'play_channel' && p.slug) {
-        const idx = state.channels.findIndex(c =>c.slug === p.slug);
+        const idx = state.channels.findIndex(c => c.slug === p.slug);
         if (idx >= 0) {
           toggleTvCastModal(false);
-          playChannelByIndex(idx);
+          toggleDrawer?.(false);
+          toggleCommandPalette?.(false);
+          playChannelByIndex(idx, Number(p.activeIdx) || 0);
           document.getElementById('playerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          showToast(` ${from} cast ${state.channels[idx].name} to TV`, 3500);
+          showToast(`${from} cast ${state.channels[idx].name} to TV`, 3500);
         }
       } else if (cmd.type === 'play_sports' && p.gameId) {
         toggleTvCastModal(false);
+        toggleDrawer?.(false);
+        toggleCommandPalette?.(false);
+        if (!state.sports.length && typeof fetchSports === 'function') {
+          try { await fetchSports(); } catch (_) {}
+        }
         playSportsById(p.gameId);
         document.getElementById('playerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        showToast(` ${from} cast Live Sports to TV`, 3500);
+        showToast(`${from} cast Live Sports to TV`, 3500);
       } else if (cmd.type === 'play_vod' && p.item) {
         toggleTvCastModal(false);
+        toggleDrawer?.(false);
+        toggleCommandPalette?.(false);
         const id = registerItem(p.item);
-        playVodById(id, p.season || 1, p.episode || 1);
+        await playVodById(id, p.season || 1, p.episode || 1, Number(p.activeIdx) || 0, p.serverLabel || '');
         document.getElementById('playerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        showToast(` ${from} cast ${p.item.title} to TV`, 3500);
+        showToast(`${from} cast ${p.item.title} to TV`, 3500);
       } else if (cmd.type === 'ch_next') {
         nextChannel();
       } else if (cmd.type === 'ch_prev') {
@@ -1229,22 +1446,32 @@
       }
     }
 
-    function castCurrentStreamToTv() {
+    function castCurrentStreamToTv(forceRemoteTv = false) {
       const cur = state.currentStream;
-      if (!cur) return;
+      if (!cur) {
+        toggleTvCastModal(true, 'remote');
+        return;
+      }
+      if (!forceRemoteTv && activeCastDeviceName && castFrameworkReady) {
+        castCurrentStreamToChromecast(cur);
+        return;
+      }
       if (!state.tvRemoteTargetCode) {
         toggleTvCastModal(true, 'remote');
-        return showToast('Pair with your TV first to cast this stream');
+        return;
       }
+      const activeLabel = cur.links?.[cur.activeIdx]?.label || '';
       if (cur.sportsEvent?.id) {
-        sendTvCommand('play_sports', { gameId: cur.sportsEvent.id });
+        sendTvCommand('play_sports', { gameId: cur.sportsEvent.id, activeIdx: cur.activeIdx || 0 });
       } else if (cur.kind === 'live' && cur.slug) {
-        sendTvCommand('play_channel', { slug: cur.slug });
+        sendTvCommand('play_channel', { slug: cur.slug, activeIdx: cur.activeIdx || 0 });
       } else if (cur.kind === 'vod' && cur.item) {
         sendTvCommand('play_vod', {
           item: { id: cur.item.id, title: cur.item.title, type: cur.item.type, year: cur.item.year, tmdbId: cur.item.tmdbId, imdbId: cur.item.imdbId, mazeId: cur.item.mazeId, poster: cur.item.poster, backdrop: cur.item.backdrop, network: cur.item.network },
           season: cur.season || 1,
-          episode: cur.episode || 1
+          episode: cur.episode || 1,
+          activeIdx: cur.activeIdx || 0,
+          serverLabel: activeLabel
         });
       }
     }
@@ -3750,7 +3977,7 @@
       }
     }
 
-    function playChannelByIndex(idx) {
+    function playChannelByIndex(idx, activeIdxOverride = 0) {
       const ch = state.channels[idx];
       if (!ch) return;
       if (state.currentStream?.kind === 'live' && state.currentStream.slug && state.currentStream.slug !== ch.slug) {
@@ -3758,7 +3985,8 @@
         state.lastChannelSlug = state.currentStream.slug;
         localStorage.setItem('fubu_last_channel', state.lastChannelSlug);
       }
-      state.currentStream = { kind: 'live', slug: ch.slug, title: ch.name, links: ch.links, badge: `Live TV • Ch ${ch.id}`, activeIdx: 0, channelIndex: idx, runtime: 60 };
+      const safeIdx = Math.max(0, Math.min(Number(activeIdxOverride) || 0, Math.max(0, (ch.links?.length || 1) - 1)));
+      state.currentStream = { kind: 'live', slug: ch.slug, title: ch.name, links: ch.links, badge: `Live TV • Ch ${ch.id}`, activeIdx: safeIdx, channelIndex: idx, runtime: 60 };
       openPlayerUI();
     }
 
@@ -3801,7 +4029,7 @@
       return p;
     }
 
-    async function playVodById(id, season = 1, episode = 1) {
+    async function playVodById(id, season = 1, episode = 1, activeIdxOverride = null, preferredLabelOverride = '') {
       let item = itemRegistry[String(id)];
       if (!item) return;
       const reqId = ++vodPlaySeq;
@@ -3888,9 +4116,11 @@
 
       const preferredVodMap = JSON.parse(localStorage.getItem('fubu_vod_sources') || '{}');
       const showSrcKey = String(updatedItem.id || updatedItem.imdbId || updatedItem.title || '');
-      const savedLabel = preferredVodMap[showSrcKey] || preferredVodMap.__last__ || '';
+      const savedLabel = preferredLabelOverride || preferredVodMap[showSrcKey] || preferredVodMap.__last__ || '';
       const rawMatchedIdx = savedLabel ? data.links.findIndex(l => l.label === savedLabel) : -1;
-      const matchedIdx = (rawMatchedIdx >= 0 && (!data.links[0]?.adFreeExtracted || data.links[rawMatchedIdx]?.isHls)) ? rawMatchedIdx : 0;
+      const matchedIdx = (typeof activeIdxOverride === 'number' && activeIdxOverride >= 0 && activeIdxOverride < data.links.length)
+        ? activeIdxOverride
+        : ((rawMatchedIdx >= 0 && (!data.links[0]?.adFreeExtracted || data.links[rawMatchedIdx]?.isHls)) ? rawMatchedIdx : 0);
 
       state.currentStream = {
         kind: 'vod',
@@ -7526,6 +7756,9 @@
         }, { passive: true });
       }
     })();
+    if ((state.leanbackMode || IS_SMART_TV_WEBVIEW) && !state.tvReceiverActive) {
+      startTvReceiverMode(true);
+    }
     init();
   </script>
 </body>
