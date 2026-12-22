@@ -551,7 +551,7 @@ function isAdminAuthorized(req) {
 
 function signCastStreamToken(ttlMs = 4 * 3600 * 1000) {
   const exp = Date.now() + ttlMs;
-  const sig = crypto.createHmac('sha256', ACCESS_SECRET).update(`cast:${exp}`).digest('base64url');
+  const sig = crypto.createHmac('sha256', getAccessSecret()).update(`cast:${exp}`).digest('base64url');
   return `${exp}.${sig}`;
 }
 
@@ -560,7 +560,7 @@ function verifyCastStreamToken(rawToken) {
   if (parts.length !== 2) return false;
   const exp = Number(parts[0]);
   if (!Number.isFinite(exp) || Date.now() > exp) return false;
-  const expected = crypto.createHmac('sha256', ACCESS_SECRET).update(`cast:${exp}`).digest('base64url');
+  const expected = crypto.createHmac('sha256', getAccessSecret()).update(`cast:${exp}`).digest('base64url');
   return timingSafeStrEqual(parts[1], expected);
 }
 
