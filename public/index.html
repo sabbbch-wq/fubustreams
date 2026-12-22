@@ -169,6 +169,17 @@
     body.leanback-mode #topNavPills button { font-size: 0.95rem !important; padding: 0.5rem 1rem !important; }
     body.leanback-mode h1 { font-size: 2.25rem !important; }
     body.leanback-mode h2 { font-size: 1.5rem !important; }
+    body.leanback-mode #playerSection button,
+    body.leanback-mode #playerSection select {
+      min-height: 40px;
+      padding-left: 0.75rem;
+      padding-right: 0.75rem;
+      font-size: 0.85rem;
+    }
+    body.leanback-mode #serverLinksContainer button {
+      min-height: 46px;
+      font-size: 0.875rem;
+    }
 
     /* High-Craft Micro-Interactions (Dark Graphite) */
     header.surface-bar {
@@ -336,7 +347,7 @@
           <span class="hidden xl:inline">Cast</span>
         </button>
 
-        <button onclick="toggleLeanbackMode()" id="leanbackHeaderBtn" class="hidden xl:flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="10-foot TV layout">
+        <button onclick="toggleLeanbackMode()" id="leanbackHeaderBtn" class="hidden md:flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="10-foot TV layout">
           <svg class="ui-icon" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
           <span>TV mode</span>
         </button>
@@ -613,6 +624,7 @@
               <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Cast to paired TV">Cast</button>
               <button id="theaterBtn" onclick="toggleTheaterMode()" class="hidden md:inline-flex items-center px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Theater mode (T)">Theater</button>
               <button id="pipBtn" onclick="togglePip()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Picture-in-picture (P)">PiP</button>
+              <button id="undoFailoverBtn" onclick="undoLastFailover()" class="hidden px-2.5 h-7 rounded-md bg-[#4cc38a]/20 border border-[#4cc38a]/50 text-[#4cc38a] hover:bg-[#4cc38a]/30 font-semibold" title="Return to previous working source">Back to #1</button>
               <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium" title="Auto-switch if stream stalls">Failover: On</button>
               <button id="sandboxBtn" onclick="toggleStrictSandbox()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] hover:bg-[#232325] font-medium" title="Strict HTML5 sandbox blocks pop-ups and redirects by default">Sandbox: Strict</button>
               <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-mono text-[11px]" title="Audio boost (+6dB)">+6dB</button>
@@ -3977,7 +3989,7 @@
       }
     }
 
-    function playChannelByIndex(idx, activeIdxOverride = 0) {
+    function playChannelByIndex(idx, activeIdxOverride = null) {
       const ch = state.channels[idx];
       if (!ch) return;
       if (state.currentStream?.kind === 'live' && state.currentStream.slug && state.currentStream.slug !== ch.slug) {
@@ -3985,7 +3997,18 @@
         state.lastChannelSlug = state.currentStream.slug;
         localStorage.setItem('fubu_last_channel', state.lastChannelSlug);
       }
-      const safeIdx = Math.max(0, Math.min(Number(activeIdxOverride) || 0, Math.max(0, (ch.links?.length || 1) - 1)));
+      let startIdx = 0;
+      if (typeof activeIdxOverride === 'number' && activeIdxOverride >= 0) {
+        startIdx = activeIdxOverride;
+      } else {
+        try {
+          const liveMap = JSON.parse(localStorage.getItem('fubu_live_sources') || '{}');
+          const savedLbl = liveMap[ch.slug];
+          const found = savedLbl ? (ch.links || []).findIndex(l => l.label === savedLbl) : -1;
+          if (found >= 0 && (ch.links[found]?.isHls || !ch.links[0]?.isHls)) startIdx = found;
+        } catch (_) {}
+      }
+      const safeIdx = Math.max(0, Math.min(startIdx, Math.max(0, (ch.links?.length || 1) - 1)));
       state.currentStream = { kind: 'live', slug: ch.slug, title: ch.name, links: ch.links, badge: `Live TV • Ch ${ch.id}`, activeIdx: safeIdx, channelIndex: idx, runtime: 60 };
       openPlayerUI();
     }
@@ -4278,12 +4301,18 @@
         const langTag = (link.tag && link.tag !== 'Clean' && link.tag !== 'HD') ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] font-mono text-[10px] shrink-0">${escapeHtml(link.tag)}</span>` : '';
         return `
         <button onclick="loadServerIndex(${i})"
-          class="px-3 h-9 rounded-lg text-xs font-medium flex items-center gap-2 truncate border ${isActive ? 'nav-active' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]'}">
-          <span class="w-4 text-center font-mono text-[11px] text-[#85858b] shrink-0">${i + 1}</span>
+          class="px-3 h-9 rounded-lg text-xs font-medium flex items-center gap-2 truncate border ${isActive ? 'nav-active border-[#4cc38a]/60' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]'}">
+          <span class="w-4 text-center font-mono text-[11px] ${isActive ? 'text-[#4cc38a]' : 'text-[#85858b]'} shrink-0">${i + 1}</span>
           <span class="truncate">${escapeHtml(link.label || '')}</span>
           ${langTag}${typeBadge}${speedTag}
         </button>`;
       }).join('');
+      const undoBtn = document.getElementById('undoFailoverBtn');
+      if (undoBtn) {
+        const hasPrev = typeof cur.prevSourceIdx === 'number' && cur.prevSourceIdx !== cur.activeIdx && cur.links?.[cur.prevSourceIdx];
+        undoBtn.classList.toggle('hidden', !hasPrev);
+        if (hasPrev) undoBtn.textContent = `Back to #${cur.prevSourceIdx + 1}`;
+      }
     }
 
     let hlsStatusHideTimer = null;
@@ -4339,6 +4368,16 @@
       }).catch(() => {});
     }
 
+    function undoLastFailover() {
+      const cur = state.currentStream;
+      if (!cur || typeof cur.prevSourceIdx !== 'number' || !cur.links?.[cur.prevSourceIdx]) return;
+      const target = cur.prevSourceIdx;
+      cur.prevSourceIdx = null;
+      cur._reloadedOnce = false;
+      showToast(`Returning to Source #${target + 1}: ${cur.links[target].label}`, 2400);
+      loadServerIndex(target);
+    }
+
     function triggerFailover(cur, idx, reason) {
       clearTimeout(failoverTimer);
       if (state.currentStream !== cur) return;
@@ -4346,11 +4385,19 @@
       if (failedLink?.isHls && failedLink.rawUrl) {
         reportStreamHealth(failedLink.rawUrl, false);
       }
+      // If this source was already playing cleanly and hit a transient lag spike, try 1 reload before abandoning it
+      if (cur.hadPlaybackStarted && !cur._reloadedOnce && failedLink?.isHls) {
+        cur._reloadedOnce = true;
+        setStreamStatus(`Re-connecting ${failedLink.label}...`, false);
+        loadServerIndex(idx, true);
+        return;
+      }
       if (state.autoFailover && cur.links[idx + 1]) {
-        setStreamStatus(`${reason} — switching to ${cur.links[idx + 1].label}`, false);
+        cur.prevSourceIdx = typeof cur.lastWorkingIdx === 'number' ? cur.lastWorkingIdx : idx;
+        setStreamStatus(`${reason} — switched to #${idx + 2} (click Back to #${cur.prevSourceIdx + 1} anytime)`, false);
         loadServerIndex(idx + 1);
       } else {
-        setStreamStatus(`${reason} — try another source`, false);
+        setStreamStatus(`${reason} — pick another source on the right`, false);
       }
     }
 
@@ -4471,6 +4518,16 @@
 
         const markPlaying = () => {
           playbackStarted = true;
+          cur.hadPlaybackStarted = true;
+          cur.lastWorkingIdx = idx;
+          cur._reloadedOnce = false;
+          if (cur.kind === 'live' && cur.slug && linkObj?.label) {
+            try {
+              const liveMap = JSON.parse(localStorage.getItem('fubu_live_sources') || '{}');
+              liveMap[cur.slug] = linkObj.label;
+              localStorage.setItem('fubu_live_sources', JSON.stringify(liveMap));
+            } catch (_) {}
+          }
           clearTimeout(failoverTimer);
           clearTimeout(window._hlsStallTimer);
           const bootMs = Date.now() - startTs;
@@ -4507,12 +4564,12 @@
           }
         };
 
-        // 8-second self-healing startup watchdog: auto-failover if playback hasn't actually started
+        // 11-second self-healing startup watchdog: auto-failover if playback hasn't actually started
         failoverTimer = setTimeout(() => {
           if (!playbackStarted && state.currentStream === cur && cur.activeIdx === idx) {
             triggerFailover(cur, idx, 'Stream timed out');
           }
-        }, 8000);
+        }, 11000);
 
         if (linkObj.isMpegTs) {
           const bootMpegTs = () => {
