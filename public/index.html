@@ -612,6 +612,10 @@
               <span id="playerTitle" class="font-medium text-[#ededed] text-sm truncate">Loading</span>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              <button id="playPauseBtn" onclick="togglePlayPause()" class="hidden px-2.5 h-7 rounded-md btn-primary font-medium" title="Play / Pause (Space / K)">Pause</button>
+              <button id="seekBack15Btn" onclick="seekDelta15(-15)" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Rewind 15s">-15s</button>
+              <button id="seekFwd15Btn" onclick="seekDelta15(15)" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Forward 15s">+15s</button>
+              <button id="playerFullscreenBtn" onclick="fullscreenPlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Fullscreen (F)">Fullscreen</button>
               <button id="miniGuideBtn" onclick="toggleMiniGuide()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] hover:bg-[#232325] font-medium" title="Live mini-guide (G)">Guide</button>
               <button id="lastChBtn" onclick="recallLastChannel()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] font-medium" title="Previous channel (L)">Last ch</button>
               <button id="skipIntroBtn" onclick="skipIntro85()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] hover:bg-[#232325] font-medium" title="Skip intro (+85s)">Skip intro</button>
@@ -2090,7 +2094,29 @@
       showGestureHud(deltaSec >0 ? ` +${deltaSec}s` : ` ${deltaSec}s`);
     }
 
-    function minimizePlayer() {
+    function togglePlayPause() {
+      const video = document.getElementById('hlsVideoPlayer');
+      const btn = document.getElementById('playPauseBtn');
+      if (!video || video.classList.contains('hidden')) return;
+      if (video.paused) {
+        video.play().catch(() => {});
+        if (btn) btn.textContent = 'Pause';
+      } else {
+        video.pause();
+        if (btn) btn.textContent = 'Play';
+      }
+    }
+
+    function updatePlayerTransportControls(isVideo) {
+      document.getElementById('playPauseBtn')?.classList.toggle('hidden', !isVideo);
+      document.getElementById('seekBack15Btn')?.classList.toggle('hidden', !isVideo);
+      document.getElementById('seekFwd15Btn')?.classList.toggle('hidden', !isVideo);
+      const btn = document.getElementById('playPauseBtn');
+      const v = document.getElementById('hlsVideoPlayer');
+      if (btn && v) btn.textContent = v.paused ? 'Play' : 'Pause';
+    }
+
+    function minimizePlayer(silent = false) {
       if (!state.currentStream) return;
       state.playerMinimized = true;
       document.getElementById('playerSection')?.classList.add('hidden');
@@ -2102,7 +2128,7 @@
       }
       document.getElementById('scrollTopBtn')?.classList.remove('bottom-4');
       document.getElementById('scrollTopBtn')?.classList.add('bottom-20');
-      showToast('Player minimized — tap Expand to return');
+      if (!silent) showToast('Player minimized — tap Expand to return');
     }
 
     function expandMiniPlayer() {
@@ -3033,11 +3059,10 @@
 
       const video = document.getElementById('hlsVideoPlayer');
       const k = e.key.toLowerCase();
-      if (e.key === ' ' || k === 'k') {
+      if (e.key === ' ' || k === 'k' || e.key === 'MediaPlayPause') {
         if (video && !video.classList.contains('hidden')) {
           e.preventDefault();
-          if (video.paused) video.play().catch(() => {});
-          else video.pause();
+          togglePlayPause();
         }
       } else if (k === 'm') {
         if (video && !video.classList.contains('hidden')) {
@@ -4143,7 +4168,7 @@
       const rawMatchedIdx = savedLabel ? data.links.findIndex(l => l.label === savedLabel) : -1;
       const matchedIdx = (typeof activeIdxOverride === 'number' && activeIdxOverride >= 0 && activeIdxOverride < data.links.length)
         ? activeIdxOverride
-        : ((rawMatchedIdx >= 0 && (!data.links[0]?.adFreeExtracted || data.links[rawMatchedIdx]?.isHls)) ? rawMatchedIdx : 0);
+        : (rawMatchedIdx >= 0 ? rawMatchedIdx : 0);
 
       state.currentStream = {
         kind: 'vod',
@@ -4490,6 +4515,8 @@
       }
       video.onerror = null;
       video.onplaying = null;
+      video.onpause = null;
+      video.ontimeupdate = null;
       video.onloadeddata = null;
       video.onwaiting = null;
       video.onended = null;
@@ -4505,6 +4532,7 @@
         video.setAttribute('webkit-playsinline', '');
         video.autoplay = true;
         video.classList.remove('hidden');
+        updatePlayerTransportControls(true);
         pipBtn.classList.remove('hidden');
         const speedBtnEl = document.getElementById('speedBtn');
         if (speedBtnEl) speedBtnEl.classList.toggle('hidden', cur.kind === 'live');
@@ -4543,7 +4571,24 @@
             mediaRetries = 0;
           }, 15000);
         };
-        video.onplaying = markPlaying;
+        video.onplaying = () => {
+          markPlaying();
+          const btn = document.getElementById('playPauseBtn');
+          if (btn) btn.textContent = 'Pause';
+        };
+        video.onpause = () => {
+          const btn = document.getElementById('playPauseBtn');
+          if (btn) btn.textContent = 'Play';
+        };
+        video.ontimeupdate = () => {
+          if (!state.autoPlayNext || cur.kind !== 'vod' || cur.item?.type !== 'tv') return;
+          if (cur._creditsAutoNextShown || !Number.isFinite(video.duration) || video.duration < 180) return;
+          const remaining = video.duration - (video.currentTime || 0);
+          if (remaining > 0 && remaining <= 45) {
+            cur._creditsAutoNextShown = true;
+            startNextEpisodeCountdown(5);
+          }
+        };
         video.onwaiting = () => {
           if (!playbackStarted) return;
           clearTimeout(window._hlsStallTimer);
@@ -4560,7 +4605,8 @@
         };
         video.onended = () => {
           if (state.autoPlayNext && cur.kind === 'vod' && cur.item?.type === 'tv') {
-            startNextEpisodeCountdown(10);
+            if (cur._creditsAutoNextShown) playNextEpisodeNow();
+            else startNextEpisodeCountdown(5);
           }
         };
 
@@ -4711,6 +4757,7 @@
         video.pause();
         video.removeAttribute('src');
         video.load();
+        updatePlayerTransportControls(false);
         iframe.classList.remove('hidden');
         // Apply Strict HTML5 Kernel Sandbox BY DEFAULT; /api/stream-frame loads via authenticated parent fetch() -> opaque srcdoc so HttpOnly beta cookies work cleanly with ZERO 401s and ZERO cookie leakage!
         const isFirstPartyHlsPlayer = finalUrl.startsWith('/api/hls-player');
@@ -4859,6 +4906,9 @@
     }
 
     function switchView(view) {
+      if (state.currentStream && !state.playerMinimized && !document.getElementById('playerSection')?.classList.contains('hidden')) {
+        minimizePlayer(true);
+      }
       if ((view === 'movies' || view === 'series') && state.view !== view) {
         state.filterGenre = 'All';
         state.filterCountry = 'All';
@@ -4867,6 +4917,7 @@
       }
       state.view = view;
       renderView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     async function testResidentialTunnel() {
