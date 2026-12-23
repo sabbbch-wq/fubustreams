@@ -7964,6 +7964,7 @@
     })();
     // TV App Edition: floating mouse cursor, big Play overlay, D-pad + media keys
     (function initTvEdition() {
+      document.body.classList.toggle('leanback-mode', Boolean(state.leanbackMode));
       const playerBox = document.getElementById('playerMediaBox');
       const video = document.getElementById('hlsVideoPlayer');
 
