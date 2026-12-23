@@ -172,10 +172,28 @@
     body.leanback-mode h1 { font-size: 2.25rem !important; }
     body.leanback-mode h2 { font-size: 1.5rem !important; }
 
-    /* TV App Edition: overscan-safe layout, big focus, floating mouse */
+    /* TV App Edition: 10-foot Left Rail, Cinema Player, overscan-safe layout, floating mouse */
     .tv-only { display: none; }
     body.leanback-mode .tv-only { display: flex !important; }
-    body.leanback-mode { padding: 1.2vh 1.8vw; cursor: none; user-select: none; -webkit-user-select: none; }
+    body.leanback-mode { padding: 1.2vh 1.8vw 1.2vh 15.25rem; cursor: none; user-select: none; -webkit-user-select: none; }
+    body.leanback-mode #topNavPills,
+    body.leanback-mode #drawerToggle,
+    body.leanback-mode header form { display: none !important; }
+    body.leanback-mode #playerVideoCol,
+    body.leanback-mode #playerSideCol { grid-column: span 12 / span 12 !important; }
+    body.leanback-mode #serverLinksContainer { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    #tvLeftRail {
+      position: fixed; top: 0; left: 0; bottom: 0; width: 14.25rem; z-index: 45;
+      background: rgba(15, 15, 16, 0.96);
+      border-right: 1px solid var(--hairline);
+      padding: 1.25rem 0.9rem;
+      flex-direction: column; gap: 0.35rem; overflow-y: auto;
+    }
+    #tvLeftRail button {
+      width: 100%; min-height: 44px; padding: 0 0.85rem; border-radius: 0.75rem;
+      display: flex; align-items: center; gap: 0.75rem; font-size: 0.95rem; font-weight: 500;
+      border: 1px solid transparent; text-align: left;
+    }
     body.leanback-mode header button, body.leanback-mode header a { min-height: 44px; }
     body.leanback-mode #topNavPills button { min-height: 44px; font-size: 1rem !important; }
     body.leanback-mode .sports-matchup-card:focus-visible,
@@ -312,6 +330,9 @@
 </head>
 <body class="min-h-screen flex flex-col">
   <a href="#mainContent" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#ededed] focus:text-[#0f0f10] focus:font-medium">Skip to content</a>
+
+  <!-- 10-FOOT TV APP LEFT NAVIGATION RAIL -->
+  <aside id="tvLeftRail" class="tv-only no-scrollbar" aria-label="TV Navigation"></aside>
 
   <!-- TOP HEADER -->
   <header class="sticky top-0 z-40 surface-bar border-b border-white/[0.08]">
@@ -3462,6 +3483,36 @@
           <span>${n.label}</span>
         </button>
       `).join('');
+
+      const tvRail = document.getElementById('tvLeftRail');
+      if (tvRail) {
+        tvRail.innerHTML = `
+          <div class="flex items-center gap-2 px-2 pb-3 mb-2 border-b border-white/[0.08]">
+            <span class="on-air-dot"></span>
+            <span class="text-base font-semibold tracking-tight text-[#ededed]">Fubustreams TV</span>
+          </div>
+          ${navItems.map(n => `
+            <button onclick="switchView('${n.id}')" class="${state.view === n.id ? 'nav-active text-[#ededed]' : 'text-[#a1a1a6] hover:bg-[#19191b] hover:text-[#ededed]'}">
+              <span class="w-5 flex items-center justify-center shrink-0">${uiIcon(n.icon)}</span>
+              <span class="truncate">${n.label}</span>
+            </button>
+          `).join('')}
+          <div class="mt-auto pt-3 border-t border-white/[0.08] space-y-1.5">
+            <button onclick="toggleCommandPalette(true)" class="text-[#a1a1a6] hover:bg-[#19191b] hover:text-[#ededed]">
+              <span class="w-5 flex items-center justify-center shrink-0">${uiIcon('search')}</span>
+              <span>Search</span>
+            </button>
+            <button onclick="window.setTvCursor?.(true)" class="text-[#a1a1a6] hover:bg-[#19191b] hover:text-[#ededed]">
+              <span class="w-5 flex items-center justify-center shrink-0"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z"/></svg></span>
+              <span>Mouse</span>
+            </button>
+            <button onclick="toggleLeanbackMode(false)" class="text-[#85858b] hover:bg-[#19191b] hover:text-[#ededed]">
+              <span class="w-5 flex items-center justify-center shrink-0">${uiIcon('x')}</span>
+              <span>Exit TV</span>
+            </button>
+          </div>
+        `;
+      }
 
       const mobileNavEl = document.getElementById('mobileBottomNavList');
       if (mobileNavEl) {
@@ -8154,7 +8205,7 @@
           const target = (ov && !ov.classList.contains('hidden')) ? ov : (pp && !pp.classList.contains('hidden') ? pp : document.getElementById('playerFullscreenBtn'));
           target?.focus({ preventScroll: true });
         } else if (!playerOpen && (ae === document.body || !ae) && state.view) {
-          const first = document.querySelector('#topNavPills button, #mainContent button, #mainContent [tabindex="0"]');
+          const first = document.querySelector('#tvLeftRail button, #mainContent button, #mainContent [tabindex="0"]');
           first?.focus({ preventScroll: true });
         }
         if (playerOpen && !lastPlayerOpen) document.getElementById('playerSection')?.scrollIntoView({ block: 'start' });
@@ -8165,6 +8216,13 @@
       startTvReceiverMode(true);
     }
     init();
+    if (state.leanbackMode) {
+      setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) {
+          document.querySelector('#tvLeftRail button, #mainContent button, #mainContent [tabindex="0"]')?.focus?.({ preventScroll: true });
+        }
+      }, 600);
+    }
   </script>
 </body>
 </html>
