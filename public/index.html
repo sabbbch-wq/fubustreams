@@ -1584,6 +1584,19 @@
     }
 
     // 1-Click Sports Quad MultiView Launcher (prioritizes live games + ad-free Direct HLS sports networks)
+    function launchPresetQuad(slugs = []) {
+      const slots = [null, null, null, null];
+      slugs.slice(0, 4).forEach((sl, i) => {
+        const ch = state.channels.find(c => c.slug === sl);
+        if (ch) slots[i] = { title: ch.name, links: ch.links, linkIdx: 0 };
+      });
+      state.multiViewSlots = slots;
+      state.soloAudioSlot = 0;
+      saveMultiView();
+      switchView('multiview');
+      showToast('4-Cam MultiView preset loaded', 2400);
+    }
+
     function launchSportsQuad(sportFilter = 'ALL') {
       const sportPool = sportFilter === 'ALL'
         ? [...state.sports]
@@ -2145,6 +2158,13 @@
           sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
       }
+    }
+
+    function onGuideSearchInput(val) {
+      state.epgSearch = val;
+      renderView();
+      const el = document.getElementById('tvGuideFilterInput');
+      if (el) { el.focus(); el.setSelectionRange(val.length, val.length); }
     }
 
     function onLiveChannelSearchInput(val) {
@@ -3082,6 +3102,12 @@
       } else if (k === 'g' && state.currentStream?.kind === 'live') {
         e.preventDefault();
         toggleMiniGuide();
+      } else if (k === 'c' && state.currentStream?.kind === 'vod') {
+        e.preventDefault();
+        toggleSubtitlesPopover();
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && video && !video.classList.contains('hidden') && (!state.leanbackMode || document.fullscreenElement)) {
+        e.preventDefault();
+        seekDelta15(e.key === 'ArrowRight' ? 10 : -10);
       } else if (k === 's' && state.currentStream?.kind === 'vod') {
         e.preventDefault();
         skipIntro85();
@@ -4556,6 +4582,20 @@
               localStorage.setItem('fubu_live_sources', JSON.stringify(liveMap));
             } catch (_) {}
           }
+          if (cur.kind === 'vod' && !cur._resumedApplied && Number.isFinite(video.duration) && video.duration > 120) {
+            cur._resumedApplied = true;
+            try {
+              const posKey = `${cur.item?.id || cur.title}-S${cur.season || 0}E${cur.episode || 0}`;
+              const posMap = JSON.parse(localStorage.getItem('fubu_vod_positions') || '{}');
+              const saved = posMap[posKey];
+              if (saved && saved.t >= 20 && saved.t < video.duration - 60) {
+                video.currentTime = saved.t;
+                const mins = Math.floor(saved.t / 60);
+                const secs = String(Math.floor(saved.t % 60)).padStart(2, '0');
+                showToast(`Resumed from ${mins}:${secs}`, 2500);
+              }
+            } catch (_) {}
+          }
           clearTimeout(failoverTimer);
           clearTimeout(window._hlsStallTimer);
           const bootMs = Date.now() - startTs;
@@ -4581,12 +4621,24 @@
           if (btn) btn.textContent = 'Play';
         };
         video.ontimeupdate = () => {
-          if (!state.autoPlayNext || cur.kind !== 'vod' || cur.item?.type !== 'tv') return;
-          if (cur._creditsAutoNextShown || !Number.isFinite(video.duration) || video.duration < 180) return;
-          const remaining = video.duration - (video.currentTime || 0);
-          if (remaining > 0 && remaining <= 45) {
-            cur._creditsAutoNextShown = true;
-            startNextEpisodeCountdown(5);
+          if (cur.kind === 'vod' && Number.isFinite(video.duration) && video.duration > 120) {
+            const nowMs = Date.now();
+            const remaining = video.duration - (video.currentTime || 0);
+            if (!cur._lastPosSave || nowMs - cur._lastPosSave >= 5000) {
+              cur._lastPosSave = nowMs;
+              try {
+                const posKey = `${cur.item?.id || cur.title}-S${cur.season || 0}E${cur.episode || 0}`;
+                const posMap = JSON.parse(localStorage.getItem('fubu_vod_positions') || '{}');
+                if (remaining <= 45) delete posMap[posKey];
+                else posMap[posKey] = { t: Math.floor(video.currentTime || 0), dur: Math.floor(video.duration), ts: nowMs };
+                const entries = Object.entries(posMap).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
+                localStorage.setItem('fubu_vod_positions', JSON.stringify(Object.fromEntries(entries)));
+              } catch (_) {}
+            }
+            if (state.autoPlayNext && cur.item?.type === 'tv' && !cur._creditsAutoNextShown && remaining > 0 && remaining <= 45) {
+              cur._creditsAutoNextShown = true;
+              startNextEpisodeCountdown(5);
+            }
           }
         };
         video.onwaiting = () => {
@@ -5575,13 +5627,18 @@
           ? state.epgSlots
           : [fmtLocalHour(new Date(nowFloor)), fmtLocalHour(new Date(nowFloor + 3600000)), fmtLocalHour(new Date(nowFloor + 7200000))];
         const cats = ['All', ...new Set(state.channels.map(c =>c.category))];
-        const filteredCh = state.epgCategory === 'All' ? state.channels : state.channels.filter(c =>c.category === state.epgCategory);
+        const qGuide = String(state.epgSearch || '').trim().toLowerCase();
+        const filteredCh = state.channels.filter(c =>
+          (state.epgCategory === 'All' || c.category === state.epgCategory) &&
+          (!qGuide || c.name.toLowerCase().includes(qGuide) || (state.epg[c.slug]?.now || '').toLowerCase().includes(qGuide))
+        );
 
         main.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <h1 class="text-2xl font-semibold text-[#ededed]">TV Guide</h1>
-              <div class="flex flex-wrap gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <input id="tvGuideFilterInput" type="text" value="${escapeHtml(state.epgSearch || '')}" oninput="onGuideSearchInput(this.value)" placeholder="Filter guide..." aria-label="Filter TV guide" class="h-8 w-36 sm:w-44 px-2.5 rounded-lg bg-[#19191b] border border-white/[0.08] text-xs text-[#ededed] placeholder-[#85858b]" />
                 ${cats.map(c => `<button data-cat="${escapeHtml(c)}" onclick="state.epgCategory=this.dataset.cat;renderView()" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.epgCategory===c?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${escapeHtml(c)}</button>`).join('')}
               </div>
             </div>
@@ -6018,6 +6075,8 @@
                 <button onclick="launchSportsQuad('NBA BASKETBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NBA</button>
                 <button onclick="launchSportsQuad('NFL FOOTBALL')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NFL</button>
                 <button onclick="launchSportsQuad('NHL HOCKEY')" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">NHL</button>
+                <button onclick="launchPresetQuad(['cnn','bbcnews','bloomberg','cbcnews'])" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">News</button>
+                <button onclick="launchPresetQuad(['tva','lcn','rds','icirdi'])" class="px-2.5 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium">Quebec</button>
                 <button onclick="state.multiViewSlots=[null,null,null,null];state.soloAudioSlot=-1;saveMultiView();renderView()" class="px-3 py-1.5 rounded-lg bg-[#232325] text-xs font-medium hover:bg-rose-600">Clear all</button>
               </div>
             </div>
