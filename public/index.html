@@ -1772,8 +1772,12 @@
 
     function renderSportsTicker() {
       const ticker = document.getElementById('tickerItems');
+      const wrap = document.getElementById('sportsTicker');
       if (!ticker) return;
-      ticker.innerHTML = state.sports.slice(0, 12).map((ev, idx) => {
+      const liveOnly = state.sports.filter(ev => ev.isLive).slice(0, 5);
+      if (wrap) wrap.classList.toggle('hidden', liveOnly.length === 0);
+      ticker.innerHTML = liveOnly.map((ev) => {
+        const idx = state.sports.findIndex(x => x.id === ev.id);
         const isFavTeam = matchesFavoriteTeam(ev);
         const alerted = isGameAlertOn(ev.id);
         return `
@@ -1782,7 +1786,7 @@
           ${isFavTeam ? '<span class="text-amber-300"></span>' : ''}
           ${alerted ? '<span class="text-[#a1a1a6]"></span>' : ''}
           <span class="font-semibold">${escapeHtml(ev.title || '')}</span>
-          <span class="${ev.isLive ? 'text-emerald-400 font-medium' : 'text-[#a1a1a6]'} font-mono">${escapeHtml(ev.score || ev.time || '')}</span>
+          <span class="text-emerald-400 font-medium font-mono">${escapeHtml(ev.score || ev.time || 'LIVE')}</span>
         </button>`;
       }).join('');
     }
@@ -6441,15 +6445,18 @@
       main.innerHTML = `
         ${renderSpotlightSectionHtml(hero, spotlightSlides)}
 
-        ${state.sports.length ? `
+        ${(() => {
+          const liveNowGames = state.sports.filter(ev => ev.isLive).slice(0, 5);
+          if (!liveNowGames.length) return '';
+          return `
           <section id="homeSportsMatchupRail">
             <div class="flex items-center justify-between gap-2 mb-3">
               <h2 class="text-lg sm:text-xl font-medium text-[#ededed] flex items-center gap-2">
-                ${state.sports.some(s => s.isLive) ? '<span class="on-air-dot"></span>' : ''}
-                <span>Sports matchups</span>
+                <span class="on-air-dot"></span>
+                <span>Live games right now (Top ${liveNowGames.length})</span>
               </h2>
               <div class="flex items-center gap-2 shrink-0">
-                <button onclick="switchView('sports')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">All games (${state.sports.length})</button>
+                <button onclick="switchView('sports')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">Full schedule (${state.sports.length})</button>
                 <div class="hidden sm:flex items-center gap-1">
                   <button onclick="scrollCarousel('homeSportsCarousel', -520)" aria-label="Scroll matchups left" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronLeft')}</button>
                   <button onclick="scrollCarousel('homeSportsCarousel', 520)" aria-label="Scroll matchups right" class="w-7 h-7 rounded-md bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#ededed] flex items-center justify-center">${uiIcon('chevronRight')}</button>
@@ -6457,16 +6464,17 @@
               </div>
             </div>
             <div id="homeSportsCarousel" class="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth">
-              ${state.sports.slice(0, 10).map((ev, idx) => {
+              ${liveNowGames.map((ev) => {
+                const idx = state.sports.findIndex(x => x.id === ev.id);
                 const awayCol = /^#[0-9a-f]{6}$/i.test(ev.awayColor || '') ? ev.awayColor : '#1d4ed8';
                 const homeCol = /^#[0-9a-f]{6}$/i.test(ev.homeColor || '') ? ev.homeColor : '#0f766e';
                 const safeAwayLogo = safeImgSrc(ev.awayLogo);
                 const safeHomeLogo = safeImgSrc(ev.homeLogo);
                 const safeLeagueLogo = safeImgSrc(ev.leagueLogo);
                 const leagueShort = (ev.sport || '').split(' ')[0] || 'SPORTS';
-                const pillTxt = ev.isLive ? (ev.time || 'LIVE') : ev.isFinal ? `FINAL ${ev.awayScore}-${ev.homeScore}` : formatTipOffClock(ev);
+                const pillTxt = ev.time || 'LIVE';
                 return `
-                <button tabindex="0" onclick="${ev.isFinal ? `openSportsReplayModal(${idx})` : `playSportsByIndex(${idx})`}"
+                <button tabindex="0" onclick="playSportsByIndex(${idx})"
                   class="sports-matchup-card shrink-0 w-[290px] sm:w-[320px] h-44 rounded-2xl overflow-hidden relative border border-white/[0.10] hover:border-white/30 text-left select-none"
                   style="background: linear-gradient(135deg, ${awayCol} 0%, #0f1014 100%);">
                   <div class="absolute inset-0 matchup-split-right" style="background: linear-gradient(135deg, ${homeCol} 0%, #0f1014 100%);"></div>
@@ -6474,7 +6482,7 @@
                   <div class="relative z-10 h-full p-3.5 flex flex-col justify-between">
                     <div class="flex items-center justify-between gap-2">
                       ${safeLeagueLogo ? `<img src="${escapeHtml(safeLeagueLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(leagueShort)}" class="w-5 h-5 object-contain drop-shadow" />` : `<span class="text-[11px] font-mono font-semibold text-white/90">${escapeHtml(leagueShort)}</span>`}
-                      <span class="px-2.5 py-0.5 rounded-full bg-black/70 border border-white/15 text-[11px] font-mono tabular-nums text-white flex items-center gap-1.5">${ev.isLive ? '<span class="on-air-dot"></span>' : ''}${escapeHtml(pillTxt)}</span>
+                      <span class="px-2.5 py-0.5 rounded-full bg-black/70 border border-white/15 text-[11px] font-mono tabular-nums text-white flex items-center gap-1.5"><span class="on-air-dot"></span>${escapeHtml(pillTxt)}</span>
                     </div>
                     <div class="flex items-center justify-around gap-3 my-auto">
                       ${safeAwayLogo ? `<img src="${escapeHtml(safeAwayLogo)}" onerror="this.style.display='none'" alt="${escapeHtml(ev.awayTeam || '')}" class="w-16 h-16 object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)]" />` : `<span class="text-lg font-bold text-white">${escapeHtml(ev.awayAbbr || '')}</span>`}
@@ -6482,18 +6490,18 @@
                     </div>
                     <div class="min-w-0">
                       <div class="text-sm font-semibold text-white truncate drop-shadow">${escapeHtml(`${ev.awayTeam || ''} vs. ${ev.homeTeam || ''}`)}</div>
-                      <div class="text-[11px] font-mono text-white/80 truncate">${escapeHtml(leagueShort)}${ev.isLive ? ` • ${escapeHtml(ev.score || '')}` : ''}</div>
+                      <div class="text-[11px] font-mono text-white/80 truncate">${escapeHtml(leagueShort)} • ${escapeHtml(ev.score || '')}</div>
                     </div>
                   </div>
                 </button>`;
               }).join('')}
             </div>
-          </section>
-        ` : ''}
+          </section>`;
+        })()}
 
         ${(() => {
           const liveTrending = [];
-          state.sports.filter(ev => ev.isLive).slice(0, 3).forEach(ev => {
+          state.sports.filter(ev => ev.isLive).slice(0, 5).forEach(ev => {
             const idx = state.sports.findIndex(x => x.id === ev.id);
             liveTrending.push({
               isLive: true,

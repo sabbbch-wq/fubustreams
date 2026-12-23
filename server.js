@@ -4447,11 +4447,18 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
   return { links, verifiedFeed: directBroadcastHls[0]?.label || (isStreamingExclusive ? `${broadcastStr} (Pre-Game)` : targetCh.name), matchVerified: false };
 }
 
-// Shared cached ESPN NBA/NHL/NFL scoreboards (30s TTL + in-flight coalescing shared by /api/sports & /api/epg)
+// Shared cached ESPN Major Sports scoreboards (30s TTL + in-flight coalescing shared by /api/sports & /api/epg)
 const ESPN_LEAGUE_CONFIGS = [
-  { sport: 'NBA BASKETBALL', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
-  { sport: 'NHL HOCKEY', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
-  { sport: 'NFL FOOTBALL', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' }
+  { sport: 'NBA BASKETBALL', code: 'nba', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
+  { sport: 'NHL HOCKEY', code: 'nhl', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
+  { sport: 'NFL FOOTBALL', code: 'nfl', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' },
+  { sport: 'MLB BASEBALL', code: 'mlb', url: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard', defaultSlug: 'espn' },
+  { sport: 'NCAA BASKETBALL', code: 'ncaa', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard', defaultSlug: 'espn2' },
+  { sport: 'NCAA FOOTBALL', code: 'ncaa', url: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard', defaultSlug: 'espn' },
+  { sport: 'PREMIER LEAGUE', code: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard', defaultSlug: 'espn' },
+  { sport: 'CHAMPIONS LEAGUE', code: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard', defaultSlug: 'espn' },
+  { sport: 'MLS SOCCER', code: 'mls', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard', defaultSlug: 'espn' },
+  { sport: 'UFC MMA', code: 'ufc', url: 'https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard', defaultSlug: 'espn' }
 ];
 let espnScoreboardsCache = { updatedAt: 0, leagues: [] };
 
@@ -4490,7 +4497,7 @@ app.get('/api/sports', async (req, res) => {
 
   for (const lg of espnLeagues) {
     const defaultCh = getChannelBySlug(lg.defaultSlug) || espnCh;
-    const leagueCode = lg.sport === 'NBA BASKETBALL' ? 'nba' : lg.sport === 'NHL HOCKEY' ? 'nhl' : 'nfl';
+    const leagueCode = lg.code || (lg.sport === 'NBA BASKETBALL' ? 'nba' : lg.sport === 'NHL HOCKEY' ? 'nhl' : 'nfl');
     const leagueLogo = `https://a.espncdn.com/i/teamlogos/leagues/500/${leagueCode}.png`;
     for (const ev of lg.events || []) {
       const comp = ev.competitions?.[0];
@@ -4657,30 +4664,7 @@ app.get('/api/sports', async (req, res) => {
   const stateRank = (e) => (e.isLive ? 0 : e.isFinal ? 2 : 1);
   liveEvents.sort((a, b) => stateRank(a) - stateRank(b));
 
-  if (liveEvents.length > 0) return res.json({ events: liveEvents });
-
-  const makeFallback = (id, sport, network, time, title, score, chObj, extra = {}) => {
-    const exactId = resolveExactChannelId(chObj, map);
-    const info = buildSportsGameLinks(null, chObj, exactId, activeDomain, sportsSched.embedBase, findMatchingHlsList(chObj, hlsMap));
-    const lgCode = /nhl/i.test(sport) ? 'nhl' : /nfl/i.test(sport) ? 'nfl' : 'nba';
-    const leagueLogo = `https://a.espncdn.com/i/teamlogos/leagues/500/${lgCode}.png`;
-    const replayUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} ${lgCode.toUpperCase()} full game highlights`)}`;
-    return {
-      id, state: 'in', isLive: true, period: 3, displayClock: '04:12', scoreDiff: 3, isOvertime: false, isCloseLate: false,
-      leagueLogo, replayUrl,
-      sport, network, channelSlug: chObj.slug, matchVerified: false, verifiedFeed: chObj.name, time, title, score, ...extra,
-      links: info.links
-    };
-  };
-
-  res.json({
-    events: [
-      makeFallback('nba-1', 'NBA BASKETBALL', 'ESPN', 'LIVE • Q3 04:12', 'Milwaukee Bucks @ Philadelphia 76ers', 'MIL 84 - 81 PHI', espnCh, { period: 3, awayTeam: 'Bucks', homeTeam: '76ers', awayAbbr: 'MIL', homeAbbr: 'PHI', awayColor: '#00471b', homeColor: '#006bb6', awayLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mil.png', homeLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phi.png', awayScore: 84, homeScore: 81, scoreDiff: 3 }),
-      makeFallback('nba-2', 'NBA BASKETBALL', 'TNT', 'LIVE • Q2 08:45', 'Los Angeles Lakers @ Denver Nuggets', 'LAL 49 - 52 DEN', tntCh, { period: 2, awayTeam: 'Lakers', homeTeam: 'Nuggets', awayAbbr: 'LAL', homeAbbr: 'DEN', awayColor: '#552583', homeColor: '#0e2240', awayLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lal.png', homeLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/den.png', awayScore: 49, homeScore: 52, scoreDiff: 3 }),
-      makeFallback('nba-3', 'NBA BASKETBALL', 'NBA TV', 'LIVE • Q4 06:20', 'Boston Celtics @ New York Knicks', 'BOS 98 - 95 NYK', nbaCh, { period: 4, awayTeam: 'Celtics', homeTeam: 'Knicks', awayAbbr: 'BOS', homeAbbr: 'NYK', awayColor: '#007a33', homeColor: '#1d428a', awayLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png', homeLogo: 'https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ny.png', awayScore: 98, homeScore: 95, scoreDiff: 3, isCloseLate: true }),
-      makeFallback('nhl-1', 'NHL HOCKEY', 'TSN 1', 'LIVE • 3rd Period', 'Montreal Canadiens @ Toronto Maple Leafs', 'MTL 2 - 2 TOR', tsnCh, { period: 3, awayTeam: 'Canadiens', homeTeam: 'Maple Leafs', awayAbbr: 'MTL', homeAbbr: 'TOR', awayColor: '#af1e2d', homeColor: '#00205b', awayLogo: 'https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/mtl.png', homeLogo: 'https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/tor.png', awayScore: 2, homeScore: 2, scoreDiff: 0, isCloseLate: true })
-    ]
-  });
+  return res.json({ events: liveEvents });
 });
 
 // Verified TV Show Seeds with 100% live-verified TVMaze, TMDB, IMDb, and Trailer IDs (zero 429 drops, zero wrong-show matches)
