@@ -178,7 +178,19 @@
     body.leanback-mode { padding: 1.2vh 1.8vw 1.2vh 15.25rem; cursor: none; user-select: none; -webkit-user-select: none; }
     body.leanback-mode #topNavPills,
     body.leanback-mode #drawerToggle,
-    body.leanback-mode header form { display: none !important; }
+    body.leanback-mode header.surface-bar { display: none !important; }
+    body.leanback-mode .no-scrollbar.flex { scroll-snap-type: x mandatory; scroll-padding-left: 1rem; }
+    body.leanback-mode .no-scrollbar.flex > * { scroll-snap-align: start; }
+    body.leanback-mode table { font-size: 1rem !important; }
+    body.leanback-mode table th,
+    body.leanback-mode table td { padding: 1rem !important; }
+    body.leanback-mode table tbody tr { min-height: 56px; }
+    body.leanback-mode .source-type-badge { display: none; }
+    @media (max-width: 639px) {
+      #playerSection button,
+      #playerSection select,
+      #directOpenBtn { min-height: 40px; padding-left: 0.75rem; padding-right: 0.75rem; }
+    }
     body.leanback-mode #playerVideoCol,
     body.leanback-mode #playerSideCol { grid-column: span 12 / span 12 !important; }
     body.leanback-mode #serverLinksContainer { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
@@ -336,7 +348,7 @@
 
   <!-- TOP HEADER -->
   <header class="sticky top-0 z-40 surface-bar border-b border-white/[0.08]">
-    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 h-12 sm:h-13 flex items-center justify-between gap-2 sm:gap-3">
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
         <button id="drawerToggle" onclick="toggleDrawer(true)" class="w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Menu" aria-label="Menu">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -779,7 +791,7 @@
   </section>
 
   <!-- FLOATING MINIMIZED MINI-PLAYER BAR -->
-  <div id="miniPlayerBar" class="hidden fixed bottom-20 md:bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-40 rounded-xl bg-[#19191b] border border-white/[0.12] p-3 shadow-2xl flex items-center justify-between gap-3">
+  <div id="miniPlayerBar" class="hidden fixed bottom-[60px] md:bottom-4 left-0 right-0 md:left-auto md:right-6 md:w-96 z-40 rounded-none md:rounded-xl bg-[#19191b] border-y md:border border-white/[0.12] px-4 py-2.5 md:p-3 shadow-2xl flex items-center justify-between gap-3">
     <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="expandMiniPlayer()">
       <span class="on-air-dot"></span>
       <div class="min-w-0">
@@ -3502,6 +3514,14 @@
               <span class="w-5 flex items-center justify-center shrink-0">${uiIcon('search')}</span>
               <span>Search</span>
             </button>
+            <button onclick="toggleTvCastModal(true)" class="text-[#a1a1a6] hover:bg-[#19191b] hover:text-[#ededed]">
+              <span class="w-5 flex items-center justify-center shrink-0"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg></span>
+              <span>Cast</span>
+            </button>
+            <button onclick="togglePopupShield()" class="text-[#a1a1a6] hover:bg-[#19191b] hover:text-[#ededed]">
+              <span class="w-5 flex items-center justify-center shrink-0"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+              <span>Shield: ${state.shieldOn ? 'On' : 'Off'}</span>
+            </button>
             <button onclick="window.setTvCursor?.(true)" class="text-[#a1a1a6] hover:bg-[#19191b] hover:text-[#ededed]">
               <span class="w-5 flex items-center justify-center shrink-0"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z"/></svg></span>
               <span>Mouse</span>
@@ -4425,14 +4445,14 @@
       document.getElementById('serverLinksContainer').innerHTML = cur.links.map((link, i) => {
         const ms = link.health?.latencyMs;
         const typeBadge = link.adFreeExtracted
-          ? `<span class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-[#4cc38a]/15 text-[#4cc38a] font-mono shrink-0">Ad-Free</span>`
+          ? `<span class="source-type-badge ml-auto text-[10px] px-1.5 py-0.5 rounded bg-[#4cc38a]/15 text-[#4cc38a] font-mono shrink-0">Ad-Free</span>`
           : link.isHls
-          ? `<span class="ml-auto text-[11px] font-mono text-[#4cc38a] shrink-0">HLS</span>`
+          ? `<span class="source-type-badge ml-auto text-[11px] font-mono text-[#4cc38a] shrink-0">HLS</span>`
           : (link.sandboxSafe || link.sourceType === 'clean-embed')
-          ? `<span class="ml-auto text-[11px] font-mono text-[#a1a1a6] shrink-0">Clean</span>`
+          ? `<span class="source-type-badge ml-auto text-[11px] font-mono text-[#a1a1a6] shrink-0">Clean</span>`
           : (link.isProxy || link.sourceType === 'scrubbed')
-          ? `<span class="ml-auto text-[11px] font-mono text-[#85858b] shrink-0">Scrubbed</span>`
-          : `<span class="ml-auto text-[11px] font-mono text-[#85858b] shrink-0">Embed</span>`;
+          ? `<span class="source-type-badge ml-auto text-[11px] font-mono text-[#85858b] shrink-0">Scrubbed</span>`
+          : `<span class="source-type-badge ml-auto text-[11px] font-mono text-[#85858b] shrink-0">Embed</span>`;
         const speedTag = ms ? `<span class="text-[11px] font-mono tabular-nums text-[#85858b] shrink-0">${ms}ms</span>` : '';
         const isActive = i === cur.activeIdx;
         const langTag = (link.tag && link.tag !== 'Clean' && link.tag !== 'HD') ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] font-mono text-[10px] shrink-0">${escapeHtml(link.tag)}</span>` : '';
@@ -5766,7 +5786,7 @@
               <table class="w-full text-left text-xs">
                 <thead class="bg-[#141415] border-b border-white/[0.08] text-[#85858b] font-medium">
                   <tr>
-                    <th class="p-3.5 min-w-[210px]">Channel</th>
+                    <th class="p-3.5 min-w-[210px] sticky left-0 z-10 bg-[#141415]">Channel</th>
                     <th class="p-3.5">On now (${escapeHtml(slots[0])})</th>
                     <th class="p-3.5">Up next (${escapeHtml(slots[1])})</th>
                     <th class="p-3.5">Later (${escapeHtml(slots[2])})</th>
