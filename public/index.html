@@ -175,7 +175,8 @@
     /* TV App Edition: 10-foot Left Rail, Cinema Player, overscan-safe layout, floating mouse */
     .tv-only { display: none; }
     body.leanback-mode .tv-only { display: flex !important; }
-    body.leanback-mode { padding: 1.2vh 1.8vw 1.2vh 15.25rem; cursor: none; user-select: none; -webkit-user-select: none; }
+    body.leanback-mode { padding: 1.2vh 1.8vw 1.2vh 15.25rem; user-select: none; -webkit-user-select: none; }
+    body.leanback-mode.is-tv-device { cursor: none; }
     body.leanback-mode #topNavPills,
     body.leanback-mode #drawerToggle,
     body.leanback-mode header.surface-bar { display: none !important; }
@@ -791,7 +792,7 @@
   </section>
 
   <!-- FLOATING MINIMIZED MINI-PLAYER BAR -->
-  <div id="miniPlayerBar" class="hidden fixed bottom-[60px] md:bottom-4 left-0 right-0 md:left-auto md:right-6 md:w-96 z-40 rounded-none md:rounded-xl bg-[#19191b] border-y md:border border-white/[0.12] px-4 py-2.5 md:p-3 shadow-2xl flex items-center justify-between gap-3">
+  <div id="miniPlayerBar" class="hidden fixed bottom-[68px] md:bottom-8 left-0 right-0 md:left-auto md:right-6 md:w-96 z-50 rounded-none md:rounded-xl bg-[#19191b] border-y md:border border-white/[0.12] px-4 py-2.5 md:p-3 shadow-2xl flex items-center justify-between gap-3">
     <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="expandMiniPlayer()">
       <span class="on-air-dot"></span>
       <div class="min-w-0">
@@ -992,7 +993,7 @@
         if (IS_FUBU_TV_APK || /[?&]tv=1\b/.test(location.search)) return true;
         const stored = localStorage.getItem('fubu_leanback');
         if (stored !== null) return JSON.parse(stored);
-        return IS_SMART_TV_WEBVIEW || (window.innerWidth >= 1920 && !('ontouchstart' in window));
+        return IS_SMART_TV_WEBVIEW;
       })(),
       playerMinimized: false,
       showCustomImportPanel: false,
@@ -8036,6 +8037,7 @@
     // TV App Edition: floating mouse cursor, big Play overlay, D-pad + media keys
     (function initTvEdition() {
       document.body.classList.toggle('leanback-mode', Boolean(state.leanbackMode));
+      document.body.classList.toggle('is-tv-device', Boolean(IS_SMART_TV_WEBVIEW || /[?&]tv=1\b/.test(location.search)));
       const playerBox = document.getElementById('playerMediaBox');
       const video = document.getElementById('hlsVideoPlayer');
 
