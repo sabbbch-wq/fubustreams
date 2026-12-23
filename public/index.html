@@ -61,9 +61,11 @@
       font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
       font-variant-numeric: tabular-nums;
     }
-    /* Quiet raised bar surface (no decorative glass frosting or colored shadows) */
+    /* Apple-inspired dark frosted bar surface */
     .surface-bar {
-      background-color: rgba(15, 15, 16, 0.94);
+      background-color: rgba(15, 15, 16, 0.78);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      backdrop-filter: blur(20px) saturate(180%);
       border-color: var(--hairline);
     }
     /* Primary solid dark-theme CTA (off-white surface with dark ink, crisp hairline highlight) */
@@ -297,7 +299,7 @@
           <span class="on-air-dot" aria-hidden="true"></span>
           <span>Fubustreams</span>
         </a>
-        <button onclick="switchView('settings')" id="modeBadge" class="hidden xl:inline-flex items-center gap-2 px-2.5 h-7 rounded-md text-xs font-mono text-[#85858b] hover:text-[#ededed] bg-[#19191b] border border-white/[0.08] whitespace-nowrap" title="Connection and tunnel status">
+        <button onclick="switchView('settings')" id="modeBadge" class="hidden items-center gap-2 px-2.5 h-7 rounded-md text-xs font-mono text-[#85858b]" title="Connection and tunnel status">
           <span class="w-1.5 h-1.5 rounded-full bg-[#4cc38a]"></span>
           <span id="modeBadgeText">Connecting</span>
         </button>
@@ -333,29 +335,21 @@
           <span id="adsPillDot" class="w-1.5 h-1.5 rounded-full bg-[#4cc38a]"></span>
         </button>
 
-        <button id="headerSpoilerBtn" onclick="toggleSpoilerMode()" class="hidden lg:flex px-2.5 h-9 rounded-lg text-xs font-medium border border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="Hide scores and episode thumbnails">
-          <svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Spoilers</span>
-        </button>
+        <button id="headerSpoilerBtn" onclick="toggleSpoilerMode()" class="hidden" title="Hide scores and episode thumbnails"><span>Spoilers</span></button>
 
-        <button onclick="toggleShortcutsModal()" id="shortcutsHeaderBtn" class="hidden lg:flex w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] items-center justify-center" title="Keyboard and TV shortcuts" aria-label="Shortcuts">
-          <svg class="ui-icon" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.001M10 8h.001M14 8h.001M18 8h.001M8 12h.001M12 12h.001M16 12h.001M7 16h10"/></svg>
-        </button>
+        <button onclick="toggleShortcutsModal()" id="shortcutsHeaderBtn" class="hidden" title="Keyboard and TV shortcuts" aria-label="Shortcuts"></button>
 
-        <button onclick="toggleTvCastModal(true)" id="castHeaderBtn" class="flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="Phone-to-TV remote and cast">
+        <button onclick="toggleTvCastModal(true)" id="castHeaderBtn" class="flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="Cast to TV">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg>
           <span class="hidden xl:inline">Cast</span>
         </button>
 
-        <button onclick="toggleLeanbackMode()" id="leanbackHeaderBtn" class="hidden md:flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="10-foot TV layout">
+        <button onclick="toggleLeanbackMode()" id="leanbackHeaderBtn" class="hidden md:flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="TV layout">
           <svg class="ui-icon" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
-          <span>TV mode</span>
+          <span>TV</span>
         </button>
 
-        <button onclick="toggleWideMode()" id="wideModeBtn" class="hidden xl:flex px-2.5 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] items-center gap-2 whitespace-nowrap" title="Full-width canvas">
-          <svg class="ui-icon" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-          <span>Wide</span>
-        </button>
+        <button onclick="toggleWideMode()" id="wideModeBtn" class="hidden" title="Full-width canvas"><span>Wide</span></button>
 
         <button onclick="toggleProfileMenu()" class="w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center relative" title="Lists and preferences" aria-label="Account and lists">
           <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
@@ -568,7 +562,7 @@
             <div id="gestureSeekHud" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-4 py-2 rounded-lg bg-[#0f0f10]/90 border border-white/[0.12] text-sm font-mono font-medium text-[#ededed] pointer-events-none">+15s</div>
             <button id="unmutePill" onclick="unmuteMainVideo()" class="hidden absolute top-3 right-3 z-20 px-3 h-8 rounded-lg btn-primary text-xs font-medium">Unmute</button>
             <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/65 via-transparent to-transparent">
-              <span id="clickShieldText" class="px-3 py-1.5 rounded-lg bg-[#19191b] border border-white/[0.12] text-xs font-medium text-[#ededed]">Click once to unlock player</span>
+              <span id="clickShieldText" class="px-3 py-1.5 rounded-lg bg-[#19191b] border border-white/[0.12] text-xs font-medium text-[#ededed]">Tap to play</span>
             </div>
 
             <!-- AUTO-PLAY NEXT EPISODE COUNTDOWN OVERLAY -->
@@ -611,37 +605,41 @@
               <span id="playerBadge" class="px-2 py-0.5 rounded-md bg-[#232325] border border-white/[0.08] text-[#ededed] font-mono text-[11px] shrink-0">Live</span>
               <span id="playerTitle" class="font-medium text-[#ededed] text-sm truncate">Loading</span>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button id="playPauseBtn" onclick="togglePlayPause()" class="hidden px-2.5 h-7 rounded-md btn-primary font-medium" title="Play / Pause (Space / K)">Pause</button>
+            <div class="relative flex flex-wrap items-center gap-1.5">
+              <button id="playPauseBtn" onclick="togglePlayPause()" class="hidden px-3 h-7 rounded-md btn-primary font-medium" title="Play / Pause (Space / K)">Pause</button>
               <button id="seekBack15Btn" onclick="seekDelta15(-15)" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Rewind 15s">-15s</button>
               <button id="seekFwd15Btn" onclick="seekDelta15(15)" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Forward 15s">+15s</button>
-              <button id="playerFullscreenBtn" onclick="fullscreenPlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Fullscreen (F)">Fullscreen</button>
-              <button id="miniGuideBtn" onclick="toggleMiniGuide()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] hover:bg-[#232325] font-medium" title="Live mini-guide (G)">Guide</button>
-              <button id="lastChBtn" onclick="recallLastChannel()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] font-medium" title="Previous channel (L)">Last ch</button>
-              <button id="skipIntroBtn" onclick="skipIntro85()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] hover:bg-[#232325] font-medium" title="Skip intro (+85s)">Skip intro</button>
-              <button id="autoNextPillBtn" onclick="toggleAutoPlayNext(); updateAutoNextPill();" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium" title="Auto-play next episode">Auto-next: On</button>
-              <button id="quickNextEpBtn" onclick="playNextEpisodeNow()" class="hidden px-2.5 h-7 rounded-md btn-primary font-medium" title="Next episode">Next episode</button>
-              <button id="upNextCountdownBtn" onclick="startNextEpisodeCountdown(5)" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] font-medium" title="Preview up next (N)">Up next</button>
               <button id="chPrevBtn" onclick="prevChannel()" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Previous channel ([)">CH -</button>
               <button id="chPlusBtn" onclick="nextChannel()" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Next channel (])">CH +</button>
-              <button id="minimizePlayerBtn" onclick="minimizePlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Minimize player">Mini</button>
-              <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Cast to paired TV">Cast</button>
-              <button id="theaterBtn" onclick="toggleTheaterMode()" class="hidden md:inline-flex items-center px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Theater mode (T)">Theater</button>
-              <button id="pipBtn" onclick="togglePip()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Picture-in-picture (P)">PiP</button>
-              <button id="undoFailoverBtn" onclick="undoLastFailover()" class="hidden px-2.5 h-7 rounded-md bg-[#4cc38a]/20 border border-[#4cc38a]/50 text-[#4cc38a] hover:bg-[#4cc38a]/30 font-semibold" title="Return to previous working source">Back to #1</button>
-              <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium" title="Auto-switch if stream stalls">Failover: On</button>
-              <button id="sandboxBtn" onclick="toggleStrictSandbox()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] hover:bg-[#232325] font-medium" title="Strict HTML5 sandbox blocks pop-ups and redirects by default">Sandbox: Strict</button>
-              <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-mono text-[11px]" title="Audio boost (+6dB)">+6dB</button>
-              <select id="playerQualitySelect" onchange="setPlayerQualityLevel(this.value)" aria-label="Stream quality" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] font-mono text-[11px] cursor-pointer" title="HLS video resolution">
-                <option value="-1">Auto HD</option>
+              <button id="miniGuideBtn" onclick="toggleMiniGuide()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] hover:bg-[#232325] font-medium" title="Live guide (G)">Guide</button>
+              <button id="quickNextEpBtn" onclick="playNextEpisodeNow()" class="hidden px-2.5 h-7 rounded-md btn-primary font-medium" title="Next episode">Next episode</button>
+              <button id="undoFailoverBtn" onclick="undoLastFailover()" class="hidden px-2.5 h-7 rounded-md bg-[#4cc38a]/15 border border-[#4cc38a]/40 text-[#4cc38a] hover:bg-[#4cc38a]/25 font-medium" title="Return to previous working source">Back to #1</button>
+              <button id="subsBtn" onclick="toggleSubtitlesPopover()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Subtitles (C)">CC</button>
+              <select id="playerQualitySelect" onchange="setPlayerQualityLevel(this.value)" aria-label="Stream quality" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] font-mono text-[11px] cursor-pointer" title="Resolution">
+                <option value="-1">Auto</option>
               </select>
-              <button id="speedBtn" onclick="cyclePlaybackRate()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]" title="Playback speed">1x</button>
-              <button id="sleepTimerBtn" onclick="cycleSleepTimer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Sleep timer">Sleep</button>
-              <button id="subsBtn" onclick="toggleSubtitlesPopover()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Subtitles">CC</button>
-              <button id="audioOnlyBtn" onclick="toggleAudioOnlyMode()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Audio-only radio mode">Audio</button>
-              <button id="statsHudBtn" onclick="toggleStatsHud()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Stream stats (I)">Stats</button>
-              <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Fit</button>
-              <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium inline-flex items-center">Direct tab</a>
+              <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Cast">Cast</button>
+              <button id="playerFullscreenBtn" onclick="fullscreenPlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Fullscreen (F)">Fullscreen</button>
+              <button id="playerMoreBtn" onclick="document.getElementById('playerMorePopover')?.classList.toggle('hidden')" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Player options" aria-label="More options">•••</button>
+
+              <div id="playerMorePopover" class="hidden absolute right-0 top-9 z-40 w-64 p-2 rounded-xl surface-bar border border-white/[0.12] shadow-2xl flex flex-wrap gap-1.5">
+                <button id="lastChBtn" onclick="recallLastChannel()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Previous channel (L)">Last ch</button>
+                <button id="skipIntroBtn" onclick="skipIntro85()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] hover:bg-[#232325] font-medium" title="Skip intro (+85s)">Skip intro</button>
+                <button id="autoNextPillBtn" onclick="toggleAutoPlayNext(); updateAutoNextPill();" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium" title="Auto-play next episode">Auto-next: On</button>
+                <button id="upNextCountdownBtn" onclick="startNextEpisodeCountdown(5)" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Preview up next (N)">Up next</button>
+                <button id="minimizePlayerBtn" onclick="minimizePlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Mini</button>
+                <button id="theaterBtn" onclick="toggleTheaterMode()" class="hidden md:inline-flex items-center px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Theater</button>
+                <button id="pipBtn" onclick="togglePip()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">PiP</button>
+                <button id="autoFailoverBtn" onclick="toggleAutoFailover()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium">Failover: On</button>
+                <button id="sandboxBtn" onclick="toggleStrictSandbox()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] hover:bg-[#232325] font-medium">Sandbox: Strict</button>
+                <button id="boostBtn" onclick="toggleAudioBoost()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-mono text-[11px]">+6dB</button>
+                <button id="speedBtn" onclick="cyclePlaybackRate()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-mono text-[11px]">1x</button>
+                <button id="sleepTimerBtn" onclick="cycleSleepTimer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Sleep</button>
+                <button id="audioOnlyBtn" onclick="toggleAudioOnlyMode()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Audio</button>
+                <button id="statsHudBtn" onclick="toggleStatsHud()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Stats</button>
+                <button id="aspectBtn" onclick="cycleAspectRatio()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium">Fit</button>
+                <a id="directOpenBtn" href="#" target="_blank" rel="noopener" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium inline-flex items-center">Direct tab</a>
+              </div>
             </div>
           </div>
           <!-- WYZIE SUBTITLES POPOVER -->
@@ -699,7 +697,6 @@
           <div>
             <div class="flex items-center justify-between text-xs font-medium text-[#85858b] mb-2">
               <span>Sources</span>
-              <span>Switch if slow</span>
             </div>
             <div id="serverLinksContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
           </div>
@@ -4525,7 +4522,7 @@
       state.clickTrapLeft = needsPopupShield ? 1 : 0;
       const trapTxt = document.getElementById('clickShieldText');
       if (trapTxt && needsPopupShield) {
-        trapTxt.textContent = 'Click once to unlock player';
+        trapTxt.textContent = 'Tap to play';
       }
       document.getElementById('clickShieldOverlay').classList.toggle('hidden', !needsPopupShield);
       unmutePill.classList.add('hidden');
