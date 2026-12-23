@@ -951,7 +951,7 @@
       tvRemoteTargetCode: localStorage.getItem('fubu_tv_remote_code') || '',
       tvRemoteTargetToken: localStorage.getItem('fubu_tv_remote_token') || '',
       cloudWriteToken: localStorage.getItem('fubu_cloud_write_token') || '',
-      tvCastTab: 'receiver',
+      tvCastTab: (IS_SMART_TV_WEBVIEW ? 'receiver' : 'remote'),
       epgRealMatched: 0
     };
 
