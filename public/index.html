@@ -8048,8 +8048,10 @@
         const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
         const shieldUp = !document.getElementById('clickShieldOverlay')?.classList.contains('hidden');
         const show = Boolean(state.leanbackMode && playerOpen && state.currentStream && !video.classList.contains('hidden') && video.paused && !shieldUp);
+        const wasHidden = ov.classList.contains('hidden');
         ov.classList.toggle('hidden', !show);
         ov.style.display = show ? 'flex' : '';
+        if (show && wasHidden && !tvCur.on) { try { ov.focus({ preventScroll: true }); } catch (_) {} }
       }
       window.updateTvPlayOverlay = updateTvPlayOverlay;
       ['play', 'pause', 'playing', 'loadeddata', 'emptied', 'waiting'].forEach(ev => video?.addEventListener(ev, updateTvPlayOverlay));
