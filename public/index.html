@@ -171,6 +171,31 @@
     body.leanback-mode #topNavPills button { font-size: 0.95rem !important; padding: 0.5rem 1rem !important; }
     body.leanback-mode h1 { font-size: 2.25rem !important; }
     body.leanback-mode h2 { font-size: 1.5rem !important; }
+
+    /* TV App Edition: overscan-safe layout, big focus, floating mouse */
+    .tv-only { display: none; }
+    body.leanback-mode .tv-only { display: flex !important; }
+    body.leanback-mode { padding: 1.2vh 1.8vw; cursor: none; user-select: none; -webkit-user-select: none; }
+    body.leanback-mode header button, body.leanback-mode header a { min-height: 44px; }
+    body.leanback-mode #topNavPills button { min-height: 44px; font-size: 1rem !important; }
+    body.leanback-mode .sports-matchup-card:focus-visible,
+    body.leanback-mode #channelGrid > div:focus-visible,
+    body.leanback-mode [onclick*="openDetailsById"]:focus-visible,
+    body.leanback-mode [onclick*="playChannelByIndex"]:focus-visible {
+      transform: scale(1.04);
+      outline: 4px solid #ededed !important;
+      outline-offset: 3px !important;
+      z-index: 30;
+    }
+    body.leanback-mode #playerSideCol { max-height: none; }
+    #tvCursor {
+      position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -4px 0 0 -4px;
+      z-index: 2147483000; pointer-events: none; display: none;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.7));
+    }
+    #tvCursor.on { display: block; }
+    .tv-cursor-hover { outline: 3px solid #4cc38a !important; outline-offset: 2px !important; }
+    #tvPlayOverlay:focus-visible span { outline: 4px solid #ededed; outline-offset: 4px; }
     body.leanback-mode #playerSection button,
     body.leanback-mode #playerSection select {
       min-height: 40px;
@@ -561,7 +586,7 @@
             </div>
             <div id="gestureSeekHud" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 px-4 py-2 rounded-lg bg-[#0f0f10]/90 border border-white/[0.12] text-sm font-mono font-medium text-[#ededed] pointer-events-none">+15s</div>
             <button id="unmutePill" onclick="unmuteMainVideo()" class="hidden absolute top-3 right-3 z-20 px-3 h-8 rounded-lg btn-primary text-xs font-medium">Unmute</button>
-            <div id="clickShieldOverlay" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/65 via-transparent to-transparent">
+            <div id="clickShieldOverlay" tabindex="0" role="button" aria-label="Tap to play" onclick="absorbAdClick()" class="hidden absolute inset-0 z-20 cursor-pointer flex items-end justify-center pb-4 bg-gradient-to-t from-black/65 via-transparent to-transparent">
               <span id="clickShieldText" class="px-3 py-1.5 rounded-lg bg-[#19191b] border border-white/[0.12] text-xs font-medium text-[#ededed]">Tap to play</span>
             </div>
 
@@ -931,6 +956,7 @@
       prevChannelSlug: '',
       lastChannelSlug: localStorage.getItem('fubu_last_channel') || '',
       leanbackMode: (() => {
+        if (IS_FUBU_TV_APK || /[?&]tv=1\b/.test(location.search)) return true;
         const stored = localStorage.getItem('fubu_leanback');
         if (stored !== null) return JSON.parse(stored);
         return IS_SMART_TV_WEBVIEW || (window.innerWidth >= 1920 && !('ontouchstart' in window));
@@ -4237,6 +4263,14 @@
     function openPlayerUI() {
       const cur = state.currentStream;
       if (!cur || !cur.links?.length) return;
+      if ((state.leanbackMode || IS_SMART_TV_WEBVIEW) && !cur._tvPrefPicked) {
+        cur._tvPrefPicked = true;
+        const activeLink = cur.links[cur.activeIdx || 0];
+        if (!(activeLink && activeLink.isHls)) {
+          const hlsIdx = cur.links.findIndex(l => l.isHls);
+          if (hlsIdx >= 0) cur.activeIdx = hlsIdx;
+        }
+      }
       const sec = document.getElementById('playerSection');
       state.playerMinimized = false;
       document.getElementById('miniPlayerBar')?.classList.add('hidden');
@@ -7927,6 +7961,202 @@
           });
         }, { passive: true });
       }
+    })();
+    // TV App Edition: floating mouse cursor, big Play overlay, D-pad + media keys
+    (function initTvEdition() {
+      const playerBox = document.getElementById('playerMediaBox');
+      const video = document.getElementById('hlsVideoPlayer');
+
+      const cursorEl = document.createElement('div');
+      cursorEl.id = 'tvCursor';
+      cursorEl.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#0f0f10" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+      document.body.appendChild(cursorEl);
+
+      const tvCur = { on: false, x: Math.round(window.innerWidth / 2), y: Math.round(window.innerHeight / 2), rep: 0, hover: null };
+
+      const mouseBtn = document.createElement('button');
+      mouseBtn.id = 'tvCursorBtn';
+      mouseBtn.type = 'button';
+      mouseBtn.className = 'tv-only fixed bottom-5 right-5 z-[60] px-4 h-12 rounded-full bg-[#ededed] text-[#0f0f10] text-sm font-semibold items-center gap-2 shadow-2xl';
+      mouseBtn.setAttribute('aria-label', 'Toggle floating mouse');
+      mouseBtn.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z"/></svg><span>Mouse</span>';
+      mouseBtn.onclick = () => setTvCursor(!tvCur.on);
+      document.body.appendChild(mouseBtn);
+
+      if (playerBox) {
+        const ov = document.createElement('button');
+        ov.id = 'tvPlayOverlay';
+        ov.type = 'button';
+        ov.className = 'hidden absolute inset-0 z-[22] items-center justify-center bg-black/35';
+        ov.setAttribute('aria-label', 'Play');
+        ov.innerHTML = '<span class="w-24 h-24 rounded-full bg-[#ededed] text-[#0f0f10] flex items-center justify-center"><svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>';
+        ov.onclick = () => { togglePlayPause(); updateTvPlayOverlay(); };
+        playerBox.appendChild(ov);
+      }
+
+      function setTvCursor(on) {
+        tvCur.on = Boolean(on);
+        cursorEl.classList.toggle('on', tvCur.on);
+        if (tvCur.on) {
+          cursorEl.style.transform = `translate(${tvCur.x}px, ${tvCur.y}px)`;
+          showToast('Mouse on — arrows move, OK clicks, Back turns it off', 3200);
+          document.activeElement?.blur?.();
+        } else {
+          if (tvCur.hover) tvCur.hover.classList.remove('tv-cursor-hover');
+          tvCur.hover = null;
+          showToast('Mouse off');
+        }
+      }
+      window.setTvCursor = setTvCursor;
+
+      function paintCursor() {
+        cursorEl.style.transform = `translate(${tvCur.x}px, ${tvCur.y}px)`;
+        const hit = document.elementFromPoint(tvCur.x, tvCur.y);
+        const target = hit?.closest?.('button, a, [role="button"], [tabindex="0"], select, input, video') || null;
+        if (tvCur.hover && tvCur.hover !== target) tvCur.hover.classList.remove('tv-cursor-hover');
+        if (target) target.classList.add('tv-cursor-hover');
+        tvCur.hover = target;
+      }
+
+      function cursorClick() {
+        const hit = document.elementFromPoint(tvCur.x, tvCur.y);
+        if (!hit) return;
+        if (hit.tagName === 'IFRAME') {
+          const cur = state.currentStream;
+          const hlsIdx = cur?.links?.findIndex(l => l.isHls) ?? -1;
+          if (hlsIdx >= 0 && cur.activeIdx !== hlsIdx) {
+            showToast('Embedded players can\'t be clicked on TV — switching to a direct source', 3200);
+            loadServerIndex(hlsIdx);
+          } else {
+            showToast('This embedded player has no direct source — try another source', 3200);
+          }
+          return;
+        }
+        if (hit.tagName === 'VIDEO' || hit.id === 'tvPlayOverlay' || hit.closest?.('#tvPlayOverlay')) {
+          togglePlayPause();
+          updateTvPlayOverlay();
+          return;
+        }
+        const target = hit.closest('button, a, [role="button"], [tabindex="0"], select, input, label') || hit;
+        try { target.focus?.({ preventScroll: true }); } catch (_) {}
+        target.click();
+      }
+
+      function updateTvPlayOverlay() {
+        const ov = document.getElementById('tvPlayOverlay');
+        if (!ov || !video) return;
+        const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
+        const shieldUp = !document.getElementById('clickShieldOverlay')?.classList.contains('hidden');
+        const show = Boolean(state.leanbackMode && playerOpen && state.currentStream && !video.classList.contains('hidden') && video.paused && !shieldUp);
+        ov.classList.toggle('hidden', !show);
+        ov.style.display = show ? 'flex' : '';
+      }
+      window.updateTvPlayOverlay = updateTvPlayOverlay;
+      ['play', 'pause', 'playing', 'loadeddata', 'emptied', 'waiting'].forEach(ev => video?.addEventListener(ev, updateTvPlayOverlay));
+
+      function seekBy(sec) { seekDelta15(sec); }
+
+      window.addEventListener('keydown', (e) => {
+        if (!state.leanbackMode) return;
+        const k = e.key;
+        const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
+        const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+        const swallow = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+
+        // Toggle floating mouse
+        if (['ContextMenu', 'Info', 'ColorF0Red', 'ColorF1Green', 'F2', '*'].includes(k) && !typing) {
+          swallow();
+          setTvCursor(!tvCur.on);
+          return;
+        }
+
+        // Media & channel remote keys
+        if (playerOpen && !typing) {
+          const v = video && !video.classList.contains('hidden') ? video : null;
+          if (k === 'MediaPlayPause') { swallow(); togglePlayPause(); updateTvPlayOverlay(); return; }
+          if (k === 'MediaPlay') { swallow(); v?.play().catch(() => {}); return; }
+          if (k === 'MediaPause') { swallow(); v?.pause(); return; }
+          if (k === 'MediaStop') { swallow(); closePlayer(); return; }
+          if (k === 'MediaFastForward') { swallow(); seekBy(30); return; }
+          if (k === 'MediaRewind') { swallow(); seekBy(-30); return; }
+          if (k === 'MediaTrackNext' || k === 'ChannelUp') {
+            swallow();
+            if (state.currentStream?.kind === 'live') nextChannel(); else playNextEpisodeNow();
+            return;
+          }
+          if (k === 'MediaTrackPrevious' || k === 'ChannelDown') {
+            swallow();
+            if (state.currentStream?.kind === 'live') prevChannel();
+            return;
+          }
+        }
+
+        // Floating mouse navigation
+        if (tvCur.on) {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) {
+            swallow();
+            tvCur.rep = e.repeat ? tvCur.rep + 1 : 0;
+            const step = 18 + Math.min(60, tvCur.rep * 5);
+            if (k === 'ArrowLeft') tvCur.x -= step;
+            if (k === 'ArrowRight') tvCur.x += step;
+            if (k === 'ArrowUp') tvCur.y -= step;
+            if (k === 'ArrowDown') tvCur.y += step;
+            tvCur.x = Math.max(2, Math.min(window.innerWidth - 4, tvCur.x));
+            tvCur.y = Math.max(2, Math.min(window.innerHeight - 4, tvCur.y));
+            if (tvCur.y <= 44 && k === 'ArrowUp') window.scrollBy({ top: -160, behavior: 'smooth' });
+            if (tvCur.y >= window.innerHeight - 48 && k === 'ArrowDown') window.scrollBy({ top: 160, behavior: 'smooth' });
+            paintCursor();
+            return;
+          }
+          if (k === 'Enter' || k === ' ' || k === 'NumpadEnter') {
+            swallow();
+            cursorClick();
+            return;
+          }
+          if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') {
+            swallow();
+            setTvCursor(false);
+            return;
+          }
+        }
+
+        // Player D-pad shortcuts when nothing specific is focused
+        if (playerOpen && !typing && !tvCur.on) {
+          const ae = document.activeElement;
+          const idle = ae === document.body || ae?.id === 'tvPlayOverlay' || ae?.id === 'playPauseBtn';
+          if (idle) {
+            const isLive = state.currentStream?.kind === 'live';
+            if (k === 'ArrowLeft' && !isLive) { swallow(); seekBy(-10); return; }
+            if (k === 'ArrowRight' && !isLive) { swallow(); seekBy(10); return; }
+            if (k === 'ArrowUp' && isLive && ae?.id === 'tvPlayOverlay') { swallow(); nextChannel(); return; }
+            if (k === 'ArrowDown' && isLive && ae?.id === 'tvPlayOverlay') { swallow(); prevChannel(); return; }
+          }
+        }
+      }, true);
+
+      // Keep focus on the right control so OK always does something useful
+      let lastPlayerOpen = false;
+      setInterval(() => {
+        if (!state.leanbackMode) return;
+        const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
+        updateTvPlayOverlay();
+        if (tvCur.on) return;
+        const ae = document.activeElement;
+        const shield = document.getElementById('clickShieldOverlay');
+        const shieldUp = shield && !shield.classList.contains('hidden');
+        if (playerOpen && shieldUp) { if (ae !== shield) shield.focus({ preventScroll: true }); lastPlayerOpen = playerOpen; return; }
+        if (playerOpen && (ae === document.body || !ae)) {
+          const ov = document.getElementById('tvPlayOverlay');
+          const pp = document.getElementById('playPauseBtn');
+          const target = (ov && !ov.classList.contains('hidden')) ? ov : (pp && !pp.classList.contains('hidden') ? pp : document.getElementById('playerFullscreenBtn'));
+          target?.focus({ preventScroll: true });
+        } else if (!playerOpen && (ae === document.body || !ae) && state.view) {
+          const first = document.querySelector('#topNavPills button, #mainContent button, #mainContent [tabindex="0"]');
+          first?.focus({ preventScroll: true });
+        }
+        if (playerOpen && !lastPlayerOpen) document.getElementById('playerSection')?.scrollIntoView({ block: 'start' });
+        lastPlayerOpen = playerOpen;
+      }, 1200);
     })();
     if ((state.leanbackMode || IS_SMART_TV_WEBVIEW) && !state.tvReceiverActive) {
       startTvReceiverMode(true);
