@@ -684,7 +684,11 @@
               <button id="playerFullscreenBtn" onclick="fullscreenPlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Fullscreen (F)">Fullscreen</button>
               <button id="playerMoreBtn" onclick="document.getElementById('playerMorePopover')?.classList.toggle('hidden')" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Player options" aria-label="More options">•••</button>
 
-              <div id="playerMorePopover" class="hidden absolute right-0 top-9 z-40 w-64 p-2 rounded-xl surface-bar border border-white/[0.12] shadow-2xl flex flex-wrap gap-1.5">
+              <div id="playerMorePopover" class="hidden absolute left-0 sm:left-auto sm:right-0 top-11 sm:top-9 z-40 w-64 max-w-[calc(100vw-2rem)] p-2.5 rounded-xl surface-bar border border-white/[0.12] shadow-2xl flex flex-wrap gap-1.5">
+                <div class="w-full flex items-center justify-between pb-1.5 mb-1 border-b border-white/[0.08]">
+                  <span class="text-[11px] font-medium text-[#85858b]">Options</span>
+                  <button type="button" id="closePlayerMoreBtn" onclick="document.getElementById('playerMorePopover')?.classList.add('hidden')" class="px-2 h-7 rounded-md bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] text-xs font-medium" aria-label="Close options">Close</button>
+                </div>
                 <button id="lastChBtn" onclick="recallLastChannel()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Previous channel (L)">Last ch</button>
                 <button id="skipIntroBtn" onclick="skipIntro85()" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] hover:bg-[#232325] font-medium" title="Skip intro (+85s)">Skip intro</button>
                 <button id="autoNextPillBtn" onclick="toggleAutoPlayNext(); updateAutoNextPill();" class="hidden px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#4cc38a] font-medium" title="Auto-play next episode">Auto-next: On</button>
@@ -8237,6 +8241,12 @@
         lastPlayerOpen = playerOpen;
       }, 1200);
     })();
+    document.addEventListener('pointerdown', (e) => {
+      const pop = document.getElementById('playerMorePopover');
+      if (pop && !pop.classList.contains('hidden') && !e.target?.closest?.('#playerMorePopover, #playerMoreBtn')) {
+        pop.classList.add('hidden');
+      }
+    }, { passive: true });
     if ((state.leanbackMode || IS_SMART_TV_WEBVIEW) && !state.tvReceiverActive) {
       startTvReceiverMode(true);
     }
