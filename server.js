@@ -4449,16 +4449,16 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
 
 // Shared cached ESPN Major Sports scoreboards (30s TTL + in-flight coalescing shared by /api/sports & /api/epg)
 const ESPN_LEAGUE_CONFIGS = [
-  { sport: 'NBA BASKETBALL', code: 'nba', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
-  { sport: 'NHL HOCKEY', code: 'nhl', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
-  { sport: 'NFL FOOTBALL', code: 'nfl', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' },
-  { sport: 'MLB BASEBALL', code: 'mlb', url: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard', defaultSlug: 'espn' },
-  { sport: 'NCAA BASKETBALL', code: 'ncaa', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard', defaultSlug: 'espn2' },
-  { sport: 'NCAA FOOTBALL', code: 'ncaa', url: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard', defaultSlug: 'espn' },
-  { sport: 'PREMIER LEAGUE', code: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard', defaultSlug: 'espn' },
-  { sport: 'CHAMPIONS LEAGUE', code: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard', defaultSlug: 'espn' },
-  { sport: 'MLS SOCCER', code: 'mls', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard', defaultSlug: 'espn' },
-  { sport: 'UFC MMA', code: 'ufc', url: 'https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard', defaultSlug: 'espn' }
+  { sport: 'NBA BASKETBALL', code: 'nba', url: 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
+  { sport: 'NHL HOCKEY', code: 'nhl', url: 'https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
+  { sport: 'NFL FOOTBALL', code: 'nfl', url: 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' },
+  { sport: 'MLB BASEBALL', code: 'mlb', url: 'https://site.web.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard', defaultSlug: 'espn' },
+  { sport: 'NCAA BASKETBALL', code: 'ncaa', url: 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard', defaultSlug: 'espn2' },
+  { sport: 'NCAA FOOTBALL', code: 'ncaa', url: 'https://site.web.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard', defaultSlug: 'espn' },
+  { sport: 'PREMIER LEAGUE', code: 'soccer', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard', defaultSlug: 'espn' },
+  { sport: 'CHAMPIONS LEAGUE', code: 'soccer', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard', defaultSlug: 'espn' },
+  { sport: 'MLS SOCCER', code: 'mls', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard', defaultSlug: 'espn' },
+  { sport: 'UFC MMA', code: 'ufc', url: 'https://site.web.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard', defaultSlug: 'espn' }
 ];
 let espnScoreboardsCache = { updatedAt: 0, leagues: [] };
 
@@ -4469,7 +4469,10 @@ async function fetchEspnScoreboards() {
   }
   return coalesceInFlight('espn-scoreboards', async () => {
     const results = await Promise.all(ESPN_LEAGUE_CONFIGS.map(async (lg) => {
-      const data = await fetchJsonWithRetry(lg.url, { timeoutMs: 3500, retries: 0 });
+      let data = await fetchJsonWithRetry(lg.url, { timeoutMs: 4500, retries: 0 });
+      if (!Array.isArray(data?.events)) {
+        data = await fetchJsonWithRetry(lg.url.replace('site.web.api.espn.com', 'site.api.espn.com'), { timeoutMs: 3500, retries: 0 });
+      }
       return { ...lg, events: Array.isArray(data?.events) ? data.events : [] };
     }));
     espnScoreboardsCache = { updatedAt: Date.now(), leagues: results };
