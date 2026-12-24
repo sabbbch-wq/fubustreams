@@ -187,10 +187,13 @@
     body.leanback-mode table td { padding: 1rem !important; }
     body.leanback-mode table tbody tr { min-height: 56px; }
     body.leanback-mode .source-type-badge { display: none; }
+    body.leanback-mode #mainContent { padding-top: 0.75rem; }
+    body.leanback-mode #spotlightHeroSection { max-height: 440px; }
     @media (max-width: 639px) {
       #playerSection button,
       #playerSection select,
-      #directOpenBtn { min-height: 40px; padding-left: 0.75rem; padding-right: 0.75rem; }
+      #directOpenBtn { min-height: 42px; padding-left: 0.8rem; padding-right: 0.8rem; }
+      #mobileBottomNav { min-height: 60px; }
     }
     body.leanback-mode #playerVideoCol,
     body.leanback-mode #playerSideCol { grid-column: span 12 / span 12 !important; }
@@ -199,12 +202,12 @@
       position: fixed; top: 0; left: 0; bottom: 0; width: 14.25rem; z-index: 45;
       background: rgba(15, 15, 16, 0.96);
       border-right: 1px solid var(--hairline);
-      padding: 1.25rem 0.9rem;
-      flex-direction: column; gap: 0.35rem; overflow-y: auto;
+      padding: 0.9rem 0.75rem;
+      flex-direction: column; gap: 0.2rem; overflow-y: auto;
     }
     #tvLeftRail button {
-      width: 100%; min-height: 44px; padding: 0 0.85rem; border-radius: 0.75rem;
-      display: flex; align-items: center; gap: 0.75rem; font-size: 0.95rem; font-weight: 500;
+      width: 100%; min-height: 38px; padding: 0 0.75rem; border-radius: 0.65rem;
+      display: flex; align-items: center; gap: 0.65rem; font-size: 0.9rem; font-weight: 500;
       border: 1px solid transparent; text-align: left;
     }
     body.leanback-mode header button, body.leanback-mode header a { min-height: 44px; }
@@ -366,7 +369,7 @@
 
       <form onsubmit="submitFullSearch(event)" class="flex-1 min-w-0 max-w-lg relative z-10">
         <input id="globalSearch" type="text" autocomplete="off" placeholder="Search" aria-label="Search channels, games, shows, and movies"
-          class="w-full min-w-0 h-9 bg-[#19191b] border border-white/[0.08] rounded-lg pl-7 pr-2 sm:pl-9 sm:pr-20 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
+          class="w-full min-w-0 h-10 sm:h-9 bg-[#19191b] border border-white/[0.08] rounded-lg pl-7 pr-2 sm:pl-9 sm:pr-20 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
         <svg class="ui-icon text-[#85858b] absolute left-2 sm:left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <div class="absolute right-1.5 sm:right-2 top-1.5 flex items-center gap-1 z-10">
           <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="hidden w-6 h-6 rounded-md text-[#85858b] hover:text-[#ededed] flex items-center justify-center" title="Clear search" aria-label="Clear search">
@@ -792,7 +795,7 @@
   </section>
 
   <!-- FLOATING MINIMIZED MINI-PLAYER BAR -->
-  <div id="miniPlayerBar" class="hidden fixed bottom-[68px] md:bottom-8 left-0 right-0 md:left-auto md:right-6 md:w-96 z-50 rounded-none md:rounded-xl bg-[#19191b] border-y md:border border-white/[0.12] px-4 py-2.5 md:p-3 shadow-2xl flex items-center justify-between gap-3">
+  <div id="miniPlayerBar" class="hidden fixed bottom-[60px] md:bottom-8 left-0 right-0 md:left-auto md:right-6 md:w-96 z-50 rounded-none md:rounded-xl bg-[#19191b]/95 backdrop-blur-md border-y md:border border-white/[0.12] px-4 py-2.5 md:p-3 shadow-2xl flex items-center justify-between gap-3">
     <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="expandMiniPlayer()">
       <span class="on-air-dot"></span>
       <div class="min-w-0">
@@ -8051,7 +8054,7 @@
       const mouseBtn = document.createElement('button');
       mouseBtn.id = 'tvCursorBtn';
       mouseBtn.type = 'button';
-      mouseBtn.className = 'tv-only fixed bottom-10 right-8 z-[60] px-4 h-12 rounded-full bg-[#ededed] text-[#0f0f10] text-sm font-semibold items-center gap-2 shadow-2xl';
+      mouseBtn.className = 'tv-only fixed bottom-10 right-8 z-[60] px-3.5 h-10 rounded-full bg-[#19191b]/95 backdrop-blur-md border border-white/15 text-[#ededed] text-xs font-medium items-center gap-2 shadow-2xl';
       mouseBtn.setAttribute('aria-label', 'Toggle floating mouse');
       mouseBtn.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z"/></svg><span>Mouse</span>';
       mouseBtn.onclick = () => setTvCursor(!tvCur.on);
