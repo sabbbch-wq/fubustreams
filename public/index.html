@@ -1234,6 +1234,9 @@
       if (open) {
         renderTvCastModal();
         if (state.tvCastTab !== 'receiver') loadDiscoveredTvDevices();
+        if (state.leanbackMode) {
+          setTimeout(() => modal.querySelector('button, input')?.focus?.({ preventScroll: true }), 50);
+        }
       }
     }
 
@@ -3001,11 +3004,13 @@
     }
 
     function moveSpatialFocus(direction) {
-      const focusables = [...document.querySelectorAll('button, a[href], [tabindex="0"], select, input')]
+      const activeModal = document.querySelector('[aria-modal="true"]:not(.hidden), #playerMorePopover:not(.hidden)');
+      const scope = activeModal || document;
+      const focusables = [...scope.querySelectorAll('button, a[href], [tabindex="0"], select, input')]
         .filter(el => {
-          if (el.disabled || el.offsetParent === null) return false;
+          if (el.disabled || el.offsetParent === null || el.classList.contains('sr-only')) return false;
           const r = el.getBoundingClientRect();
-          return r.width >0 && r.height >0;
+          return r.width > 1 && r.height > 1;
         });
       if (!focusables.length) return;
       const active = document.activeElement;
@@ -3114,14 +3119,15 @@
         !document.getElementById('drawerOverlay')?.classList.contains('hidden') ||
         !document.getElementById('inviteGateOverlay')?.classList.contains('hidden')
       );
-      if (isTyping || modalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
 
-      // TCL Google TV Remote / D-Pad directional navigation (only intercept page arrows in TV Leanback mode so desktop scrolling stays native)
-      if (state.leanbackMode && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      // TCL Google TV Remote / D-Pad directional navigation (works both on page and inside open modals!)
+      if (state.leanbackMode && !state.cmdPaletteOpen && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
         e.preventDefault();
         moveSpatialFocus(e.key);
         return;
       }
+      if (modalOpen) return;
       if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.getAttribute('tabindex') === '0' && document.activeElement.tagName !== 'BUTTON' && document.activeElement.tagName !== 'A') {
         e.preventDefault();
         document.activeElement.click();
@@ -4815,7 +4821,7 @@
             if (state.currentStream !== cur || cur.activeIdx !== idx) return;
             if (window.Hls && Hls.isSupported()) {
               hlsInstance = new Hls({
-                enableWorker: !IS_SMART_TV_WEBVIEW,
+                enableWorker: typeof Worker !== 'undefined',
                 lowLatencyMode: false,
                 capLevelToPlayerSize: true,
                 startFragPrefetch: true,
