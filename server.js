@@ -6156,7 +6156,7 @@ app.post('/api/cast/sign-url', async (req, res) => {
   }
   if (/^\/api\/(clean-hls|hls-proxy|vod-hls)\b/i.test(rawUrl)) {
     const sep = rawUrl.includes('?') ? '&' : '?';
-    return res.json({ ok: true, signedUrl: `${rawUrl}${sep}ct=${encodeURIComponent(ct)}` });
+    return res.json({ ok: true, signedUrl: `${rawUrl}${sep}ct=${encodeURIComponent(ct)}&ext=.m3u8` });
   }
   return res.json({ ok: true, signedUrl: rawUrl });
 });

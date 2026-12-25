@@ -1418,6 +1418,21 @@
                 }
               } catch (_) {}
             }
+          } else if (cur.kind === 'live' && (!cur.activeIdx || cur.activeIdx === 0)) {
+            for (const l of (cur.links || []).filter(x => x.isHls && (x.url || x.rawUrl)).slice(0, 3)) {
+              try {
+                const raw = l.url || l.rawUrl;
+                const sr = await fetch('/api/cast/sign-url', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ url: raw })
+                });
+                const sd = await sr.json().catch(() => ({}));
+                if (sr.ok && sd.signedUrl) {
+                  const fullAlt = new URL(sd.signedUrl, window.location.origin).href;
+                  if (!tryUrls.includes(fullAlt)) tryUrls.push(fullAlt);
+                }
+              } catch (_) {}
+            }
           }
 
           for (const candidateUrl of tryUrls) {
@@ -1732,7 +1747,7 @@
         if (!state.sports.length && typeof fetchSports === 'function') {
           try { await fetchSports(); } catch (_) {}
         }
-        playSportsById(p.gameId);
+        playSportsById(p.gameId, Number(p.activeIdx) || 0);
         document.getElementById('playerSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         showToast(`${from} cast Live Sports to TV`, 3500);
       } else if (cmd.type === 'play_vod' && p.item) {
@@ -2079,12 +2094,12 @@
       renderView();
     }
 
-    function playSportsById(gameId) {
+    function playSportsById(gameId, activeIdx = 0) {
       const idx = state.sports.findIndex(s =>String(s.id) === String(gameId));
       if (idx >= 0) {
-        playSportsByIndex(idx);
+        playSportsByIndex(idx, activeIdx);
       } else if (state.sports.length >0) {
-        playSportsByIndex(0);
+        playSportsByIndex(0, activeIdx);
       }
     }
 
@@ -4495,12 +4510,13 @@
       openPlayerUI();
     }
 
-    function playSportsByIndex(idx) {
+    function playSportsByIndex(idx, activeIdx = 0) {
       const ev = state.sports[idx];
       if (!ev) return;
       const chIdx = state.channels.findIndex(c =>c.slug === ev.channelSlug);
       const feedBadge = ev.verifiedFeed && ev.verifiedFeed !== ev.network ? `${ev.verifiedFeed}` : (ev.network || 'LIVE');
-      state.currentStream = { kind: 'live', slug: ev.channelSlug || '', title: ev.title, links: ev.links, badge: `${ev.sport} • ${feedBadge}`, activeIdx: 0, channelIndex: chIdx, runtime: 150, sportsEvent: ev };
+      const safeActive = (Number(activeIdx) > 0 && ev.links?.[Number(activeIdx)]) ? Number(activeIdx) : 0;
+      state.currentStream = { kind: 'live', slug: ev.channelSlug || '', title: ev.title, links: ev.links, badge: `${ev.sport} • ${feedBadge}`, activeIdx: safeActive, _tvPrefPicked: safeActive > 0, channelIndex: chIdx, runtime: 150, sportsEvent: ev };
       openPlayerUI();
     }
 
