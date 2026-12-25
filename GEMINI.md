@@ -36,9 +36,15 @@ Every edit must preserve the behavior, UI controls, API contracts, and `localSto
 - **HLS.js Error Recovery & Domain Fallbacks**:
   - Implement proper `Hls.Events.ERROR` recovery (`hls.startLoad()` for network errors, `hls.recoverMediaError()` / `hls.swapAudioCodec()` for media errors with bounded retries) before failing over to backup HLS sources or mirror domains.
   - Support automatic domain fallback across active streaming mirrors and provide a clean HLS proxy endpoint (`/api/hls-proxy`) when cross-origin headers block direct browser HLS playback.
-- **Verification Before Completion**:
-  - Test both **desktop** and **mobile** viewports in a real browser.
-  - Verify live playback, sports scoreboard, 4-stream grid, favorites, and VOD flows run with **zero console errors and zero broken streams**.
+- **Verification Before Completion (Strict Ship-Ready Protocol)**:
+  - **Root-Cause Audit First**: Before editing, trace the entire flow end-to-end across every layer (Service Worker `sw.js`, frontend UI/state, D-pad/event listeners, backend APIs, proxy/CORS headers, and player/receiver engine) so all blockers are fixed together instead of piecemeal patches.
+  - **Test Every Live Origin**: Verify on **both** `https://fubustreams.duckdns.org` (Oracle Cloud) and `https://fubustreams.fubustreams.workers.dev` (Cloudflare Workers) after every deploy, plus Desktop (`1440×900`), Mobile (`390×844`, `0px` horizontal overflow), and TV (`1280×720`, `FubustreamsTV` UA).
+  - **Real Input Replay (No Synthetic Shortcuts)**: Never claim a UI or D-pad fix works using `page.evaluate()` alone. Test real Playwright key presses (`ArrowDown`, `ArrowUp`, `ArrowLeft`, `ArrowRight`, `Enter`, `Escape`, `0`) **while a Live TV channel, Sports game, Movie, and TV Series are actively playing** to verify the user can move down to Player Controls, toggle **Mouse**, open **Options (`•••`)**, and switch **Sources** without focus being stolen back.
+  - **Source-Lock & Full Cast Chain**:
+    - When switching to a non-default source (e.g. Source #2 or Link #7), verify **that exact source** loads on TV and is used for Casting (never silently reverting to Link #1).
+    - For **Wi-Fi Chromecast**, verify: zero `302` redirects on `/api/cast/sign-url`, 100% absolute `https://` segment/sub-playlist URLs in both `/api/vod-hls` and `/api/clean-hls`, `video/mp2t` `Content-Type` on disguised segments, `Access-Control-Allow-Origin: *`, and unauthenticated **Shaka Player** (`shaka.Player`) playback reaching `readyState === 4` with `0` errors.
+    - For **Local / Account TV Pairing** (`/api/tv-pair/*`), verify `create` → `devices` → `send` → `poll` succeeds via `FUBU_KV` on `workers.dev`.
+  - **Automated Smoke Gate**: Run `scripts/smoke-test.mjs` against production after every deploy and require **`0 failed`** (`100%` pass) before reporting completion.
 - **Mandatory Multi-Channel, Multi-Source & All-Shield-Level Testing Rule**:
   - Whenever modifying playback, ad-blocking, sandboxing, proxies, or stream resolvers, ALWAYS test **multiple Live TV channels** (at least 3–4 channels spanning both Direct HLS and embed-first networks like ESPN, Sportsnet 360, TNT/NBA TV, BET/CNN) AND **multiple VOD titles** (at least 1 Movie + 1 TV Series), testing **multiple sources per item** (`Source #1`, `#2`, `#3`) across **every Shield level**:
     1. **`Shield: Strict`** (default browser-kernel sandbox)
