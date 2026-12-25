@@ -386,6 +386,44 @@
       pointer-events: none;
     }
 
+    @keyframes onAirPulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.55); }
+      50% { opacity: 0.78; box-shadow: 0 0 0 5px rgba(229, 72, 77, 0); }
+    }
+    .on-air-dot {
+      animation: onAirPulse 2.2s ease-in-out infinite;
+    }
+    /* Major UI Redesign: Elevated Broadcast Cards, Hero & Cinema Player */
+    .media-card,
+    .channel-card,
+    .sports-matchup-card {
+      background: linear-gradient(180deg, rgba(28, 28, 31, 0.96) 0%, rgba(20, 20, 22, 0.98) 100%);
+      border-color: rgba(255, 255, 255, 0.08) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 20px rgba(0, 0, 0, 0.28);
+      transition: transform 220ms var(--ease), border-color 220ms var(--ease), box-shadow 220ms var(--ease), background 220ms var(--ease) !important;
+    }
+    .media-card:hover,
+    .channel-card:hover,
+    .sports-matchup-card:hover {
+      transform: translateY(-3px) scale(1.015);
+      border-color: rgba(255, 255, 255, 0.2) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 16px 36px rgba(0, 0, 0, 0.48);
+    }
+    #spotlightHeroSection {
+      border-radius: 1.25rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    #playerMediaBox {
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    #playerSideCol {
+      background: linear-gradient(180deg, rgba(25, 25, 27, 0.95) 0%, rgba(17, 17, 19, 0.98) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    #mainContent h1, #mainContent h2 {
+      letter-spacing: -0.025em;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -5596,7 +5634,7 @@
 
     let _lastSeasonalNavKey = '';
     function renderView() {
-      const navKey = `${state.view}:${state.liveCategory}:${state.sportsFilter}:${state.filterGenre}`;
+      const navKey = String(state.view || 'home');
       if (_lastSeasonalNavKey && _lastSeasonalNavKey !== navKey && typeof triggerSeasonalTransition === 'function') {
         triggerSeasonalTransition();
       }
@@ -8463,71 +8501,125 @@
       if (_snowballCache && _snowballCache.W === W && _snowballCache.H === H) {
         return _snowballCache;
       }
-      // 1. Pre-render soft radial-gradient snow puff sprite (zero shadowBlur overhead)
-      const puff = document.createElement('canvas');
-      puff.width = 28;
-      puff.height = 28;
-      const pctx = puff.getContext('2d');
-      const grad = pctx.createRadialGradient(14, 14, 1, 14, 14, 14);
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-      grad.addColorStop(0.4, 'rgba(232, 244, 255, 0.72)');
-      grad.addColorStop(1, 'rgba(219, 234, 254, 0)');
-      pctx.fillStyle = grad;
-      pctx.fillRect(0, 0, 28, 28);
 
-      // 2. Pre-render glowing snowball projectile sprite
+      // 1. Pre-render glowing snowball projectile sprite
       const ball = document.createElement('canvas');
-      ball.width = 80;
-      ball.height = 80;
+      ball.width = 96;
+      ball.height = 96;
       const bctx = ball.getContext('2d');
-      const bgrad = bctx.createRadialGradient(40, 40, 4, 40, 40, 40);
+      const bgrad = bctx.createRadialGradient(48, 48, 6, 48, 48, 48);
       bgrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-      bgrad.addColorStop(0.48, 'rgba(240, 249, 255, 0.95)');
-      bgrad.addColorStop(0.72, 'rgba(186, 230, 253, 0.35)');
-      bgrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      bgrad.addColorStop(0.5, 'rgba(235, 246, 255, 0.96)');
+      bgrad.addColorStop(0.75, 'rgba(147, 210, 255, 0.42)');
+      bgrad.addColorStop(1, 'rgba(147, 210, 255, 0)');
       bctx.fillStyle = bgrad;
-      bctx.fillRect(0, 0, 80, 80);
+      bctx.fillRect(0, 0, 96, 96);
 
-      // 3. Pre-sample organic snow-puff targets for "Fubustreams" (capped ~320 puffs for 60fps)
-      const off = document.createElement('canvas');
-      const fontSize = Math.max(42, Math.min(88, Math.floor(W * 0.088)));
-      off.width = Math.min(W, Math.ceil(fontSize * 8.4));
-      off.height = Math.ceil(fontSize * 1.8);
-      const octx = off.getContext('2d');
-      octx.font = `800 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
-      octx.textAlign = 'center';
-      octx.textBaseline = 'middle';
-      octx.fillStyle = '#ffffff';
-      octx.fillText('Fubustreams', off.width / 2, off.height / 2);
-
-      const img = octx.getImageData(0, 0, off.width, off.height).data;
-      const step = fontSize >= 64 ? 5 : 4;
-      const offsetX = (W - off.width) / 2;
-      const offsetY = (H - off.height) / 2;
+      // 2. Pre-render big Nickelodeon / Adult Swim style snow-splat + water/snow drips + bold FUBUSTREAMS logo
+      const bumper = document.createElement('canvas');
+      bumper.width = W;
+      bumper.height = H;
+      const sctx = bumper.getContext('2d');
       const cx = W / 2;
       const cy = H / 2;
-      const particles = [];
-      for (let y = 0; y < off.height; y += step) {
-        for (let x = 0; x < off.width; x += step) {
-          if (img[(y * off.width + x) * 4 + 3] > 128) {
-            const tx = offsetX + x + (Math.random() - 0.5) * 4.5;
-            const ty = offsetY + y + (Math.random() - 0.5) * 4.5;
-            const angle = Math.random() * Math.PI * 2;
-            const burstR = Math.random() * 34;
-            particles.push({
-              sx: cx + Math.cos(angle) * burstR,
-              sy: cy + Math.sin(angle) * burstR,
-              tx,
-              ty,
-              size: 7 + Math.random() * 7.5,
-              baseAlpha: 0.48 + Math.random() * 0.48,
-              driftX: (Math.random() - 0.5) * 28,
-              driftY: 28 + Math.random() * 44
-            });
-          }
-        }
+      const fontSize = Math.max(46, Math.min(114, Math.floor(W * 0.105)));
+      const splatRx = Math.min(W * 0.44, fontSize * 4.5);
+      const splatRy = Math.min(H * 0.34, fontSize * 1.9);
+
+      // Organic Nickelodeon-style splat silhouette (16 lobes + glossy ice-water rim)
+      sctx.save();
+      sctx.beginPath();
+      const lobes = 16;
+      for (let i = 0; i <= 180; i++) {
+        const a = (i / 180) * Math.PI * 2;
+        const wobble = 1
+          + 0.24 * Math.sin(a * lobes * 0.5 + 0.6)
+          + 0.16 * Math.cos(a * 7 - 1.1)
+          + 0.11 * Math.sin(a * 11 + 2.3);
+        const px = cx + Math.cos(a) * splatRx * wobble;
+        const py = cy + Math.sin(a) * splatRy * wobble;
+        if (i === 0) sctx.moveTo(px, py);
+        else sctx.lineTo(px, py);
       }
-      _snowballCache = { W, H, puff, ball, particles };
+      sctx.closePath();
+
+      const splatGrad = sctx.createRadialGradient(cx, cy - splatRy * 0.15, splatRy * 0.1, cx, cy, splatRx * 1.25);
+      splatGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+      splatGrad.addColorStop(0.55, 'rgba(224, 242, 254, 0.93)');
+      splatGrad.addColorStop(0.88, 'rgba(125, 211, 252, 0.85)');
+      splatGrad.addColorStop(1, 'rgba(56, 189, 248, 0.72)');
+      sctx.fillStyle = splatGrad;
+      sctx.shadowColor = 'rgba(56, 189, 248, 0.55)';
+      sctx.shadowBlur = 32;
+      sctx.fill();
+      sctx.shadowBlur = 0;
+      sctx.lineWidth = 4;
+      sctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+      sctx.stroke();
+
+      // Flying snow/water splash droplets & hanging icicle drips around the splat
+      for (let i = 0; i < 34; i++) {
+        const a = (i / 34) * Math.PI * 2 + (i % 3) * 0.14;
+        const dist = 1.08 + (i % 5) * 0.11;
+        const dx = cx + Math.cos(a) * splatRx * dist;
+        const dy = cy + Math.sin(a) * splatRy * dist;
+        const dr = 5 + (i % 4) * 4.5;
+        sctx.beginPath();
+        sctx.arc(dx, dy, dr, 0, Math.PI * 2);
+        sctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.92)' : 'rgba(125, 211, 252, 0.82)';
+        sctx.fill();
+      }
+      // Hanging snow/water drips underneath the splat
+      for (let i = -5; i <= 5; i++) {
+        const dx = cx + i * (splatRx * 0.15);
+        const topY = cy + splatRy * 0.78;
+        const dripLen = 22 + Math.abs((i * 19) % 46);
+        sctx.beginPath();
+        sctx.moveTo(dx - 7, topY);
+        sctx.quadraticCurveTo(dx, topY + dripLen, dx + 7, topY);
+        sctx.closePath();
+        sctx.fillStyle = 'rgba(186, 230, 253, 0.9)';
+        sctx.fill();
+        sctx.beginPath();
+        sctx.arc(dx, topY + dripLen + 6, 4.5, 0, Math.PI * 2);
+        sctx.fillStyle = 'rgba(224, 242, 254, 0.95)';
+        sctx.fill();
+      }
+      sctx.restore();
+
+      // Chunky Nickelodeon/Adult-Swim style FUBUSTREAMS lettering with snow caps & water/ice outline
+      sctx.save();
+      sctx.font = `900 ${fontSize}px "Instrument Sans", Inter, system-ui, sans-serif`;
+      sctx.textAlign = 'center';
+      sctx.textBaseline = 'middle';
+      sctx.lineJoin = 'round';
+
+      // Deep dark-graphite outline for high-contrast Adult Swim / Nick punch
+      sctx.lineWidth = Math.max(8, Math.round(fontSize * 0.14));
+      sctx.strokeStyle = '#0f172a';
+      sctx.strokeText('FUBUSTREAMS', cx, cy + 2);
+
+      // Snow-white to icy-blue gradient fill inside letters
+      const txtGrad = sctx.createLinearGradient(0, cy - fontSize * 0.5, 0, cy + fontSize * 0.5);
+      txtGrad.addColorStop(0, '#ffffff');
+      txtGrad.addColorStop(0.58, '#f0f9ff');
+      txtGrad.addColorStop(1, '#7dd3fc');
+      sctx.fillStyle = txtGrad;
+      sctx.fillText('FUBUSTREAMS', cx, cy);
+
+      // Snow puffs & water droplets clinging to the letters
+      const textWidth = sctx.measureText('FUBUSTREAMS').width;
+      for (let i = 0; i < 28; i++) {
+        const lx = cx - textWidth * 0.48 + (i / 27) * textWidth * 0.96;
+        const ly = cy + (i % 2 === 0 ? -fontSize * 0.34 : fontSize * 0.36) + Math.sin(i) * 5;
+        sctx.beginPath();
+        sctx.arc(lx, ly, 3.2 + (i % 3) * 1.8, 0, Math.PI * 2);
+        sctx.fillStyle = i % 3 === 0 ? 'rgba(125, 211, 252, 0.9)' : 'rgba(255, 255, 255, 0.95)';
+        sctx.fill();
+      }
+      sctx.restore();
+
+      _snowballCache = { W, H, ball, bumper };
       return _snowballCache;
     }
 
@@ -8544,7 +8636,7 @@
 
       const W = window.innerWidth;
       const H = window.innerHeight;
-      const { puff, ball, particles } = getSnowballAssets(W, H);
+      const { ball, bumper } = getSnowballAssets(W, H);
       canvas.width = W;
       canvas.height = H;
       const ctx = canvas.getContext('2d');
@@ -8558,12 +8650,11 @@
       const cx = W / 2;
       const cy = H / 2;
       const FLIGHT_MS = 680;
-      const FORM_MS = 620;
-      const HOLD_MS = 520;
-      const FADE_MS = 720;
-      const TOTAL_MS = FLIGHT_MS + FORM_MS + HOLD_MS + FADE_MS;
+      const SPLAT_IN_MS = 220;
+      const HOLD_MS = 680;
+      const MELT_MS = 680;
+      const TOTAL_MS = FLIGHT_MS + SPLAT_IN_MS + HOLD_MS + MELT_MS;
 
-      // Defer 1 frame so renderView() DOM swap settles before the 60fps loop starts
       requestAnimationFrame(() => {
         const t0 = performance.now();
         const frame = (now) => {
@@ -8573,39 +8664,49 @@
           if (elapsed < FLIGHT_MS) {
             const p = elapsed / FLIGHT_MS;
             const ease = 1 - Math.pow(1 - p, 2.2);
-            const arcLift = Math.sin(p * Math.PI) * Math.min(130, H * 0.18);
+            const arcLift = Math.sin(p * Math.PI) * Math.min(140, H * 0.2);
             const bx = startX + (cx - startX) * ease;
             const by = startY + (cy - startY) * ease - arcLift;
-            const bs = 44 + 28 * Math.sin(p * Math.PI * 0.65);
+            const bs = 54 + 38 * Math.sin(p * Math.PI * 0.65);
 
             for (let i = 1; i <= 4; i++) {
               const tp = Math.max(0, p - i * 0.05);
               const te = 1 - Math.pow(1 - tp, 2.2);
               const tx = startX + (cx - startX) * te;
-              const ty = startY + (cy - startY) * te - Math.sin(tp * Math.PI) * Math.min(130, H * 0.18);
-              const ts = bs * (0.72 - i * 0.1);
-              ctx.globalAlpha = 0.32 - i * 0.06;
+              const ty = startY + (cy - startY) * te - Math.sin(tp * Math.PI) * Math.min(140, H * 0.2);
+              const ts = bs * (0.74 - i * 0.1);
+              ctx.globalAlpha = 0.34 - i * 0.06;
               ctx.drawImage(ball, tx - ts / 2, ty - ts / 2, ts, ts);
             }
             ctx.globalAlpha = 1;
             ctx.drawImage(ball, bx - bs / 2, by - bs / 2, bs, bs);
           } else if (elapsed < TOTAL_MS) {
             const post = elapsed - FLIGHT_MS;
-            const formP = Math.min(1, post / FORM_MS);
-            const easeForm = 1 - Math.pow(1 - formP, 3);
-            const fadeStart = FORM_MS + HOLD_MS;
-            const fadeP = post > fadeStart ? Math.min(1, (post - fadeStart) / FADE_MS) : 0;
-            const alpha = Math.max(0, 1 - fadeP * fadeP);
+            let scale = 1;
+            let alpha = 1;
+            let yDrift = 0;
 
-            for (let i = 0; i < particles.length; i++) {
-              const pt = particles[i];
-              const px = pt.sx + (pt.tx - pt.sx) * easeForm + pt.driftX * fadeP;
-              const py = pt.sy + (pt.ty - pt.sy) * easeForm + pt.driftY * fadeP;
-              const half = pt.size * 0.5;
-              ctx.globalAlpha = alpha * pt.baseAlpha;
-              ctx.drawImage(puff, px - half, py - half, pt.size, pt.size);
+            if (post < SPLAT_IN_MS) {
+              const sp = post / SPLAT_IN_MS;
+              scale = 0.45 + 0.62 * (1 - Math.pow(1 - sp, 3));
+              alpha = Math.min(1, sp * 1.6);
+            } else if (post < SPLAT_IN_MS + HOLD_MS) {
+              const hp = (post - SPLAT_IN_MS) / HOLD_MS;
+              scale = 1.07 - 0.07 * hp;
+              alpha = 1;
+            } else {
+              const mp = (post - SPLAT_IN_MS - HOLD_MS) / MELT_MS;
+              scale = 1 + mp * 0.04;
+              yDrift = mp * mp * 28;
+              alpha = Math.max(0, 1 - mp * mp);
             }
-            ctx.globalAlpha = 1;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(cx, cy + yDrift);
+            ctx.scale(scale, scale);
+            ctx.drawImage(bumper, -cx, -cy, W, H);
+            ctx.restore();
           }
 
           if (elapsed < TOTAL_MS) {
