@@ -4231,7 +4231,44 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     links.push(obj);
   };
 
-  // 1. Prioritize genuine exact-network, non-FAST Ad-Free Direct HLS (.m3u8) feeds FIRST
+  // 1a. Exact broadcast network Ad-Free Direct HLS (wideiptv / cdnlivetv) FIRST when broadcastStr names this network
+  const bLowerCheck = String(broadcastStr || '').toLowerCase();
+  const broadcastExplicitlyMatches = targetCh && bLowerCheck && (
+    bLowerCheck.includes(targetCh.name.toLowerCase()) ||
+    (targetCh.aliases || []).some(a => a.length >= 3 && bLowerCheck.includes(a.toLowerCase()))
+  );
+  if (broadcastExplicitlyMatches && targetCh && !isMeteredOriginHost()) {
+    const cdnCh = (!process.env.VERCEL && !process.env.RENDER) ? resolveCdnLiveMatchForChannel(targetCh.slug, cdnDir) : null;
+    if (cdnCh) {
+      const cleanUrl = `/api/clean-hls?p=cdn&n=${encodeURIComponent(cdnCh.name)}&c=${encodeURIComponent(cdnCh.code || '')}`;
+      pushLink({
+        label: `${targetCh.name} Clean HD (Direct HLS)`,
+        url: cleanUrl,
+        iframeUrl: `/api/hls-player?src=${encodeURIComponent(cleanUrl)}`,
+        directUrl: cleanUrl,
+        isHls: true,
+        adFreeExtracted: true,
+        sourceType: 'hls',
+        gameSpecific: true
+      });
+    }
+    const wSlug = WIDEIPTV_CHANNEL_SLUGS[targetCh.slug];
+    if (wSlug) {
+      const cleanUrl = `/api/clean-hls?p=wideiptv&slug=${encodeURIComponent(wSlug)}`;
+      pushLink({
+        label: `${targetCh.name} Ad-Free HD (Direct HLS)`,
+        url: cleanUrl,
+        iframeUrl: `/api/hls-player?src=${encodeURIComponent(cleanUrl)}`,
+        directUrl: cleanUrl,
+        isHls: true,
+        adFreeExtracted: true,
+        sourceType: 'hls',
+        gameSpecific: true
+      });
+    }
+  }
+
+  // 1b. Prioritize genuine exact-network, non-FAST Ad-Free Direct HLS (.m3u8) feeds
   const directBroadcastHls = findDirectSportsBroadcastHls(matchedSchedule, targetCh, hlsItems, hlsMap, broadcastStr, isLive);
   directBroadcastHls.forEach((hlsItem, idx) => {
     const proxiedUrl = `/api/hls-proxy?url=${encodeURIComponent(hlsItem.url)}`;
@@ -4248,7 +4285,7 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
     });
   });
 
-  // 1b. Exact game match from api.cdnlivetv.tv live sports events (local/residential deployments; Render datacenter IPs blocked by cdnlivetv player)
+  // 1c. Exact game match from api.cdnlivetv.tv live sports events (local/residential deployments; Render datacenter IPs blocked by cdnlivetv player)
   if (!process.env.VERCEL && !process.env.RENDER && cdnSportsMatch && Array.isArray(cdnSportsMatch.channels)) {
     cdnSportsMatch.channels.slice(0, 2).forEach((ch) => {
       const cleanUrl = `/api/clean-hls?p=cdn&n=${encodeURIComponent(ch.name)}&c=${encodeURIComponent(ch.code || '')}`;
@@ -4263,43 +4300,6 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
         gameSpecific: true
       });
     });
-  }
-
-  // 1c. Exact broadcast network Ad-Free Direct HLS (wideiptv / cdnlivetv) when broadcastStr names this network
-  const bLowerCheck = String(broadcastStr || '').toLowerCase();
-  const broadcastExplicitlyMatches = targetCh && bLowerCheck && (
-    bLowerCheck.includes(targetCh.name.toLowerCase()) ||
-    (targetCh.aliases || []).some(a => a.length >= 3 && bLowerCheck.includes(a.toLowerCase()))
-  );
-  if (broadcastExplicitlyMatches && targetCh && !IS_CF_WORKER && !isMeteredOriginHost()) {
-    const wSlug = WIDEIPTV_CHANNEL_SLUGS[targetCh.slug];
-    if (wSlug) {
-      const cleanUrl = `/api/clean-hls?p=wideiptv&slug=${encodeURIComponent(wSlug)}`;
-      pushLink({
-        label: `${targetCh.name} Ad-Free HD (Direct HLS)`,
-        url: cleanUrl,
-        iframeUrl: `/api/hls-player?src=${encodeURIComponent(cleanUrl)}`,
-        directUrl: cleanUrl,
-        isHls: true,
-        adFreeExtracted: true,
-        sourceType: 'hls',
-        gameSpecific: true
-      });
-    }
-    const cdnCh = (!IS_CF_WORKER && !process.env.VERCEL && !process.env.RENDER) ? resolveCdnLiveMatchForChannel(targetCh.slug, cdnDir) : null;
-    if (cdnCh) {
-      const cleanUrl = `/api/clean-hls?p=cdn&n=${encodeURIComponent(cdnCh.name)}&c=${encodeURIComponent(cdnCh.code || '')}`;
-      pushLink({
-        label: `${targetCh.name} Clean HD (Direct HLS)`,
-        url: cleanUrl,
-        iframeUrl: `/api/hls-player?src=${encodeURIComponent(cleanUrl)}`,
-        directUrl: cleanUrl,
-        isHls: true,
-        adFreeExtracted: true,
-        sourceType: 'hls',
-        gameSpecific: true
-      });
-    }
   }
 
   if (matchedSchedule && matchedSchedule.channels && matchedSchedule.channels.length > 0) {
