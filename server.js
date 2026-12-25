@@ -2536,12 +2536,15 @@ app.get('/api/hls-proxy', async (req, res) => {
         const base = new URL(finalUrl);
         const extParam = extProxy ? `&extProxy=${encodeURIComponent(extProxy)}` : '';
         const cbParam = cbManifestFlag ? '&cb=1' : '';
+        const reqProto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0].trim() : (isHttpsOrigin ? 'https' : 'http');
+        const reqHost = req.headers['x-forwarded-host'] || req.headers.host || '';
+        const castOriginPrefix = (rawCt && reqHost) ? `${reqProto}://${reqHost}` : '';
         const mapMediaSegmentUrl = (absUrl) => {
           if (activeExtProxy) return formatExternalProxyUrl(activeExtProxy, absUrl);
           // Signed Cast streams or disguised image/web segments (.jpg/.png/.html) MUST bridge through hls-proxy so Chromecast receives video/mp2t
           if (rawCt || /\.(jpg|jpeg|png|webp|gif|html|css|js)(\?|$)/i.test(absUrl)) {
             if (rawCt || (!meteredOrigin && cbManifestFlag)) {
-              return `/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
+              return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
             }
           }
           // Propagate Referer/CORS segment bridge ONLY on unlimited Cloudflare Workers or local LAN (never on metered origins)
@@ -2549,13 +2552,13 @@ app.get('/api/hls-proxy', async (req, res) => {
             try {
               const segHost = new URL(absUrl).hostname;
               if (/(^|\.)(cdnlivetv\.tv|hdm1\.net|planetaryodyssey\.xyz|ngcloud\.app)$/i.test(segHost)) {
-                return `/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
+                return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
               }
             } catch (_) {}
           }
           // HTTPS pages & Smart TV WebViews block plain http:// XHR segments/keys as Mixed Content -> bridge on unlimited Edge/local
           if (!meteredOrigin && (isHttpsOrigin || req.query.mc === '1') && /^http:\/\//i.test(absUrl)) {
-            return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
+            return `${castOriginPrefix}/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
           }
           return absUrl;
         };
@@ -2600,7 +2603,7 @@ app.get('/api/hls-proxy', async (req, res) => {
                 const abs = new URL(uri, base).href;
                 const isSubPlaylist = /\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs);
                 if (isSubPlaylist) {
-                  return `URI="/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}"`;
+                  return `URI="${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}${ctParam}"`;
                 }
                 const directDest = mapMediaSegmentUrl(abs);
                 return `URI="${directDest}"`;
@@ -2627,7 +2630,7 @@ app.get('/api/hls-proxy', async (req, res) => {
             const isSubPlaylist = wasVariant || (/\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs));
             if (isSubPlaylist) {
               // Lightweight text sub-playlist (1-4 KB) stays on manifest rewriter
-              outLines.push(`/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}${ctParam}`);
+              outLines.push(`${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}${ctParam}`);
             } else {
               // HTTPS media segments -> DIRECT client-to-CDN (0 Vercel bytes); plain http:// on HTTPS -> Mixed-Content HTTPS bridge
               outLines.push(mapMediaSegmentUrl(abs));
@@ -6108,10 +6111,35 @@ async function saveTvRoom(code, room) {
   return 'Memory (2h TTL)';
 }
 
-app.post('/api/cast/sign-url', (req, res) => {
+app.post('/api/cast/sign-url', async (req, res) => {
   const rawUrl = String(req.body?.url || '').trim();
   if (!rawUrl) return res.status(400).json({ error: 'Missing url' });
   const ct = signCastStreamToken();
+  // Resolve /api/vod-hls directly to /api/hls-proxy so Chromecast never has to follow a 302 redirect on the manifest URL
+  if (/^\/api\/vod-hls\b/i.test(rawUrl)) {
+    try {
+      const u = new URL(rawUrl, 'https://fubustreams.local');
+      const type = u.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
+      const tmdbId = /^\d+$/.test(String(u.searchParams.get('tmdbId') || '')) ? String(u.searchParams.get('tmdbId')) : '';
+      const season = Math.max(1, Number(u.searchParams.get('season')) || 1);
+      const episode = Math.max(1, Number(u.searchParams.get('episode')) || 1);
+      const srv = String(u.searchParams.get('srv') || 'Nova').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+      if (tmdbId) {
+        const streams = await getVidRockStreamsCached({ type, tmdbId, season, episode });
+        const match = streams.find(x => x.server.toLowerCase() === srv.toLowerCase()) || streams[0];
+        if (match?.url) {
+          const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({
+            Referer: 'https://vidrock.net/',
+            Origin: 'https://vidrock.net'
+          }));
+          return res.json({
+            ok: true,
+            signedUrl: `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}&cb=1&ct=${encodeURIComponent(ct)}`
+          });
+        }
+      }
+    } catch (_) {}
+  }
   if (/^\/api\/(clean-hls|hls-proxy|vod-hls)\b/i.test(rawUrl)) {
     const sep = rawUrl.includes('?') ? '&' : '?';
     return res.json({ ok: true, signedUrl: `${rawUrl}${sep}ct=${encodeURIComponent(ct)}` });

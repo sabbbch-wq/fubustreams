@@ -1202,6 +1202,9 @@
           const lr = await fetch(`/api/vod-links?${vodQs.toString()}`);
           if (lr.ok) {
             const ld = await lr.json().catch(() => ({}));
+            if (ld.resolvedIds?.tmdbId && !cur.item.tmdbId) {
+              cur.item.tmdbId = ld.resolvedIds.tmdbId;
+            }
             const hlsLinks = (Array.isArray(ld.links) ? ld.links : []).filter(l => l.isHls && (l.url || l.rawUrl));
             for (const hl of hlsLinks.slice(0, 3)) {
               const probeUrl = hl.url || hl.rawUrl;
@@ -1219,20 +1222,25 @@
           }
         } catch (_) {}
         if (!candidate && cur.item.tmdbId) {
-          try {
-            const qs = new URLSearchParams({
-              type: cur.item.type || 'movie',
-              tmdbId: String(cur.item.tmdbId),
-              season: String(cur.season || 1),
-              episode: String(cur.episode || 1),
-              srv: 'Nova'
-            });
-            const r = await fetch(`/api/vod-hls?${qs.toString()}`);
-            if (r.ok) {
-              const txt = await r.text();
-              if (txt.includes('#EXTM3U')) candidate = `/api/vod-hls?${qs.toString()}`;
-            }
-          } catch (_) {}
+          for (const srvName of ['Nova', 'Elara', 'Alpha']) {
+            try {
+              const qs = new URLSearchParams({
+                type: cur.item.type || 'movie',
+                tmdbId: String(cur.item.tmdbId),
+                season: String(cur.season || 1),
+                episode: String(cur.episode || 1),
+                srv: srvName
+              });
+              const r = await fetch(`/api/vod-hls?${qs.toString()}`);
+              if (r.ok) {
+                const txt = await r.text();
+                if (txt.includes('#EXTM3U')) {
+                  candidate = `/api/vod-hls?${qs.toString()}`;
+                  break;
+                }
+              }
+            } catch (_) {}
+          }
         }
       }
 
@@ -1319,7 +1327,8 @@
           }
           if (!session) return false;
 
-          const mediaInfo = new chrome.cast.media.MediaInfo(hlsUrl, 'application/x-mpegURL');
+          const mediaInfo = new chrome.cast.media.MediaInfo(hlsUrl, 'application/vnd.apple.mpegurl');
+          mediaInfo.contentUrl = hlsUrl;
           if (chrome.cast.media.HlsSegmentFormat?.TS) {
             mediaInfo.hlsSegmentFormat = chrome.cast.media.HlsSegmentFormat.TS;
           }
