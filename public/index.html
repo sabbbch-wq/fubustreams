@@ -8458,13 +8458,18 @@
         const hit = document.elementFromPoint(tvCur.x, tvCur.y);
         if (!hit) return;
         if (hit.tagName === 'IFRAME') {
+          try { hit.focus?.(); } catch (_) {}
+          try {
+            hit.contentWindow?.postMessage({ event: 'play' }, '*');
+            hit.contentWindow?.postMessage({ type: 'PLAYER_EVENT', event: 'play' }, '*');
+            hit.contentWindow?.postMessage({ command: 'play' }, '*');
+          } catch (_) {}
           const cur = state.currentStream;
           const hlsIdx = cur?.links?.findIndex(l => l.isHls) ?? -1;
           if (hlsIdx >= 0 && cur.activeIdx !== hlsIdx) {
-            showToast('Embedded players can\'t be clicked on TV — switching to a direct source', 3200);
-            loadServerIndex(hlsIdx);
+            showToast('Sent Play to embed (or switch to a Direct HLS source for full D-pad control)', 3200);
           } else {
-            showToast('This embedded player has no direct source — try another source', 3200);
+            showToast('Sent Play to embed', 2000);
           }
           return;
         }
@@ -8483,7 +8488,8 @@
         if (!ov || !video) return;
         const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
         const shieldUp = !document.getElementById('clickShieldOverlay')?.classList.contains('hidden');
-        const show = Boolean(state.leanbackMode && playerOpen && state.currentStream && !video.classList.contains('hidden') && video.paused && !shieldUp);
+        const readyOrBlocked = video.readyState >= 2 || Boolean(state.currentStream?.hadPlaybackStarted) || Boolean(state.currentStream?._autoplayBlocked);
+        const show = Boolean(state.leanbackMode && playerOpen && state.currentStream && !video.classList.contains('hidden') && video.paused && !shieldUp && readyOrBlocked);
         const wasHidden = ov.classList.contains('hidden');
         ov.classList.toggle('hidden', !show);
         ov.style.display = show ? 'flex' : '';
