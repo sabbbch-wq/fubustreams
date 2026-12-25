@@ -1146,6 +1146,30 @@
       const links = Array.isArray(cur.links) ? cur.links : [];
       const active = links[cur.activeIdx];
       let candidate = (active && active.isHls) ? (active.url || active.rawUrl || '') : '';
+      // Honor the user's chosen non-HLS source first (try extracting HLS from active source before falling back)
+      if (!candidate && active && (active.url || active.rawUrl)) {
+        const activeRaw = String(active.url || active.rawUrl || '');
+        const dm = activeRaw.match(/dlstreams\.pk\/(?:cast|stream|watch|plus)\/stream-(\d+)\.php/i);
+        if (dm) {
+          const cleanUrl = `/api/clean-hls?p=dl&id=${encodeURIComponent(dm[1])}`;
+          try {
+            const r = await fetch(cleanUrl);
+            if (r.ok && (await r.text()).trimStart().startsWith('#EXTM3U')) candidate = cleanUrl;
+          } catch (_) {}
+        }
+        if (!candidate) {
+          try {
+            const er = await fetch('/api/cast/extract-hls', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ urls: [activeRaw] })
+            });
+            if (er.ok) {
+              const ed = await er.json().catch(() => ({}));
+              if (ed.signedUrl) return new URL(ed.signedUrl, window.location.origin).href;
+            }
+          } catch (_) {}
+        }
+      }
       if (!candidate) {
         const firstHls = links.find(l => l.isHls && (l.url || l.rawUrl));
         candidate = firstHls ? (firstHls.url || firstHls.rawUrl || '') : '';

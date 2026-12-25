@@ -5351,7 +5351,7 @@ app.get('/api/vod-links', async (req, res) => {
 
   // Rank most reliable VOD engines FIRST (Ad-Free VidRock HLS -> VidLink Pro -> VSEmbed HD -> 2Embed HD -> AutoEmbed HD -> VidSrc Pro; VidFast blocked ERR_BLOCKED_BY_RESPONSE)
   let directVodHlsLinks = [];
-  if (cleanTmdb && !IS_CF_WORKER && !isMeteredOriginHost()) {
+  if (cleanTmdb && !isMeteredOriginHost()) {
     const vrStreams = await getVidRockStreamsCached({ type: isTv ? 'tv' : 'movie', tmdbId: cleanTmdb, season: s, episode: e });
     directVodHlsLinks = vrStreams.map(st => {
       const vodHlsUrl = `/api/vod-hls?type=${isTv ? 'tv' : 'movie'}&tmdbId=${cleanTmdb}${isTv ? `&season=${s}&episode=${e}` : ''}&srv=${encodeURIComponent(st.server)}`;
