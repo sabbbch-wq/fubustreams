@@ -575,7 +575,7 @@ async function requireBetaAccess(req, res, next) {
   ) {
     return next();
   }
-  if (p === '/cast/extract-hls' && req.headers['x-fubu-cast-token'] && verifyCastStreamToken(String(req.headers['x-fubu-cast-token']))) {
+  if (p === '/cast/extract-hls' && getAdminKey() && req.headers['x-fubu-sniff-key'] && timingSafeEqualStr(String(req.headers['x-fubu-sniff-key']), getAdminKey())) {
     return next();
   }
   if ((p === '/hls-proxy' || p === '/clean-hls' || p === '/vod-hls') && req.query?.ct && verifyCastStreamToken(req.query.ct)) {
@@ -6459,20 +6459,32 @@ async function sniffStreamWithBrowser(targetUrl) {
         if (status < 200 || status >= 400) return;
         if (ct.includes('mpegurl') || /\.m3u8(\?|$)/i.test(rUrl)) {
           const reqHdrs = res.request().headers();
+          let cookieStr = '';
+          try {
+            const cks = await ctx.cookies(rUrl);
+            if (cks.length) cookieStr = cks.map(c => `${c.name}=${c.value}`).join('; ');
+          } catch (_) {}
           hit = {
             url: rUrl,
             referer: reqHdrs.referer || targetUrl,
-            origin: reqHdrs.origin || new URL(reqHdrs.referer || targetUrl).origin
+            origin: reqHdrs.origin || new URL(reqHdrs.referer || targetUrl).origin,
+            cookie: cookieStr
           };
         } else if (ct.includes('text/plain') || ct.includes('octet-stream')) {
           try {
             const txt = await res.text();
             if (txt && txt.trimStart().startsWith('#EXTM3U')) {
               const reqHdrs = res.request().headers();
+              let cookieStr = '';
+              try {
+                const cks = await ctx.cookies(rUrl);
+                if (cks.length) cookieStr = cks.map(c => `${c.name}=${c.value}`).join('; ');
+              } catch (_) {}
               hit = {
                 url: rUrl,
                 referer: reqHdrs.referer || targetUrl,
-                origin: reqHdrs.origin || new URL(reqHdrs.referer || targetUrl).origin
+                origin: reqHdrs.origin || new URL(reqHdrs.referer || targetUrl).origin,
+                cookie: cookieStr
               };
             }
           } catch (_) {}
@@ -6507,8 +6519,8 @@ app.post('/api/cast/extract-hls', async (req, res) => {
   const urls = Array.isArray(req.body?.urls) ? req.body.urls.slice(0, 6) : [];
   const ct = signCastStreamToken();
 
-  // Allow workers.dev (which cannot run Chromium) to delegate headless sniffing to Oracle VM via signed cast token
-  if (IS_CF_WORKER && req.headers['x-fubu-sniff-relay'] !== '1') {
+  // Allow workers.dev (which cannot run Chromium) to delegate headless sniffing to Oracle VM via shared admin key
+  if (IS_CF_WORKER && req.headers['x-fubu-sniff-relay'] !== '1' && getAdminKey()) {
     const cleanUrls = urls.map(u => String(u || '').trim()).filter(Boolean);
     if (cleanUrls.length) {
       try {
@@ -6517,7 +6529,7 @@ app.post('/api/cast/extract-hls', async (req, res) => {
           headers: {
             'Content-Type': 'application/json',
             'x-fubu-sniff-relay': '1',
-            'x-fubu-cast-token': ct
+            'x-fubu-sniff-key': getAdminKey()
           },
           body: JSON.stringify({ urls: cleanUrls }),
           timeoutMs: 16000,
@@ -6526,10 +6538,12 @@ app.post('/api/cast/extract-hls', async (req, res) => {
         if (relay.ok) {
           const rd = await relay.json().catch(() => ({}));
           if (rd?.ok && rd?.rawStream?.url) {
-            const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({
+            const hdrObj = {
               Referer: rd.rawStream.referer,
               Origin: rd.rawStream.origin
-            }));
+            };
+            if (rd.rawStream.cookie) hdrObj.Cookie = rd.rawStream.cookie;
+            const hdrParam = encodeURIComponent(extractors.encodeHeaderParam(hdrObj));
             const proxiedRaw = `/api/hls-proxy?cb=1&url=${encodeURIComponent(rd.rawStream.url)}&h=${hdrParam}`;
             const sess = await resolveCastPlaylistToSession({ rawUrl: proxiedRaw, req }).catch(() => null);
             return res.json({
@@ -6635,10 +6649,12 @@ app.post('/api/cast/extract-hls', async (req, res) => {
       if (!/^https?:\/\//i.test(targetUrl)) continue;
       const sniffed = await sniffStreamWithBrowser(targetUrl);
       if (sniffed?.url) {
-        const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({
+        const hdrObj = {
           Referer: sniffed.referer,
           Origin: sniffed.origin
-        }));
+        };
+        if (sniffed.cookie) hdrObj.Cookie = sniffed.cookie;
+        const hdrParam = encodeURIComponent(extractors.encodeHeaderParam(hdrObj));
         const rawProxy = `/api/hls-proxy?cb=1&url=${encodeURIComponent(sniffed.url)}&h=${hdrParam}`;
         const sess = await resolveCastPlaylistToSession({ rawUrl: rawProxy, req }).catch(() => null);
         return res.json({
