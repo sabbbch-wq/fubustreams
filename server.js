@@ -6353,7 +6353,13 @@ app.get('/api/cast-hls/:token/seg/:segFile', async (req, res) => {
   try {
     const hdrs = { ...sess.headers };
     if (req.headers.range) hdrs.Range = req.headers.range;
-    const up = await extractors.safeFetch(segUrl, { headers: hdrs, timeoutMs: 12000, maxRedirects: 3, isBlockedPrivateHost });
+    let up = await extractors.safeFetch(segUrl, { headers: hdrs, timeoutMs: 12000, maxRedirects: 3, isBlockedPrivateHost });
+    if (up.status === 403 && (hdrs.Referer || hdrs.Origin)) {
+      try { await up.body?.cancel(); } catch (_) {}
+      const cleanHdrs = { 'User-Agent': extractors.DEFAULT_UA };
+      if (req.headers.range) cleanHdrs.Range = req.headers.range;
+      up = await extractors.safeFetch(segUrl, { headers: cleanHdrs, timeoutMs: 12000, maxRedirects: 3, isBlockedPrivateHost });
+    }
     if (!up.ok && up.status !== 206) {
       try { await up.body?.cancel(); } catch (_) {}
       return res.status(up.status).send(`Upstream HTTP ${up.status}`);
