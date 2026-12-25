@@ -570,7 +570,8 @@ async function requireBetaAccess(req, res, next) {
     p === '/health' ||
     p.startsWith('/auth/') ||
     p.startsWith('/admin/') ||
-    p.startsWith('/logo/')
+    p.startsWith('/logo/') ||
+    p.startsWith('/cast-hls/')
   ) {
     return next();
   }
@@ -6125,35 +6126,284 @@ async function saveTvRoom(code, room) {
   return 'Memory (2h TTL)';
 }
 
-app.post('/api/cast/sign-url', async (req, res) => {
-  const rawUrl = String(req.body?.url || '').trim();
-  if (!rawUrl) return res.status(400).json({ error: 'Missing url' });
-  const ct = signCastStreamToken();
-  // Resolve /api/vod-hls directly to /api/hls-proxy so Chromecast never has to follow a 302 redirect on the manifest URL
+const castHlsStore = new LRUCache({ max: 200, ttl: 2 * 60 * 60 * 1000 });
+async function saveCastSession(token, data) {
+  castHlsStore.set(token, data);
+  if (globalThis.__FUBU_KV__) {
+    try { await kvSet(`cast-${token}`, data); } catch (_) {}
+  }
+}
+async function loadCastSession(token) {
+  const mem = castHlsStore.get(token);
+  if (mem) return mem;
+  if (globalThis.__FUBU_KV__) {
+    const kv = await kvGet(`cast-${token}`);
+    if (kv && (!kv.expiresAt || Date.now() <= kv.expiresAt)) {
+      castHlsStore.set(token, kv);
+      return kv;
+    }
+  }
+  return null;
+}
+
+async function resolveCastPlaylistToSession({ rawUrl, req, hostUrl }) {
+  // Resolve /api/vod-hls, /api/clean-hls, or /api/hls-proxy into a concrete media playlist + segment list
+  let targetUrl = '';
+  let headers = { 'User-Agent': extractors.DEFAULT_UA, 'Accept': '*/*' };
+
   if (/^\/api\/vod-hls\b/i.test(rawUrl)) {
-    try {
-      const u = new URL(rawUrl, 'https://fubustreams.local');
-      const type = u.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
-      const tmdbId = /^\d+$/.test(String(u.searchParams.get('tmdbId') || '')) ? String(u.searchParams.get('tmdbId')) : '';
-      const season = Math.max(1, Number(u.searchParams.get('season')) || 1);
-      const episode = Math.max(1, Number(u.searchParams.get('episode')) || 1);
-      const srv = String(u.searchParams.get('srv') || 'Nova').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
-      if (tmdbId) {
-        const streams = await getVidRockStreamsCached({ type, tmdbId, season, episode });
-        const match = streams.find(x => x.server.toLowerCase() === srv.toLowerCase()) || streams[0];
-        if (match?.url) {
-          const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({
-            Referer: 'https://vidrock.net/',
-            Origin: 'https://vidrock.net'
-          }));
-          return res.json({
-            ok: true,
-            signedUrl: `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}&cb=1&ct=${encodeURIComponent(ct)}&ext=.m3u8`
+    const u = new URL(rawUrl, 'https://fubustreams.local');
+    const type = u.searchParams.get('type') === 'tv' ? 'tv' : 'movie';
+    const tmdbId = /^\d+$/.test(String(u.searchParams.get('tmdbId') || '')) ? String(u.searchParams.get('tmdbId')) : '';
+    const season = Math.max(1, Number(u.searchParams.get('season')) || 1);
+    const episode = Math.max(1, Number(u.searchParams.get('episode')) || 1);
+    const srv = String(u.searchParams.get('srv') || 'Nova').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+    if (tmdbId) {
+      const streams = await getVidRockStreamsCached({ type, tmdbId, season, episode });
+      const match = streams.find(x => x.server.toLowerCase() === srv.toLowerCase()) || streams[0];
+      if (match?.url) {
+        targetUrl = match.url;
+        headers.Referer = 'https://vidrock.net/';
+        headers.Origin = 'https://vidrock.net';
+      }
+    }
+  } else if (/^\/api\/clean-hls\b/i.test(rawUrl)) {
+    const u = new URL(rawUrl, 'https://fubustreams.local');
+    const provider = String(u.searchParams.get('p') || '').trim().toLowerCase();
+    const target = await resolveCleanHlsTarget(provider, {
+      slug: u.searchParams.get('slug') || '',
+      name: u.searchParams.get('n') || '',
+      code: u.searchParams.get('c') || '',
+      d: u.searchParams.get('d') || '0',
+      id: u.searchParams.get('id') || ''
+    }, false);
+    if (target?.m3u8Url) {
+      targetUrl = target.m3u8Url;
+      if (target.referer) headers.Referer = target.referer;
+      if (target.origin) headers.Origin = target.origin;
+    }
+  } else if (/^\/api\/hls-proxy\b/i.test(rawUrl)) {
+    const u = new URL(rawUrl, 'https://fubustreams.local');
+    const rawU = u.searchParams.get('url') || '';
+    const parsedInput = extractors.parseStreamInput(rawU);
+    targetUrl = parsedInput.url;
+    const decH = extractors.decodeHeaderParam(u.searchParams.get('h'), targetUrl, isBlockedPrivateHost);
+    const san = extractors.sanitizeCustomHeaders({ ...parsedInput.headers, ...decH }, targetUrl, isBlockedPrivateHost);
+    headers = { ...headers, ...san.upstreamHeaders };
+  }
+
+  if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) return null;
+
+  const fetchM3u8 = async (urlToFetch) => {
+    const r = await extractors.safeFetch(urlToFetch, { headers, timeoutMs: 9000, maxRedirects: 3, isBlockedPrivateHost });
+    if (!r.ok) { try { await r.body?.cancel(); } catch (_) {} return null; }
+    const txt = await readBoundedText(r, 2 * 1024 * 1024);
+    if (!txt.trimStart().startsWith('#EXTM3U')) return null;
+    return { txt, finalUrl: r.finalUrl || urlToFetch };
+  };
+
+  let fetched = await fetchM3u8(targetUrl);
+  if (!fetched) return null;
+
+  // If Master Playlist, pick the best H.264 / <=1080p variant so Chromecast hardware decoder never hangs
+  if (fetched.txt.includes('#EXT-X-STREAM-INF')) {
+    const lines = fetched.txt.split(/\r?\n/);
+    const variants = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trim().startsWith('#EXT-X-STREAM-INF') && i + 1 < lines.length) {
+        const bwM = lines[i].match(/BANDWIDTH=(\d+)/i);
+        const resM = lines[i].match(/RESOLUTION=\d+x(\d+)/i);
+        const nextLine = (lines[i + 1] || '').trim();
+        if (nextLine && !nextLine.startsWith('#')) {
+          variants.push({
+            bw: bwM ? Number(bwM[1]) : 0,
+            h: resM ? Number(resM[1]) : 720,
+            url: new URL(nextLine, fetched.finalUrl).href
           });
+        }
+      }
+    }
+    if (variants.length) {
+      const safe = variants.filter(v => v.h <= 1080).sort((a, b) => b.bw - a.bw)[0] || variants[0];
+      const sub = await fetchM3u8(safe.url);
+      if (sub) fetched = sub;
+    }
+  }
+
+  const base = new URL(fetched.finalUrl);
+  const segUrls = [];
+  const keyUrls = [];
+  const lines = fetched.txt.split(/\r?\n/);
+  const isLive = !fetched.txt.includes('#EXT-X-ENDLIST');
+  const token = crypto.randomBytes(12).toString('hex');
+  const templateLines = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) { templateLines.push(line); continue; }
+    if (trimmed.startsWith('#')) {
+      if (isAdTrackerUrl(trimmed)) continue;
+      if (/URI="([^"]+)"/i.test(trimmed)) {
+        templateLines.push(trimmed.replace(/URI="([^"]+)"/gi, (_m, uri) => {
+          try {
+            const abs = new URL(uri, base).href;
+            const kIdx = keyUrls.push(abs) - 1;
+            return `URI="__ORIGIN__/api/cast-hls/${token}/key/${kIdx}"`;
+          } catch (_) { return `URI="${uri}"`; }
+        }));
+      } else {
+        templateLines.push(line);
+      }
+      continue;
+    }
+    try {
+      const abs = new URL(trimmed, base).href;
+      if (isAdTrackerUrl(abs)) continue;
+      const sIdx = segUrls.push(abs) - 1;
+      const ext = /\.m4s(\?|$)/i.test(abs) ? 'm4s' : 'ts';
+      templateLines.push(`__ORIGIN__/api/cast-hls/${token}/seg/${sIdx}.${ext}`);
+    } catch (_) {
+      templateLines.push(line);
+    }
+  }
+
+  if (!segUrls.length) return null;
+  const sessionData = {
+    token,
+    mediaPlaylistUrl: fetched.finalUrl,
+    headers,
+    isLive,
+    playlistTemplate: templateLines.join('\n'),
+    segUrls,
+    keyUrls,
+    expiresAt: Date.now() + 2 * 60 * 60 * 1000
+  };
+  await saveCastSession(token, sessionData);
+  return { token, signedUrl: `/api/cast-hls/${token}/playlist.m3u8` };
+}
+
+app.get('/api/cast-hls/:token/playlist.m3u8', async (req, res) => {
+  applyStreamProxyCorsHeaders(res, { stripCsp: true });
+  const sess = await loadCastSession(String(req.params.token || ''));
+  if (!sess) return res.status(404).send('Cast session expired');
+  const proto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0].trim() : (req.secure ? 'https' : 'http');
+  const host = req.headers['x-forwarded-host'] || req.headers.host || '';
+  const origin = host ? `${proto}://${host}` : '';
+
+  // For live streams, refresh segment list from mediaPlaylistUrl so live edge stays fresh
+  if (sess.isLive && sess.mediaPlaylistUrl) {
+    try {
+      const r = await extractors.safeFetch(sess.mediaPlaylistUrl, { headers: sess.headers, timeoutMs: 6000, maxRedirects: 2, isBlockedPrivateHost });
+      if (r.ok) {
+        const txt = await readBoundedText(r, 1024 * 1024);
+        if (txt.trimStart().startsWith('#EXTM3U')) {
+          const base = new URL(r.finalUrl || sess.mediaPlaylistUrl);
+          sess.segUrls = [];
+          sess.keyUrls = [];
+          const out = [];
+          for (const line of txt.split(/\r?\n/)) {
+            const tr = line.trim();
+            if (!tr) { out.push(line); continue; }
+            if (tr.startsWith('#')) {
+              if (isAdTrackerUrl(tr)) continue;
+              if (/URI="([^"]+)"/i.test(tr)) {
+                out.push(tr.replace(/URI="([^"]+)"/gi, (_m, u) => {
+                  try {
+                    const kIdx = sess.keyUrls.push(new URL(u, base).href) - 1;
+                    return `URI="${origin}/api/cast-hls/${sess.token}/key/${kIdx}"`;
+                  } catch (_) { return `URI="${u}"`; }
+                }));
+              } else out.push(line);
+              continue;
+            }
+            try {
+              const abs = new URL(tr, base).href;
+              if (isAdTrackerUrl(abs)) continue;
+              const sIdx = sess.segUrls.push(abs) - 1;
+              const ext = /\.m4s(\?|$)/i.test(abs) ? 'm4s' : 'ts';
+              out.push(`${origin}/api/cast-hls/${sess.token}/seg/${sIdx}.${ext}`);
+            } catch (_) { out.push(line); }
+          }
+          await saveCastSession(sess.token, sess);
+          res.setHeader('Content-Type', 'application/x-mpegURL; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.send(out.join('\n'));
         }
       }
     } catch (_) {}
   }
+
+  const body = sess.playlistTemplate.replace(/__ORIGIN__/g, origin);
+  res.setHeader('Content-Type', 'application/x-mpegURL; charset=utf-8');
+  res.setHeader('Cache-Control', 'private, max-age=10');
+  return res.send(body);
+});
+
+app.get('/api/cast-hls/:token/seg/:segFile', async (req, res) => {
+  applyStreamProxyCorsHeaders(res, { stripCsp: true });
+  const sess = await loadCastSession(String(req.params.token || ''));
+  if (!sess) return res.status(404).send('Cast session expired');
+  const idx = parseInt(String(req.params.segFile || '').split('.')[0], 10);
+  const segUrl = Number.isInteger(idx) && idx >= 0 ? sess.segUrls?.[idx] : '';
+  if (!segUrl) return res.status(404).send('Segment not found');
+  try {
+    const hdrs = { ...sess.headers };
+    if (req.headers.range) hdrs.Range = req.headers.range;
+    const up = await extractors.safeFetch(segUrl, { headers: hdrs, timeoutMs: 12000, maxRedirects: 3, isBlockedPrivateHost });
+    if (!up.ok && up.status !== 206) {
+      try { await up.body?.cancel(); } catch (_) {}
+      return res.status(up.status).send(`Upstream HTTP ${up.status}`);
+    }
+    const ct = /\.m4s$/i.test(String(req.params.segFile)) ? 'video/iso.segment' : 'video/mp2t';
+    res.status(up.status);
+    res.setHeader('Content-Type', ct);
+    const cl = up.headers.get('content-length');
+    const cr = up.headers.get('content-range');
+    if (cl) res.setHeader('Content-Length', cl);
+    if (cr) res.setHeader('Content-Range', cr);
+    res.setHeader('Accept-Ranges', 'bytes');
+    setApiCacheControl(res, 'public, max-age=60, s-maxage=60', 30);
+    if (up.body) {
+      const nodeStream = Readable.fromWeb(up.body);
+      req.on('close', () => nodeStream.destroy());
+      pipeline(nodeStream, res, () => {});
+      return;
+    }
+    return res.status(502).send('Empty segment');
+  } catch (err) {
+    if (!res.headersSent) return res.status(502).send(err.message);
+  }
+});
+
+app.get('/api/cast-hls/:token/key/:idx', async (req, res) => {
+  applyStreamProxyCorsHeaders(res, { stripCsp: true });
+  const sess = await loadCastSession(String(req.params.token || ''));
+  if (!sess) return res.status(404).send('Cast session expired');
+  const idx = parseInt(String(req.params.idx || ''), 10);
+  const keyUrl = Number.isInteger(idx) && idx >= 0 ? sess.keyUrls?.[idx] : '';
+  if (!keyUrl) return res.status(404).send('Key not found');
+  try {
+    const up = await extractors.safeFetch(keyUrl, { headers: sess.headers, timeoutMs: 8000, maxRedirects: 2, isBlockedPrivateHost });
+    if (!up.ok) return res.status(up.status).send('Key fetch failed');
+    const buf = Buffer.from(await up.arrayBuffer());
+    res.setHeader('Content-Type', 'application/octet-stream');
+    return res.send(buf);
+  } catch (err) {
+    return res.status(502).send(err.message);
+  }
+});
+
+app.post('/api/cast/sign-url', async (req, res) => {
+  const rawUrl = String(req.body?.url || '').trim();
+  if (!rawUrl) return res.status(400).json({ error: 'Missing url' });
+  try {
+    const resolved = await resolveCastPlaylistToSession({ rawUrl, req });
+    if (resolved?.signedUrl) {
+      return res.json({ ok: true, signedUrl: resolved.signedUrl });
+    }
+  } catch (_) {}
+  const ct = signCastStreamToken();
   if (/^\/api\/(clean-hls|hls-proxy|vod-hls)\b/i.test(rawUrl)) {
     const sep = rawUrl.includes('?') ? '&' : '?';
     return res.json({ ok: true, signedUrl: `${rawUrl}${sep}ct=${encodeURIComponent(ct)}&ext=.m3u8` });

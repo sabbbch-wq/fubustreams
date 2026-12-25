@@ -1396,7 +1396,7 @@
           if (!session) return false;
 
           const buildMediaInfo = (url) => {
-            const mi = new chrome.cast.media.MediaInfo(url, 'application/vnd.apple.mpegurl');
+            const mi = new chrome.cast.media.MediaInfo(url, 'application/x-mpegURL');
             mi.contentUrl = url;
             mi.streamType = cur.kind === 'live'
               ? chrome.cast.media.StreamType.LIVE
