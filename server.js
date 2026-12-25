@@ -575,6 +575,9 @@ async function requireBetaAccess(req, res, next) {
   ) {
     return next();
   }
+  if (p === '/cast/extract-hls' && req.headers['x-fubu-cast-token'] && verifyCastStreamToken(String(req.headers['x-fubu-cast-token']))) {
+    return next();
+  }
   if ((p === '/hls-proxy' || p === '/clean-hls' || p === '/vod-hls') && req.query?.ct && verifyCastStreamToken(req.query.ct)) {
     return next();
   }
@@ -6411,9 +6414,134 @@ app.post('/api/cast/sign-url', async (req, res) => {
   return res.json({ ok: true, signedUrl: rawUrl });
 });
 
+const sniffedHlsCache = new LRUCache({ max: 120, ttl: 25 * 60 * 1000 });
+let sniffActivePromise = null;
+
+async function sniffStreamWithBrowser(targetUrl) {
+  if (IS_CF_WORKER || !/^https?:\/\//i.test(targetUrl)) return null;
+  try {
+    const u = new URL(targetUrl);
+    if (isBlockedPrivateHost(u.hostname)) return null;
+  } catch (_) { return null; }
+
+  const cached = sniffedHlsCache.get(targetUrl);
+  if (cached) return cached;
+
+  const runSniff = async () => {
+    let pw = null;
+    try {
+      if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = '/opt/ms-playwright';
+      pw = require('playwright');
+    } catch (_) { return null; }
+
+    let browser = null;
+    try {
+      browser = await pw.chromium.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--mute-audio', '--no-zygote']
+      });
+      const ctx = await browser.newContext({ userAgent: extractors.DEFAULT_UA });
+      const page = await ctx.newPage();
+      await page.route('**/*', (route) => {
+        const type = route.request().resourceType();
+        const rUrl = route.request().url();
+        if (type === 'image' || type === 'font' || isAdTrackerUrl(rUrl)) return route.abort().catch(() => {});
+        return route.continue().catch(() => {});
+      });
+
+      let hit = null;
+      page.on('response', async (res) => {
+        if (hit) return;
+        const rUrl = res.url();
+        if (isAdTrackerUrl(rUrl)) return;
+        const ct = (res.headers()['content-type'] || '').toLowerCase();
+        const status = res.status();
+        if (status < 200 || status >= 400) return;
+        if (ct.includes('mpegurl') || /\.m3u8(\?|$)/i.test(rUrl)) {
+          const reqHdrs = res.request().headers();
+          hit = {
+            url: rUrl,
+            referer: reqHdrs.referer || targetUrl,
+            origin: reqHdrs.origin || new URL(reqHdrs.referer || targetUrl).origin
+          };
+        } else if (ct.includes('text/plain') || ct.includes('octet-stream')) {
+          try {
+            const txt = await res.text();
+            if (txt && txt.trimStart().startsWith('#EXTM3U')) {
+              const reqHdrs = res.request().headers();
+              hit = {
+                url: rUrl,
+                referer: reqHdrs.referer || targetUrl,
+                origin: reqHdrs.origin || new URL(reqHdrs.referer || targetUrl).origin
+              };
+            }
+          } catch (_) {}
+        }
+      });
+
+      await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 10000 }).catch(() => {});
+      for (let step = 0; step < 3 && !hit; step++) {
+        await page.waitForTimeout(2400);
+        if (!hit && step < 2) {
+          await page.mouse.click(640, 360).catch(() => {});
+        }
+      }
+      await ctx.close().catch(() => {});
+      if (hit) sniffedHlsCache.set(targetUrl, hit);
+      return hit;
+    } catch (_) {
+      return null;
+    } finally {
+      if (browser) await browser.close().catch(() => {});
+    }
+  };
+
+  // Serialize headless sniffer calls so 945MB Oracle VM never spawns concurrent Chromium instances
+  const prev = sniffActivePromise || Promise.resolve();
+  const next = prev.catch(() => {}).then(runSniff);
+  sniffActivePromise = next;
+  try { return await next; } finally { if (sniffActivePromise === next) sniffActivePromise = null; }
+}
+
 app.post('/api/cast/extract-hls', async (req, res) => {
   const urls = Array.isArray(req.body?.urls) ? req.body.urls.slice(0, 6) : [];
   const ct = signCastStreamToken();
+
+  // Allow workers.dev (which cannot run Chromium) to delegate headless sniffing to Oracle VM via signed cast token
+  if (IS_CF_WORKER && req.headers['x-fubu-sniff-relay'] !== '1') {
+    const cleanUrls = urls.map(u => String(u || '').trim()).filter(Boolean);
+    if (cleanUrls.length) {
+      try {
+        const relay = await extractors.safeFetch('https://fubustreams.duckdns.org/api/cast/extract-hls', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-fubu-sniff-relay': '1',
+            'x-fubu-cast-token': ct
+          },
+          body: JSON.stringify({ urls: cleanUrls }),
+          timeoutMs: 16000,
+          isBlockedPrivateHost
+        });
+        if (relay.ok) {
+          const rd = await relay.json().catch(() => ({}));
+          if (rd?.ok && rd?.rawStream?.url) {
+            const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({
+              Referer: rd.rawStream.referer,
+              Origin: rd.rawStream.origin
+            }));
+            const proxiedRaw = `/api/hls-proxy?cb=1&url=${encodeURIComponent(rd.rawStream.url)}&h=${hdrParam}`;
+            const sess = await resolveCastPlaylistToSession({ rawUrl: proxiedRaw, req }).catch(() => null);
+            return res.json({
+              ok: true,
+              signedUrl: sess?.signedUrl || `${proxiedRaw}&ct=${encodeURIComponent(ct)}&ext=.m3u8`,
+              extractedFrom: rd.extractedFrom || 'oracle-sniffer'
+            });
+          }
+        }
+      } catch (_) {}
+    }
+  }
 
   const scanHtmlForM3u8 = (html, baseUrl) => {
     if (!html) return null;
@@ -6484,10 +6612,43 @@ app.post('/api/cast/extract-hls', async (req, res) => {
           Referer: refererUsed,
           Origin: new URL(refererUsed).origin
         }));
-        const proxied = `/api/hls-proxy?cb=1&url=${encodeURIComponent(found)}&h=${hdrParam}&ct=${encodeURIComponent(ct)}`;
-        return res.json({ ok: true, signedUrl: proxied, extractedFrom: targetUrl });
+        const rawProxy = `/api/hls-proxy?cb=1&url=${encodeURIComponent(found)}&h=${hdrParam}`;
+        const sess = await resolveCastPlaylistToSession({ rawUrl: rawProxy, req }).catch(() => null);
+        return res.json({
+          ok: true,
+          signedUrl: sess?.signedUrl || `${rawProxy}&ct=${encodeURIComponent(ct)}&ext=.m3u8`,
+          rawStream: { url: found, referer: refererUsed, origin: new URL(refererUsed).origin },
+          extractedFrom: targetUrl
+        });
       }
     } catch (_) {}
+  }
+
+  // Headless Chromium network sniffer fallback (runs on Oracle VM for JS-encrypted embeds like dlstreams)
+  if (!IS_CF_WORKER) {
+    for (const rawInput of urls.slice(0, 3)) {
+      const raw = String(rawInput || '').trim();
+      let targetUrl = raw;
+      if (raw.startsWith('/api/stream-frame?')) {
+        try { targetUrl = new URL(raw, 'https://fubustreams.local').searchParams.get('url') || ''; } catch (_) { targetUrl = ''; }
+      }
+      if (!/^https?:\/\//i.test(targetUrl)) continue;
+      const sniffed = await sniffStreamWithBrowser(targetUrl);
+      if (sniffed?.url) {
+        const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({
+          Referer: sniffed.referer,
+          Origin: sniffed.origin
+        }));
+        const rawProxy = `/api/hls-proxy?cb=1&url=${encodeURIComponent(sniffed.url)}&h=${hdrParam}`;
+        const sess = await resolveCastPlaylistToSession({ rawUrl: rawProxy, req }).catch(() => null);
+        return res.json({
+          ok: true,
+          signedUrl: sess?.signedUrl || `${rawProxy}&ct=${encodeURIComponent(ct)}&ext=.m3u8`,
+          rawStream: sniffed,
+          extractedFrom: targetUrl
+        });
+      }
+    }
   }
 
   return res.json({ ok: false, signedUrl: '' });
