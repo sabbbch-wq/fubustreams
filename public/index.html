@@ -4821,7 +4821,7 @@
             if (state.currentStream !== cur || cur.activeIdx !== idx) return;
             if (window.Hls && Hls.isSupported()) {
               hlsInstance = new Hls({
-                enableWorker: typeof Worker !== 'undefined',
+                enableWorker: !IS_SMART_TV_WEBVIEW,
                 lowLatencyMode: false,
                 capLevelToPlayerSize: true,
                 startFragPrefetch: true,
