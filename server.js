@@ -6473,7 +6473,7 @@ async function sniffStreamWithBrowser(targetUrl) {
           hit = {
             url: rUrl,
             referer: reqHdrs.referer || targetUrl,
-            origin: reqHdrs.origin || new URL(reqHdrs.referer || targetUrl).origin,
+            origin: reqHdrs.origin || '',
             cookie: cookieStr
           };
         } else if (ct.includes('text/plain') || ct.includes('octet-stream')) {
@@ -6489,7 +6489,7 @@ async function sniffStreamWithBrowser(targetUrl) {
               hit = {
                 url: rUrl,
                 referer: reqHdrs.referer || targetUrl,
-                origin: reqHdrs.origin || new URL(reqHdrs.referer || targetUrl).origin,
+                origin: reqHdrs.origin || '',
                 cookie: cookieStr
               };
             }
@@ -6544,10 +6544,8 @@ app.post('/api/cast/extract-hls', async (req, res) => {
         if (relay.ok) {
           const rd = await relay.json().catch(() => ({}));
           if (rd?.ok && rd?.rawStream?.url) {
-            const hdrObj = {
-              Referer: rd.rawStream.referer,
-              Origin: rd.rawStream.origin
-            };
+            const hdrObj = { Referer: rd.rawStream.referer };
+            if (rd.rawStream.origin) hdrObj.Origin = rd.rawStream.origin;
             if (rd.rawStream.cookie) hdrObj.Cookie = rd.rawStream.cookie;
             const hdrParam = encodeURIComponent(extractors.encodeHeaderParam(hdrObj));
             const proxiedRaw = `/api/hls-proxy?cb=1&url=${encodeURIComponent(rd.rawStream.url)}&h=${hdrParam}`;
@@ -6655,10 +6653,8 @@ app.post('/api/cast/extract-hls', async (req, res) => {
       if (!/^https?:\/\//i.test(targetUrl)) continue;
       const sniffed = await sniffStreamWithBrowser(targetUrl);
       if (sniffed?.url) {
-        const hdrObj = {
-          Referer: sniffed.referer,
-          Origin: sniffed.origin
-        };
+        const hdrObj = { Referer: sniffed.referer };
+        if (sniffed.origin) hdrObj.Origin = sniffed.origin;
         if (sniffed.cookie) hdrObj.Cookie = sniffed.cookie;
         const hdrParam = encodeURIComponent(extractors.encodeHeaderParam(hdrObj));
         const rawProxy = `/api/hls-proxy?cb=1&url=${encodeURIComponent(sniffed.url)}&h=${hdrParam}`;
