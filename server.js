@@ -6134,7 +6134,7 @@ app.post('/api/cast/sign-url', async (req, res) => {
           }));
           return res.json({
             ok: true,
-            signedUrl: `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}&cb=1&ct=${encodeURIComponent(ct)}`
+            signedUrl: `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}&cb=1&ct=${encodeURIComponent(ct)}&ext=.m3u8`
           });
         }
       }

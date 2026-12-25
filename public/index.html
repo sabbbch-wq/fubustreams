@@ -1327,34 +1327,64 @@
           }
           if (!session) return false;
 
-          const mediaInfo = new chrome.cast.media.MediaInfo(hlsUrl, 'application/vnd.apple.mpegurl');
-          mediaInfo.contentUrl = hlsUrl;
-          if (chrome.cast.media.HlsSegmentFormat?.TS) {
-            mediaInfo.hlsSegmentFormat = chrome.cast.media.HlsSegmentFormat.TS;
-          }
-          if (chrome.cast.media.HlsVideoSegmentFormat?.MPEG2_TS) {
-            mediaInfo.hlsVideoSegmentFormat = chrome.cast.media.HlsVideoSegmentFormat.MPEG2_TS;
-          }
-          mediaInfo.streamType = cur.kind === 'live'
-            ? chrome.cast.media.StreamType.LIVE
-            : chrome.cast.media.StreamType.BUFFERED;
-          const meta = new chrome.cast.media.GenericMediaMetadata();
-          meta.title = cur.title || 'Fubustreams';
-          meta.subtitle = cur.badge || (cur.kind === 'live' ? 'Live TV' : 'VOD');
-          const img = cur.item?.backdrop || cur.item?.poster || '';
-          if (img && /^https?:\/\//i.test(img)) meta.images = [new chrome.cast.Image(img)];
-          mediaInfo.metadata = meta;
+          const buildMediaInfo = (url) => {
+            const mi = new chrome.cast.media.MediaInfo(url, 'application/vnd.apple.mpegurl');
+            mi.contentUrl = url;
+            mi.streamType = cur.kind === 'live'
+              ? chrome.cast.media.StreamType.LIVE
+              : chrome.cast.media.StreamType.BUFFERED;
+            const meta = new chrome.cast.media.GenericMediaMetadata();
+            meta.title = cur.title || 'Fubustreams';
+            meta.subtitle = cur.badge || (cur.kind === 'live' ? 'Live TV' : 'VOD');
+            const img = cur.item?.backdrop || cur.item?.poster || '';
+            if (img && /^https?:\/\//i.test(img)) meta.images = [new chrome.cast.Image(img)];
+            mi.metadata = meta;
+            return mi;
+          };
 
-          const req = new chrome.cast.media.LoadRequest(mediaInfo);
-          req.autoplay = true;
-          await session.loadMedia(req);
+          let loaded = false;
+          let lastErr = null;
+          const tryUrls = [hlsUrl];
+          if (cur.kind === 'vod' && cur.item?.tmdbId) {
+            for (const altSrv of ['Elara', 'Alpha']) {
+              try {
+                const altPath = `/api/vod-hls?type=${encodeURIComponent(cur.item.type || 'movie')}&tmdbId=${encodeURIComponent(cur.item.tmdbId)}&season=${encodeURIComponent(cur.season || 1)}&episode=${encodeURIComponent(cur.episode || 1)}&srv=${altSrv}`;
+                const sr = await fetch('/api/cast/sign-url', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ url: altPath })
+                });
+                const sd = await sr.json().catch(() => ({}));
+                if (sr.ok && sd.signedUrl) {
+                  const fullAlt = new URL(sd.signedUrl, window.location.origin).href;
+                  if (!tryUrls.includes(fullAlt)) tryUrls.push(fullAlt);
+                }
+              } catch (_) {}
+            }
+          }
+
+          for (const candidateUrl of tryUrls) {
+            try {
+              const req = new chrome.cast.media.LoadRequest(buildMediaInfo(candidateUrl));
+              req.autoplay = true;
+              await session.loadMedia(req);
+              loaded = true;
+              break;
+            } catch (e) {
+              lastErr = e;
+            }
+          }
+          if (!loaded) throw lastErr || new Error('TV could not load stream');
+
           activeCastDeviceName = session.getCastDevice()?.friendlyName || 'TV';
           updateCastIndicators();
           toggleTvCastModal(false);
           showToast(`Casting ${cur.title} to ${activeCastDeviceName}`, 3200);
           return true;
         } catch (err) {
-          if (err !== 'cancel') showToast(`Chromecast error: ${err?.message || err || 'Could not connect'}`);
+          if (err !== 'cancel') {
+            const msg = err?.description || err?.code || err?.message || (typeof err === 'string' ? err : 'Could not load stream on TV');
+            showToast(`Chromecast error: ${msg}`, 4200);
+          }
           return false;
         }
       }
