@@ -710,6 +710,7 @@
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowfullscreen="true"></iframe>
             <video id="hlsVideoPlayer" class="hidden w-full h-full bg-black object-contain" controls autoplay playsinline webkit-playsinline x5-playsinline="true" x-webkit-airplay="allow" crossorigin="anonymous"></video>
+            <video id="castBridgeVideo" class="hidden" playsinline webkit-playsinline x-webkit-airplay="allow" crossorigin="anonymous"></video>
             <div id="streamStatusPill" class="hidden absolute top-3 left-3 z-20 px-2.5 py-1 rounded-md bg-[#0f0f10]/90 border border-white/[0.10] text-[11px] font-mono text-[#ededed] pointer-events-none">Connecting</div>
             <!-- STATS-FOR-NERDS TELEMETRY HUD (Toggle with I or Stats) -->
             <div id="playerStatsHud" style="background: rgba(15, 15, 16, 0.90);" class="hidden absolute top-11 left-3 z-[25] px-3 py-2.5 rounded-lg border border-white/[0.10] text-[11px] font-mono tabular-nums text-[#ededed] space-y-1 min-w-[216px] pointer-events-none">
@@ -1327,8 +1328,20 @@
       return candidate;
     }
 
+    function prewarmCastUrl(cur) {
+      if (!cur) return;
+      const idxSnapshot = cur.activeIdx;
+      cur._castReadyUrl = '';
+      resolveCastableHlsUrl(cur).then((u) => {
+        if (state.currentStream === cur && cur.activeIdx === idxSnapshot && u) {
+          cur._castReadyUrl = u;
+        }
+      }).catch(() => {});
+    }
+
     async function castCurrentStreamToChromecast(cur = state.currentStream) {
       const videoEl = document.getElementById('hlsVideoPlayer');
+      const bridgeEl = document.getElementById('castBridgeVideo') || videoEl;
       if (!cur) {
         if (castFrameworkReady && window.cast?.framework) {
           try { await cast.framework.CastContext.getInstance().requestSession(); } catch (_) {}
@@ -1338,19 +1351,47 @@
         return false;
       }
 
+      // 1. Mobile / AirPlay / Android RemotePlayback synchronous path (MUST run inside click gesture before any await!)
+      const isCastSdkAvailable = Boolean(castFrameworkReady && window.cast?.framework && window.chrome?.cast);
+      if (!isCastSdkAvailable && bridgeEl && cur._castReadyUrl) {
+        try {
+          bridgeEl.src = cur._castReadyUrl;
+          bridgeEl.load();
+          if (typeof bridgeEl.webkitShowPlaybackTargetPicker === 'function') {
+            bridgeEl.play().catch(() => {});
+            bridgeEl.webkitShowPlaybackTargetPicker();
+            return true;
+          }
+          if (bridgeEl.remote && typeof bridgeEl.remote.prompt === 'function') {
+            bridgeEl.play().catch(() => {});
+            await bridgeEl.remote.prompt();
+            try { videoEl?.pause(); } catch (_) {}
+            showToast(`Casting ${cur.title} to TV`, 3000);
+            return true;
+          }
+        } catch (re) {
+          if (re?.name !== 'AbortError' && re?.name !== 'NotFoundError') {
+            showToast(`Cast error: ${re?.message || re?.name || 'TV unavailable'}`, 3500);
+          }
+        }
+      }
+
       const castBtn = document.getElementById('chromecastModalBtn');
       const prevBtnText = castBtn ? castBtn.textContent : '';
-      if (castBtn) {
-        castBtn.disabled = true;
-        castBtn.textContent = 'Resolving...';
-      }
-      let hlsUrl = '';
-      try {
-        hlsUrl = await resolveCastableHlsUrl(cur);
-      } finally {
+      let hlsUrl = cur._castReadyUrl || '';
+      if (!hlsUrl) {
         if (castBtn) {
-          castBtn.disabled = false;
-          castBtn.textContent = prevBtnText || (activeCastDeviceName ? 'Cast Again' : 'Choose TV');
+          castBtn.disabled = true;
+          castBtn.textContent = 'Resolving...';
+        }
+        try {
+          hlsUrl = await resolveCastableHlsUrl(cur);
+          if (hlsUrl) cur._castReadyUrl = hlsUrl;
+        } finally {
+          if (castBtn) {
+            castBtn.disabled = false;
+            castBtn.textContent = prevBtnText || (activeCastDeviceName ? 'Cast Again' : 'Choose TV');
+          }
         }
       }
 
@@ -1384,7 +1425,7 @@
         return false;
       }
 
-      if (castFrameworkReady && window.cast?.framework && window.chrome?.cast) {
+      if (isCastSdkAvailable) {
         _castingManually = true;
         try {
           const ctx = cast.framework.CastContext.getInstance();
@@ -1475,19 +1516,27 @@
       }
 
       // AirPlay / Native RemotePlayback fallback (Safari / Edge / Android Chrome)
-      if (videoEl) {
+      if (bridgeEl) {
         try {
-          if (typeof videoEl.webkitShowPlaybackTargetPicker === 'function') {
-            videoEl.src = hlsUrl;
-            videoEl.webkitShowPlaybackTargetPicker();
+          bridgeEl.src = hlsUrl;
+          bridgeEl.load();
+          if (typeof bridgeEl.webkitShowPlaybackTargetPicker === 'function') {
+            bridgeEl.play().catch(() => {});
+            bridgeEl.webkitShowPlaybackTargetPicker();
             return true;
           }
-          if (videoEl.remote && typeof videoEl.remote.prompt === 'function') {
-            videoEl.src = hlsUrl;
-            await videoEl.remote.prompt();
+          if (bridgeEl.remote && typeof bridgeEl.remote.prompt === 'function') {
+            bridgeEl.play().catch(() => {});
+            await bridgeEl.remote.prompt();
+            try { videoEl?.pause(); } catch (_) {}
             return true;
           }
-        } catch (_) {}
+        } catch (re) {
+          if (re?.name !== 'AbortError' && re?.name !== 'NotFoundError') {
+            showToast(`Cast error: ${re?.message || re?.name || 'Use Chrome or AirPlay'}`, 3500);
+            return false;
+          }
+        }
       }
       showToast('Chromecast requires Chrome — or select a Fubustreams TV below', 3200);
       return false;
@@ -4966,6 +5015,7 @@
         state.strictSandbox = state.shieldTier === 'strict';
       }
       cur.activeIdx = idx;
+      prewarmCastUrl(cur);
       if (cur.kind === 'vod' && linkObj?.label) {
         try {
           const map = JSON.parse(localStorage.getItem('fubu_vod_sources') || '{}');
