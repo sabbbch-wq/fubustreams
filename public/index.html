@@ -8587,35 +8587,65 @@
       }
       sctx.restore();
 
-      // Chunky Nickelodeon/Adult-Swim style FUBUSTREAMS lettering with snow caps & water/ice outline
+      // Chunky Nickelodeon/Adult-Swim style FUBUSTREAMS lettering MADE OUT OF PACKED SNOW PUFFS
+      const textLayer = document.createElement('canvas');
+      textLayer.width = W;
+      textLayer.height = H;
+      const tctx = textLayer.getContext('2d');
+      tctx.font = `900 ${fontSize}px "Instrument Sans", Inter, system-ui, sans-serif`;
+      tctx.textAlign = 'center';
+      tctx.textBaseline = 'middle';
+      tctx.fillStyle = '#e2f1ff';
+      tctx.fillText('FUBUSTREAMS', cx, cy);
+
+      // Fill inside the letter silhouette with overlapping soft snow puffs so the letters are made of snow
+      const puff = document.createElement('canvas');
+      puff.width = 24;
+      puff.height = 24;
+      const pctx = puff.getContext('2d');
+      const pgrad = pctx.createRadialGradient(12, 12, 1, 12, 12, 12);
+      pgrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      pgrad.addColorStop(0.5, 'rgba(240, 249, 255, 0.85)');
+      pgrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      pctx.fillStyle = pgrad;
+      pctx.fillRect(0, 0, 24, 24);
+
+      const textWidth = tctx.measureText('FUBUSTREAMS').width;
+      tctx.globalCompositeOperation = 'source-atop';
+      const minX = Math.max(0, Math.floor(cx - textWidth * 0.55));
+      const maxX = Math.min(W, Math.ceil(cx + textWidth * 0.55));
+      const minY = Math.max(0, Math.floor(cy - fontSize * 0.65));
+      const maxY = Math.min(H, Math.ceil(cy + fontSize * 0.65));
+      for (let py = minY; py < maxY; py += 4) {
+        for (let px = minX; px < maxX; px += 4) {
+          const jx = px + (Math.random() - 0.5) * 5;
+          const jy = py + (Math.random() - 0.5) * 5;
+          const sz = 6 + Math.random() * 8;
+          tctx.globalAlpha = 0.55 + Math.random() * 0.45;
+          tctx.drawImage(puff, jx - sz / 2, jy - sz / 2, sz, sz);
+        }
+      }
+      tctx.globalAlpha = 1;
+      tctx.globalCompositeOperation = 'source-over';
+
       sctx.save();
       sctx.font = `900 ${fontSize}px "Instrument Sans", Inter, system-ui, sans-serif`;
       sctx.textAlign = 'center';
       sctx.textBaseline = 'middle';
       sctx.lineJoin = 'round';
 
-      // Deep dark-graphite outline for high-contrast Adult Swim / Nick punch
-      sctx.lineWidth = Math.max(8, Math.round(fontSize * 0.14));
+      // Deep dark-graphite outline + icy rim so the snow-packed letters pop cleanly
+      sctx.lineWidth = Math.max(9, Math.round(fontSize * 0.15));
       sctx.strokeStyle = '#0f172a';
       sctx.strokeText('FUBUSTREAMS', cx, cy + 2);
+      sctx.drawImage(textLayer, 0, 0);
 
-      // Snow-white to icy-blue gradient fill inside letters
-      const txtGrad = sctx.createLinearGradient(0, cy - fontSize * 0.5, 0, cy + fontSize * 0.5);
-      txtGrad.addColorStop(0, '#ffffff');
-      txtGrad.addColorStop(0.58, '#f0f9ff');
-      txtGrad.addColorStop(1, '#7dd3fc');
-      sctx.fillStyle = txtGrad;
-      sctx.fillText('FUBUSTREAMS', cx, cy);
-
-      // Snow puffs & water droplets clinging to the letters
-      const textWidth = sctx.measureText('FUBUSTREAMS').width;
-      for (let i = 0; i < 28; i++) {
-        const lx = cx - textWidth * 0.48 + (i / 27) * textWidth * 0.96;
-        const ly = cy + (i % 2 === 0 ? -fontSize * 0.34 : fontSize * 0.36) + Math.sin(i) * 5;
-        sctx.beginPath();
-        sctx.arc(lx, ly, 3.2 + (i % 3) * 1.8, 0, Math.PI * 2);
-        sctx.fillStyle = i % 3 === 0 ? 'rgba(125, 211, 252, 0.9)' : 'rgba(255, 255, 255, 0.95)';
-        sctx.fill();
+      // Extra fluffy snow puffs & water/ice droplets clinging around the outer edge of the letters
+      for (let i = 0; i < 42; i++) {
+        const lx = cx - textWidth * 0.5 + (i / 41) * textWidth;
+        const ly = cy + (i % 2 === 0 ? -fontSize * 0.33 : fontSize * 0.34) + Math.sin(i * 1.7) * 6;
+        const sz = 8 + (i % 4) * 3.5;
+        sctx.drawImage(puff, lx - sz / 2, ly - sz / 2, sz, sz);
       }
       sctx.restore();
 
