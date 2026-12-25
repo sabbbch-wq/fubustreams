@@ -334,6 +334,45 @@
       transform: translateY(0);
     }
 
+    @keyframes seasonalTwinkle {
+      0%, 100% { opacity: 0.45; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.12); }
+    }
+    #seasonalSnowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0.72;
+      transition: opacity 350ms var(--ease);
+    }
+    body.player-active #seasonalSnowCanvas {
+      opacity: 0.14;
+    }
+    #seasonalStringLights {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 18px;
+      pointer-events: none;
+      z-index: 46;
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-start;
+      overflow: hidden;
+    }
+    .seasonal-bulb {
+      width: 7px;
+      height: 10px;
+      border-radius: 50% 50% 60% 60%;
+      margin-top: 2px;
+      box-shadow: 0 0 8px currentColor;
+      animation: seasonalTwinkle 2.4s ease-in-out infinite;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -341,10 +380,13 @@
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
       }
+      #seasonalSnowCanvas, #seasonalStringLights { display: none !important; }
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <canvas id="seasonalSnowCanvas" aria-hidden="true"></canvas>
+  <div id="seasonalStringLights" class="hidden" aria-hidden="true"></div>
   <a href="#mainContent" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#ededed] focus:text-[#0f0f10] focus:font-medium">Skip to content</a>
 
   <!-- 10-FOOT TV APP LEFT NAVIGATION RAIL -->
@@ -357,8 +399,9 @@
         <button id="drawerToggle" onclick="toggleDrawer(true)" class="w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Menu" aria-label="Menu">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <a href="#" onclick="switchView('home')" class="flex items-center gap-1.5 sm:gap-2 text-[15px] sm:text-base font-semibold text-[#ededed] tracking-tight">
+        <a href="#" onclick="switchView('home')" class="relative flex items-center gap-1.5 sm:gap-2 text-[15px] sm:text-base font-semibold text-[#ededed] tracking-tight">
           <span class="on-air-dot" aria-hidden="true"></span>
+          <span id="seasonalLogoAccent" class="hidden pointer-events-none select-none -ml-1 -mt-2" aria-hidden="true"></span>
           <span>Fubustreams</span>
         </a>
         <button onclick="switchView('settings')" id="modeBadge" class="hidden items-center gap-2 px-2.5 h-7 rounded-md text-xs font-mono text-[#85858b]" title="Connection and tunnel status">
@@ -508,7 +551,7 @@
   </div>
 
   <!-- SMART GLOBAL COMMAND & VOICE SEARCH PALETTE (Cmd/Ctrl+K) -->
-  <div id="commandPaletteModal" role="dialog" aria-modal="true" aria-label="Command search palette" class="hidden fixed inset-0 z-50 bg-black/75 flex items-start justify-center p-4 sm:p-6 pt-12 sm:pt-20" onclick="if(event.target===this)toggleCommandPalette(false)">
+  <div id="commandPaletteModal" role="dialog" aria-modal="true" aria-label="Command search palette" class="hidden fixed inset-0 z-[110] bg-black/75 flex items-start justify-center p-4 sm:p-6 pt-12 sm:pt-20" onclick="if(event.target===this)toggleCommandPalette(false)">
     <div class="w-full max-w-2xl rounded-2xl bg-[#19191b] border border-white/[0.10] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
       <div class="px-4 h-12 border-b border-white/[0.08] flex items-center gap-3">
         <svg class="ui-icon text-[#85858b]" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1054,7 +1097,7 @@
         candidate = firstHls ? (firstHls.url || firstHls.rawUrl || '') : '';
       }
 
-      // Live TV: if channel only had iframe links, try extracting HLS via /api/clean-hls from dlstreams ID
+      // Live TV: if channel only had iframe links, try extracting HLS via /api/clean-hls or /api/cast/extract-hls
       if (!candidate && cur.kind === 'live') {
         for (const l of links) {
           const raw = String(l.url || l.rawUrl || '');
@@ -1072,6 +1115,20 @@
               }
             } catch (_) {}
           }
+        }
+        if (!candidate) {
+          try {
+            const extractUrls = links.map(l => l.url || l.rawUrl || '').filter(Boolean);
+            const er = await fetch('/api/cast/extract-hls', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ urls: extractUrls })
+            });
+            if (er.ok) {
+              const ed = await er.json().catch(() => ({}));
+              if (ed.signedUrl) return new URL(ed.signedUrl, window.location.origin).href;
+            }
+          } catch (_) {}
         }
       }
 
@@ -1179,8 +1236,22 @@
           await quickCastToDiscoveredTv(dev.code, dev.roomToken || '');
           return true;
         }
+        // Try native Presentation API (allows Chrome/Android to mirror this player tab directly to a Cast display)
+        if (typeof window.PresentationRequest === 'function') {
+          try {
+            const presReq = new PresentationRequest([window.location.href]);
+            const conn = await presReq.start();
+            if (conn) {
+              showToast(`Mirroring ${cur.title} to TV`, 3200);
+              toggleTvCastModal(false);
+              return true;
+            }
+          } catch (pe) {
+            if (pe?.name === 'AbortError') return false;
+          }
+        }
         toggleTvCastModal(true, 'remote');
-        showToast('Embed-only source: pair a Fubustreams TV below (or use browser Cast tab)', 4200);
+        showToast('Embed-only channel: select a Fubustreams TV below or use browser ⋮ → Cast tab', 4200);
         return false;
       }
 
@@ -4424,15 +4495,17 @@
     function playNextEpisode() {
       const cur = state.currentStream;
       if (!cur || cur.kind !== 'vod' || cur.item.type !== 'tv') return;
+      const preferredLabel = cur.links?.[cur.activeIdx]?.label || '';
+      state._autoAdvancePlay = true;
       const eps = state.detailEpisodesForId === String(cur.item.id) ? state.detailEpisodes : [];
       if (eps.length) {
         const curIdx = eps.findIndex(e =>e.season == cur.season && e.number == cur.episode);
         if (curIdx >= 0 && curIdx + 1 < eps.length) {
           const next = eps[curIdx + 1];
-          return playVodById(cur.item.id, next.season, next.number);
+          return playVodById(cur.item.id, next.season, next.number, null, preferredLabel);
         }
       }
-      playVodById(cur.item.id, cur.season, Number(cur.episode) + 1);
+      return playVodById(cur.item.id, cur.season, Number(cur.episode) + 1, null, preferredLabel);
     }
 
     function openPlayerUI() {
@@ -4448,6 +4521,7 @@
       }
       const sec = document.getElementById('playerSection');
       state.playerMinimized = false;
+      document.body.classList.add('player-active');
       document.getElementById('miniPlayerBar')?.classList.add('hidden');
       if (state.audioOnlyMode) toggleAudioOnlyMode(false);
       sec.classList.remove('hidden');
@@ -5100,6 +5174,7 @@
         mainFrame.src = 'about:blank';
       }
       state.currentStream = null;
+      document.body.classList.remove('player-active');
       state.shieldTier = 'strict';
       state.strictSandbox = true;
       state.clickTrapLeft = 0;
@@ -7399,10 +7474,14 @@
       const q = searchInput.value.trim();
       if (!q) return;
       searchDropdown.classList.add('hidden');
+      if (state.currentStream && !state.playerMinimized && !document.getElementById('playerSection')?.classList.contains('hidden')) {
+        minimizePlayer(true);
+      }
       state.searchQuery = q;
       state.searchLoading = true;
       state.view = 'search';
       renderView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       const reqId = ++searchRequestSeq;
       try {
         const results = await runSearchQuery(q);
@@ -8346,7 +8425,112 @@
     if ((state.leanbackMode || IS_SMART_TV_WEBVIEW) && !state.tvReceiverActive) {
       startTvReceiverMode(true);
     }
+    // TV Mode: default to Smart Click-Trap (direct) if no explicit shield mode was saved, so third-party embeds play reliably without Strict sandbox blocks
+    if ((state.leanbackMode || IS_SMART_TV_WEBVIEW) && !localStorage.getItem('fubu_shield_mode')) {
+      state.popupShield = true;
+      state.popupShieldMode = 'direct';
+    }
+
+    // Seasonal Decor Engine (Christmas Snow + String Lights + Santa Hat; Easter; Halloween; Summer)
+    function initSeasonalDecor() {
+      if (localStorage.getItem('fubu_seasonal_decor') === '0') return;
+      const now = new Date();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      let season = '';
+      if ((m === 12) || (m === 1 && d <= 5)) season = 'christmas';
+      else if ((m === 3 && d >= 20) || (m === 4 && d <= 25)) season = 'easter';
+      else if ((m === 10 && d >= 15) || (m === 11 && d <= 2)) season = 'halloween';
+      else if (m === 7 && d >= 1 && d <= 5) season = 'summer';
+      if (!season) return;
+
+      const accent = document.getElementById('seasonalLogoAccent');
+      if (accent) {
+        if (season === 'christmas') {
+          accent.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 17C5 10 10 4 17 4c1 0 2 1 2 2-3 2-3 6-1 9H4z" fill="#e5484d"/><circle cx="19" cy="6" r="2.2" fill="#ededed"/><rect x="3" y="16" width="16" height="3.2" rx="1.6" fill="#ededed"/></svg>`;
+          accent.classList.remove('hidden');
+        } else if (season === 'easter') {
+          accent.innerHTML = `<span class="text-xs leading-none">🐰</span>`;
+          accent.classList.remove('hidden');
+        } else if (season === 'halloween') {
+          accent.innerHTML = `<span class="text-xs leading-none">🎃</span>`;
+          accent.classList.remove('hidden');
+        } else if (season === 'summer') {
+          accent.innerHTML = `<span class="text-xs leading-none">✨</span>`;
+          accent.classList.remove('hidden');
+        }
+      }
+
+      const lights = document.getElementById('seasonalStringLights');
+      if (lights && season === 'christmas' && !state.leanbackMode) {
+        const colors = ['#e5484d', '#4cc38a', '#f5a623', '#52a8ff', '#ededed'];
+        const count = Math.min(28, Math.max(12, Math.floor(window.innerWidth / 55)));
+        lights.innerHTML = Array.from({ length: count }, (_, i) => {
+          const c = colors[i % colors.length];
+          const delay = ((i * 0.27) % 2.2).toFixed(2);
+          return `<span class="seasonal-bulb" style="color:${c};background:${c};animation-delay:${delay}s"></span>`;
+        }).join('');
+        lights.classList.remove('hidden');
+      }
+
+      const canvas = document.getElementById('seasonalSnowCanvas');
+      if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      };
+      resize();
+      window.addEventListener('resize', resize, { passive: true });
+
+      const particleCount = state.leanbackMode ? 24 : 42;
+      const flakes = Array.from({ length: particleCount }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: season === 'christmas' ? (1.2 + Math.random() * 2.2) : (2 + Math.random() * 2.5),
+        vy: 0.35 + Math.random() * 0.75,
+        vx: (Math.random() - 0.5) * 0.35,
+        a: 0.28 + Math.random() * 0.45
+      }));
+
+      const colors = season === 'christmas'
+        ? ['rgba(237,237,237,']
+        : season === 'easter'
+        ? ['rgba(244,167,185,', 'rgba(167,243,208,', 'rgba(253,230,138,']
+        : season === 'halloween'
+        ? ['rgba(251,146,60,', 'rgba(237,237,237,']
+        : ['rgba(253,224,71,', 'rgba(147,197,253,'];
+
+      let lastTs = 0;
+      const tick = (ts) => {
+        if (!document.hidden && ts - lastTs >= 32) {
+          lastTs = ts;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const pausedInPlayer = document.body.classList.contains('player-active');
+          if (!pausedInPlayer) {
+            for (let i = 0; i < flakes.length; i++) {
+              const f = flakes[i];
+              f.y += f.vy;
+              f.x += f.vx + Math.sin(ts * 0.0008 + i) * 0.15;
+              if (f.y > canvas.height + 6) { f.y = -6; f.x = Math.random() * canvas.width; }
+              if (f.x > canvas.width + 6) f.x = -6;
+              if (f.x < -6) f.x = canvas.width + 6;
+              ctx.beginPath();
+              ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+              ctx.fillStyle = `${colors[i % colors.length]}${f.a})`;
+              ctx.fill();
+            }
+          }
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
     init();
+    initSeasonalDecor();
     if (state.leanbackMode) {
       setTimeout(() => {
         if (!document.activeElement || document.activeElement === document.body) {

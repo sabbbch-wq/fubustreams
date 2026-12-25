@@ -5089,9 +5089,11 @@ app.get('/api/search-shows', async (req, res) => {
   const qNorm = normalizeTitle(q);
   const firstChar = q[0].toLowerCase().replace(/[^a-z0-9]/g, 'a');
 
-  const [imdbData, tvmazeData] = await Promise.all([
-    fetchJsonWithRetry(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(q)}.json`, { timeoutMs: 4500, retries: 0 }),
-    fetchJsonWithRetry(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`, { timeoutMs: 4500, retries: 1 })
+  const [imdbData, tvmazeData, cinemetaMovies, cinemetaSeries] = await Promise.all([
+    fetchJsonWithRetry(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(q)}.json`, { timeoutMs: 4000, retries: 0 }),
+    fetchJsonWithRetry(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`, { timeoutMs: 4000, retries: 1 }),
+    fetchJsonWithRetry(`https://v3-cinemeta.strem.io/catalog/movie/top/search=${encodeURIComponent(q)}.json`, { timeoutMs: 4000, retries: 0 }),
+    fetchJsonWithRetry(`https://v3-cinemeta.strem.io/catalog/series/top/search=${encodeURIComponent(q)}.json`, { timeoutMs: 4000, retries: 0 })
   ]);
 
   const byImdb = new Map();
@@ -5168,6 +5170,36 @@ app.get('/api/search-shows', async (req, res) => {
     upsertResult(formatTvmazeShow(show, seedMatch));
   }
 
+  // 3b. Cinemeta Movies & Series Catalog Search (broadest coverage of global movies & shows)
+  const ingestCinemeta = (metas, isMovie) => {
+    for (const m of (Array.isArray(metas) ? metas : []).slice(0, 18)) {
+      const imdbId = m?.imdb_id && String(m.imdb_id).startsWith('tt') ? String(m.imdb_id) : (m?.id && String(m.id).startsWith('tt') ? String(m.id) : '');
+      if (!m?.name) continue;
+      const yearNum = Number(String(m.releaseInfo || m.year || '').slice(0, 4)) || 2024;
+      upsertResult({
+        id: imdbId || String(m.id || m.name),
+        tmdbId: m.moviedb_id ? String(m.moviedb_id) : '',
+        mazeId: '',
+        imdbId,
+        type: isMovie ? 'movie' : 'tv',
+        title: m.name,
+        year: yearNum,
+        rating: m.imdbRating ? `${Math.min(99, Math.round(Number(m.imdbRating) * 10))}%` : '86%',
+        ageRating: isMovie ? 'PG-13' : 'TV-14',
+        genres: Array.isArray(m.genres) && m.genres.length ? m.genres.slice(0, 3) : [isMovie ? 'Movie' : 'Series'],
+        country: 'USA',
+        network: isMovie ? 'Cinema' : 'TV',
+        cast: Array.isArray(m.cast) && m.cast.length ? m.cast.slice(0, 4) : ['Featured Cast'],
+        creator: Array.isArray(m.director) && m.director[0] ? m.director[0] : 'Featured',
+        poster: m.poster || '',
+        backdrop: m.background || m.poster || '',
+        desc: m.description || `${m.name} (${yearNum}).`
+      });
+    }
+  };
+  ingestCinemeta(cinemetaMovies?.metas, true);
+  ingestCinemeta(cinemetaSeries?.metas, false);
+
   // 4. Rank exact title matches first, then prefix matches, then items with rich metadata
   const scoreItem = (item) => {
     const t = normalizeTitle(item.title);
@@ -5183,7 +5215,7 @@ app.get('/api/search-shows', async (req, res) => {
   };
   list.sort((a, b) => scoreItem(b) - scoreItem(a));
 
-  res.json({ results: list.slice(0, 24) });
+  res.json({ results: list.slice(0, 36) });
 });
 
 const imdbToTmdbCache = new LRUCache({ max: 1000, ttl: 24 * 60 * 60 * 1000 });
@@ -5324,41 +5356,74 @@ app.get('/api/vod-links', async (req, res) => {
     });
   }
 
-  const links = [
+  const candidateLinks = [
     ...directVodHlsLinks,
     ...(isTv
     ? [
         ...(cleanTmdb ? [
-          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'clean-embed', tag: 'Clean' },
+          { label: 'VidLink Pro', url: `https://vidlink.pro/tv/${cleanTmdb}/${s}/${e}?autoplay=1`, sandboxSafe: false, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VSEmbed HD', url: `https://vsembed.su/embed/tv/${cleanTmdb}/${s}/${e}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
         { label: '2Embed HD', url: `https://www.2embed.cc/embedtv/${primaryImdbOrTmdb}&s=${s}&e=${e}`, sandboxSafe: true, sourceType: 'embed' },
-        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' },
+        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/tv/${primaryTmdbOrImdb}/${s}/${e}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' },
         {
           label: 'VidSrc Pro',
           url: cleanImdb
-            ? `https://vidsrc.me/embed/tv?imdb=${cleanImdb}&season=${s}&episode=${e}`
-            : `https://vidsrc.me/embed/tv?tmdb=${cleanTmdb}&season=${s}&episode=${e}`,
+            ? `https://vidsrc.me/embed/tv?imdb=${cleanImdb}&season=${s}&episode=${e}&autoplay=1`
+            : `https://vidsrc.me/embed/tv?tmdb=${cleanTmdb}&season=${s}&episode=${e}&autoplay=1`,
           sandboxSafe: false,
           sourceType: 'embed'
         }
       ]
     : [
         ...(cleanTmdb ? [
-          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'clean-embed', tag: 'Clean' },
+          { label: 'VidLink Pro', url: `https://vidlink.pro/movie/${cleanTmdb}?autoplay=1`, sandboxSafe: false, sourceType: 'clean-embed', tag: 'Clean' },
           { label: 'VSEmbed HD', url: `https://vsembed.su/embed/movie/${cleanTmdb}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' }
         ] : []),
         { label: '2Embed HD', url: `https://www.2embed.cc/embed/${primaryImdbOrTmdb}`, sandboxSafe: true, sourceType: 'embed' },
-        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}`, sandboxSafe: false, sourceType: 'embed' },
+        { label: 'AutoEmbed HD', url: `https://player.autoembed.co/embed/movie/${primaryTmdbOrImdb}?autoplay=1`, sandboxSafe: false, sourceType: 'embed' },
         {
           label: 'VidSrc Pro',
           url: cleanImdb
-            ? `https://vidsrc.me/embed/movie?imdb=${cleanImdb}`
-            : `https://vidsrc.me/embed/movie?tmdb=${cleanTmdb}`,
+            ? `https://vidsrc.me/embed/movie?imdb=${cleanImdb}&autoplay=1`
+            : `https://vidsrc.me/embed/movie?tmdb=${cleanTmdb}&autoplay=1`,
           sandboxSafe: false,
           sourceType: 'embed'
         }
       ])];
+
+  // Probe candidate embed sources so dead/404/empty sources are hidden from the user
+  const DEAD_EMBED_RE = /(?:video\s+not\s+found|media\s+unavailable|404\s+not\s+found|this\s+file\s+no\s+longer\s+exists|content\s+has\s+been\s+removed|no\s+sources?\s+found|sorry,\s+we\s+couldn'?t\s+find)/i;
+  const probeResults = await Promise.all(candidateLinks.map(async (link) => {
+    if (link.isHls) return { link, status: 'verified' };
+    try {
+      const r = await extractors.safeFetch(link.url, {
+        headers: { 'User-Agent': extractors.DEFAULT_UA, 'Accept': 'text/html,*/*' },
+        timeoutMs: 2200,
+        maxRedirects: 2,
+        isBlockedPrivateHost
+      });
+      if (r.status === 404 || r.status === 410 || r.status === 451 || r.status >= 500) {
+        try { await r.body?.cancel(); } catch (_) {}
+        return { link, status: 'dead' };
+      }
+      if (!r.ok) {
+        try { await r.body?.cancel(); } catch (_) {}
+        return { link, status: 'unknown' };
+      }
+      const snippet = await readBoundedText(r, 16384);
+      if (DEAD_EMBED_RE.test(snippet)) return { link, status: 'dead' };
+      return { link, status: 'verified' };
+    } catch (_) {
+      return { link, status: 'unknown' };
+    }
+  }));
+
+  const verifiedLinks = probeResults.filter(x => x.status === 'verified').map(x => x.link);
+  const fallbackLinks = probeResults.filter(x => x.status === 'unknown').map(x => x.link);
+  const links = verifiedLinks.length
+    ? [...verifiedLinks, ...fallbackLinks.slice(0, Math.max(0, 3 - verifiedLinks.length))]
+    : (fallbackLinks.length ? fallbackLinks : candidateLinks.slice(0, 2));
 
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
 });
@@ -6042,6 +6107,88 @@ app.post('/api/cast/sign-url', (req, res) => {
     return res.json({ ok: true, signedUrl: `${rawUrl}${sep}ct=${encodeURIComponent(ct)}` });
   }
   return res.json({ ok: true, signedUrl: rawUrl });
+});
+
+app.post('/api/cast/extract-hls', async (req, res) => {
+  const urls = Array.isArray(req.body?.urls) ? req.body.urls.slice(0, 6) : [];
+  const ct = signCastStreamToken();
+
+  const scanHtmlForM3u8 = (html, baseUrl) => {
+    if (!html) return null;
+    const direct = html.match(/https?:\/\/[^\s"'<>\\`]+\.m3u8(?:\?[^\s"'<>\\`]*)?/i);
+    if (direct) return direct[0];
+    const b64Matches = html.matchAll(/atob\(\s*['"]([A-Za-z0-9+/=]{16,})['"]\s*\)/g);
+    for (const bm of b64Matches) {
+      try {
+        const decoded = Buffer.from(bm[1], 'base64').toString('utf8');
+        const m = decoded.match(/https?:\/\/[^\s"'<>\\`]+\.m3u8(?:\?[^\s"'<>\\`]*)?/i);
+        if (m) return m[0];
+      } catch (_) {}
+    }
+    const iframeMatch = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+    if (iframeMatch && iframeMatch[1]) {
+      try {
+        return { followIframe: new URL(iframeMatch[1], baseUrl).href };
+      } catch (_) {}
+    }
+    return null;
+  };
+
+  for (const rawInput of urls) {
+    const raw = String(rawInput || '').trim();
+    if (!raw) continue;
+    let targetUrl = raw;
+    if (raw.startsWith('/api/stream-frame?')) {
+      try {
+        const u = new URL(raw, 'https://fubustreams.local');
+        targetUrl = u.searchParams.get('url') || '';
+      } catch (_) { targetUrl = ''; }
+    }
+    if (!/^https?:\/\//i.test(targetUrl)) continue;
+    try {
+      const origin = new URL(targetUrl).origin;
+      const r = await extractors.safeFetch(targetUrl, {
+        headers: { 'User-Agent': extractors.DEFAULT_UA, 'Referer': `${origin}/`, 'Origin': origin },
+        timeoutMs: 3500,
+        maxRedirects: 3,
+        isBlockedPrivateHost
+      });
+      if (!r.ok) { try { await r.body?.cancel(); } catch (_) {} continue; }
+      const html = await readBoundedText(r, 256 * 1024);
+      let found = scanHtmlForM3u8(html, r.finalUrl || targetUrl);
+      let refererUsed = targetUrl;
+      if (found && typeof found === 'object' && found.followIframe) {
+        const r2 = await extractors.safeFetch(found.followIframe, {
+          headers: { 'User-Agent': extractors.DEFAULT_UA, 'Referer': targetUrl, 'Origin': origin },
+          timeoutMs: 3000,
+          maxRedirects: 2,
+          isBlockedPrivateHost
+        });
+        if (r2.ok) {
+          const html2 = await readBoundedText(r2, 256 * 1024);
+          const inner = scanHtmlForM3u8(html2, r2.finalUrl || found.followIframe);
+          if (typeof inner === 'string') {
+            refererUsed = found.followIframe;
+            found = inner;
+          } else {
+            found = null;
+          }
+        } else {
+          found = null;
+        }
+      }
+      if (typeof found === 'string' && /\.m3u8/i.test(found)) {
+        const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({
+          Referer: refererUsed,
+          Origin: new URL(refererUsed).origin
+        }));
+        const proxied = `/api/hls-proxy?cb=1&url=${encodeURIComponent(found)}&h=${hdrParam}&ct=${encodeURIComponent(ct)}`;
+        return res.json({ ok: true, signedUrl: proxied, extractedFrom: targetUrl });
+      }
+    } catch (_) {}
+  }
+
+  return res.json({ ok: false, signedUrl: '' });
 });
 
 app.get('/api/tv-pair/devices', async (req, res) => {
