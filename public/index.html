@@ -1146,7 +1146,7 @@
       const links = Array.isArray(cur.links) ? cur.links : [];
       const active = links[cur.activeIdx];
       let candidate = (active && active.isHls) ? (active.url || active.rawUrl || '') : '';
-      // Honor the user's chosen non-HLS source first (try extracting HLS from active source before falling back)
+      // Honor the user's chosen non-HLS source first (try extracting HLS or matching its network in state.channels before falling back)
       if (!candidate && active && (active.url || active.rawUrl)) {
         const activeRaw = String(active.url || active.rawUrl || '');
         const dm = activeRaw.match(/dlstreams\.pk\/(?:cast|stream|watch|plus)\/stream-(\d+)\.php/i);
@@ -1169,8 +1169,36 @@
             }
           } catch (_) {}
         }
+        // If user selected a named feed (e.g. "ABC USA (Cast HD)"), check matching channel's HLS links in state.channels
+        if (!candidate && active.label && Array.isArray(state.channels)) {
+          const netNorm = String(active.label)
+            .replace(/\(.*?\)/g, '')
+            .replace(/\b(USA|US|CA|UK|HD|SD|4K|LIVE|FEED|PLAYER|BACKUP|MIRROR|CAST)\b/gi, '')
+            .trim()
+            .toLowerCase();
+          if (netNorm.length >= 2) {
+            const matchedCh = state.channels.find(c => (c.name || '').toLowerCase() === netNorm)
+              || state.channels.find(c => (c.name || '').toLowerCase().startsWith(netNorm + ' '))
+              || state.channels.find(c => netNorm.startsWith((c.name || '').toLowerCase()) && (c.name || '').length >= 3);
+            const chHls = (matchedCh?.links || []).filter(l => l.isHls && (l.url || l.rawUrl));
+            for (const hl of chHls) {
+              const u = hl.url || hl.rawUrl;
+              if (u.startsWith('/api/clean-hls') || /\.m3u8/i.test(u)) {
+                try {
+                  const pr = await fetch(u);
+                  if (pr.ok && (await pr.text()).trimStart().startsWith('#EXTM3U')) {
+                    candidate = u;
+                    break;
+                  }
+                } catch (_) {}
+              }
+            }
+          }
+        }
       }
-      if (!candidate) {
+      // Only fall back to another link in cur.links when still on default Link #1 (activeIdx === 0);
+      // never silently cast Link #1 when the user explicitly switched to a different Link (e.g. Link #7 ABC USA)!
+      if (!candidate && (!cur.activeIdx || cur.activeIdx === 0)) {
         const firstHls = links.find(l => l.isHls && (l.url || l.rawUrl));
         candidate = firstHls ? (firstHls.url || firstHls.rawUrl || '') : '';
       }
