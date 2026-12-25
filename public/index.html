@@ -3004,13 +3004,21 @@
     }
 
     function moveSpatialFocus(direction) {
-      const activeModal = document.querySelector('[aria-modal="true"]:not(.hidden), #playerMorePopover:not(.hidden)');
+      const modals = [...document.querySelectorAll('[aria-modal="true"]:not(.hidden), #playerMorePopover:not(.hidden)')];
+      const activeModal = modals.find(m => {
+        if (m.id === 'navDrawer' && m.classList.contains('-translate-x-full')) return false;
+        const r = m.getBoundingClientRect();
+        return r.width > 1 && r.height > 1 && r.right > 0 && r.left < window.innerWidth;
+      }) || null;
       const scope = activeModal || document;
       const focusables = [...scope.querySelectorAll('button, a[href], [tabindex="0"], select, input')]
         .filter(el => {
           if (el.disabled || el.offsetParent === null || el.classList.contains('sr-only')) return false;
+          if (!activeModal && el.closest('#navDrawer.-translate-x-full')) return false;
           const r = el.getBoundingClientRect();
-          return r.width > 1 && r.height > 1;
+          if (r.width <= 1 || r.height <= 1) return false;
+          if (r.right <= 0 || r.left >= window.innerWidth) return false;
+          return true;
         });
       if (!focusables.length) return;
       const active = document.activeElement;
