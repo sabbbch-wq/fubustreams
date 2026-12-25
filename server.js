@@ -2408,7 +2408,8 @@ app.get('/api/hls-proxy', async (req, res) => {
   const isManifestUrl = /\.m3u8?(\?|$)/i.test(targetUrl) || /\.mpd(\?|$)/i.test(targetUrl);
   // NEVER pipe raw .ts/.m4s video chunks through metered origins (Vercel/Render). Only allow on unlimited Cloudflare Workers or local LAN when no external proxy is set.
   const allowHttpMixedContentBridge = !meteredOrigin && !activeExtProxy && req.query.mc === '1' && parsed.protocol === 'http:' && !isManifestUrl;
-  const allowCorsSegmentBridge = !meteredOrigin && !activeExtProxy && req.query.cb === '1' && !isManifestUrl && (/(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(parsed.hostname) || (req.query.seg === '1' && /(^|\.)(planetaryodyssey\.xyz|ngcloud\.app)$/i.test(parsed.hostname)));
+  const allowCastSignedSegment = !activeExtProxy && req.query.seg === '1' && Boolean(rawCt) && !isManifestUrl;
+  const allowCorsSegmentBridge = allowCastSignedSegment || (!meteredOrigin && !activeExtProxy && req.query.cb === '1' && !isManifestUrl && (/(^|\.)(cdnlivetv\.tv|hdm1\.net)$/i.test(parsed.hostname) || (req.query.seg === '1' && /(^|\.)(planetaryodyssey\.xyz|ngcloud\.app)$/i.test(parsed.hostname))));
   const allowSegmentBridge = allowHttpMixedContentBridge || allowCorsSegmentBridge;
 
   // HARD GUARD: Never proxy heavy video chunks (.ts/.m4s/.aac/.mp4) through metered origin servers!
@@ -2431,7 +2432,10 @@ app.get('/api/hls-proxy', async (req, res) => {
       try { await mcRes.body?.cancel(); } catch (_) {}
       return res.status(413).send('Segment exceeds 15 MB limit');
     }
-    const ct = mcRes.headers.get('content-type') || 'video/MP2T';
+    let ct = mcRes.headers.get('content-type') || 'video/mp2t';
+    if (req.query.seg === '1' && /^(image\/|text\/|application\/octet-stream)/i.test(ct)) {
+      ct = /\.m4s(\?|$)/i.test(targetUrl) ? 'video/iso.segment' : 'video/mp2t';
+    }
     const acceptRanges = mcRes.headers.get('accept-ranges');
     res.setHeader('Content-Type', ct);
     if (declaredLen > 0) res.setHeader('Content-Length', String(declaredLen));
@@ -2534,8 +2538,14 @@ app.get('/api/hls-proxy', async (req, res) => {
         const cbParam = cbManifestFlag ? '&cb=1' : '';
         const mapMediaSegmentUrl = (absUrl) => {
           if (activeExtProxy) return formatExternalProxyUrl(activeExtProxy, absUrl);
+          // Signed Cast streams or disguised image/web segments (.jpg/.png/.html) MUST bridge through hls-proxy so Chromecast receives video/mp2t
+          if (rawCt || /\.(jpg|jpeg|png|webp|gif|html|css|js)(\?|$)/i.test(absUrl)) {
+            if (rawCt || (!meteredOrigin && cbManifestFlag)) {
+              return `/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
+            }
+          }
           // Propagate Referer/CORS segment bridge ONLY on unlimited Cloudflare Workers or local LAN (never on metered origins)
-            if (cbManifestFlag) {
+          if (cbManifestFlag) {
             try {
               const segHost = new URL(absUrl).hostname;
               if (/(^|\.)(cdnlivetv\.tv|hdm1\.net|planetaryodyssey\.xyz|ngcloud\.app)$/i.test(segHost)) {

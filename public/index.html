@@ -1320,6 +1320,12 @@
           if (!session) return false;
 
           const mediaInfo = new chrome.cast.media.MediaInfo(hlsUrl, 'application/x-mpegURL');
+          if (chrome.cast.media.HlsSegmentFormat?.TS) {
+            mediaInfo.hlsSegmentFormat = chrome.cast.media.HlsSegmentFormat.TS;
+          }
+          if (chrome.cast.media.HlsVideoSegmentFormat?.MPEG2_TS) {
+            mediaInfo.hlsVideoSegmentFormat = chrome.cast.media.HlsVideoSegmentFormat.MPEG2_TS;
+          }
           mediaInfo.streamType = cur.kind === 'live'
             ? chrome.cast.media.StreamType.LIVE
             : chrome.cast.media.StreamType.BUFFERED;
