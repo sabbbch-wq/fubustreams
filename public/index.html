@@ -1126,6 +1126,7 @@
     let activeCastDeviceName = '';
     let discoveredTvDevices = [];
 
+    let _castingManually = false;
     window.__onGCastApiAvailable = function(isAvailable) {
       if (!isAvailable || !window.cast?.framework || !window.chrome?.cast) return;
       try {
@@ -1135,12 +1136,20 @@
           autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
         });
         castFrameworkReady = true;
-        ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, () => {
+        ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, (ev) => {
           const session = ctx.getCurrentSession();
           activeCastDeviceName = session ? (session.getCastDevice()?.friendlyName || 'TV') : '';
           updateCastIndicators();
           const modal = document.getElementById('tvCastModal');
           if (modal && !modal.classList.contains('hidden')) renderTvCastModal();
+          const st = ev?.sessionState;
+          if (session && !_castingManually && (st === cast.framework.SessionState.SESSION_STARTED || st === cast.framework.SessionState.SESSION_RESUMED)) {
+            if (state.currentStream && !session.getMediaSession()) {
+              setTimeout(() => castCurrentStreamToChromecast(state.currentStream), 250);
+            } else if (!state.currentStream) {
+              showToast(`Connected to ${activeCastDeviceName} — press Play on any title to cast`, 3400);
+            }
+          }
         });
       } catch (_) {}
     };
@@ -1376,6 +1385,7 @@
       }
 
       if (castFrameworkReady && window.cast?.framework && window.chrome?.cast) {
+        _castingManually = true;
         try {
           const ctx = cast.framework.CastContext.getInstance();
           let session = ctx.getCurrentSession();
@@ -1459,6 +1469,8 @@
             showToast(`Chromecast error: ${msg}`, 4200);
           }
           return false;
+        } finally {
+          _castingManually = false;
         }
       }
 
