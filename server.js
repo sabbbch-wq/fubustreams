@@ -3032,19 +3032,22 @@ app.get('/api/clean-hls', async (req, res) => {
 
     const rawCt = typeof req.query.ct === 'string' && verifyCastStreamToken(req.query.ct) ? req.query.ct.trim() : '';
     const ctParam = rawCt ? `&ct=${encodeURIComponent(rawCt)}` : '';
+    const reqProto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0].trim() : (isHttpsOrigin ? 'https' : 'http');
+    const reqHost = req.headers['x-forwarded-host'] || req.headers.host || '';
+    const castOriginPrefix = (rawCt && reqHost) ? `${reqProto}://${reqHost}` : '';
 
     const rewriteLineUrl = (absUrl, isPlaylist) => {
       if (isPlaylist) {
-        return `/api/hls-proxy?url=${encodeURIComponent(absUrl)}${hdrParam}${target.needsCorsBridge ? '&cb=1' : ''}${ctParam}`;
+        return `${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(absUrl)}${hdrParam}${target.needsCorsBridge ? '&cb=1' : ''}${ctParam}`;
       }
       if (serverExtProxy) {
         return formatExternalProxyUrl(serverExtProxy, absUrl);
       }
-      if (target.needsCorsBridge && !meteredOrigin) {
-        return `/api/hls-proxy?cb=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctParam}`;
+      if (rawCt || (target.needsCorsBridge && !meteredOrigin)) {
+        return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctParam}`;
       }
       if (!meteredOrigin && isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
-        return `/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctParam}`;
+        return `${castOriginPrefix}/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctParam}`;
       }
       return absUrl;
     };
@@ -6081,7 +6084,7 @@ function isTvRoomAuthorized(req, room, providedToken = '') {
   return false;
 }
 
-const USE_BLOB_TV_ROOMS = Boolean(process.env.VERCEL && vercelBlob && process.env.BLOB_READ_WRITE_TOKEN);
+const hasPersistentTvKv = () => Boolean(globalThis.__FUBU_KV__ || (process.env.VERCEL && vercelBlob && process.env.BLOB_READ_WRITE_TOKEN));
 
 async function loadTvRoom(code) {
   const mem = tvRoomStore.get(code);
@@ -6092,9 +6095,9 @@ async function loadTvRoom(code) {
     }
     return mem;
   }
-  if (!USE_BLOB_TV_ROOMS) return null;
+  if (!hasPersistentTvKv()) return null;
   const persisted = await kvGet(`tv-${code}`);
-  if (!persisted) return null;
+  if (!persisted || typeof persisted !== 'object') return null;
   if (persisted.expiresAt && Date.now() > persisted.expiresAt) {
     memKvStore.delete(`tv-${code}`);
     return null;
@@ -6105,8 +6108,19 @@ async function loadTvRoom(code) {
 
 async function saveTvRoom(code, room) {
   tvRoomStore.set(code, room);
-  if (USE_BLOB_TV_ROOMS) {
-    return kvSet(`tv-${code}`, room);
+  if (hasPersistentTvKv()) {
+    await kvSet(`tv-${code}`, room);
+    try {
+      const idx = (await kvGet('tv-devices-index')) || {};
+      const now = Date.now();
+      const nextIdx = {};
+      for (const [k, exp] of Object.entries(idx)) {
+        if (exp && exp > now) nextIdx[k] = exp;
+      }
+      nextIdx[code] = room.expiresAt || (now + TV_ROOM_TTL_MS);
+      await kvSet('tv-devices-index', nextIdx);
+    } catch (_) {}
+    return globalThis.__FUBU_KV__ ? 'Cloudflare KV (2h TTL)' : 'Vercel Blob (2h TTL)';
   }
   return 'Memory (2h TTL)';
 }
@@ -6231,8 +6245,16 @@ app.post('/api/cast/extract-hls', async (req, res) => {
 
 app.get('/api/tv-pair/devices', async (req, res) => {
   const now = Date.now();
+  const seenCodes = new Set(tvRoomStore.keys());
+  if (hasPersistentTvKv()) {
+    try {
+      const idx = (await kvGet('tv-devices-index')) || {};
+      for (const c of Object.keys(idx)) seenCodes.add(c);
+    } catch (_) {}
+  }
   const devices = [];
-  for (const [code, room] of tvRoomStore.entries()) {
+  for (const code of seenCodes) {
+    const room = await loadTvRoom(code);
     if (!room || (room.expiresAt && now > room.expiresAt)) continue;
     if (!isTvRoomAuthorized(req, room, '')) continue;
     devices.push({

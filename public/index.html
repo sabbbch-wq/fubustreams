@@ -197,6 +197,8 @@
     }
     body.leanback-mode #playerVideoCol,
     body.leanback-mode #playerSideCol { grid-column: span 12 / span 12 !important; }
+    body.leanback-mode #playerMediaBox:not(:fullscreen) { max-height: 54vh; }
+    body.leanback-mode #playerMorePopover { top: auto !important; bottom: 3rem !important; max-height: 60vh; overflow-y: auto; }
     body.leanback-mode #serverLinksContainer { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
     #tvLeftRail {
       position: fixed; top: 0; left: 0; bottom: 0; width: 14.25rem; z-index: 45;
@@ -777,9 +779,11 @@
               <select id="playerQualitySelect" onchange="setPlayerQualityLevel(this.value)" aria-label="Stream quality" class="hidden px-2 h-7 rounded-md bg-[#19191b] border border-white/[0.08] text-[#ededed] font-mono text-[11px] cursor-pointer" title="Resolution">
                 <option value="-1">Auto</option>
               </select>
+              <button id="tvSourcesJumpBtn" onclick="const el=document.getElementById('serverLinksContainer');el?.scrollIntoView({block:'center',behavior:'smooth'});el?.querySelector('button')?.focus({preventScroll:true});" class="tv-only px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Jump to sources">Sources</button>
+              <button id="tvPlayerMouseBtn" onclick="if(window.setTvCursor)window.setTvCursor(true)" class="tv-only px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Toggle TV Mouse">Mouse</button>
               <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Cast">Cast</button>
               <button id="playerFullscreenBtn" onclick="fullscreenPlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Fullscreen (F)">Fullscreen</button>
-              <button id="playerMoreBtn" onclick="document.getElementById('playerMorePopover')?.classList.toggle('hidden')" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Player options" aria-label="More options">•••</button>
+              <button id="playerMoreBtn" onclick="const pop=document.getElementById('playerMorePopover');if(pop){const open=pop.classList.toggle('hidden');if(!open)setTimeout(()=>document.getElementById('closePlayerMoreBtn')?.focus({preventScroll:true}),30);}" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Player options" aria-label="More options">•••</button>
 
               <div id="playerMorePopover" class="hidden absolute left-0 sm:left-auto sm:right-0 top-11 sm:top-9 z-40 w-64 max-w-[calc(100vw-2rem)] p-2.5 rounded-xl surface-bar border border-white/[0.12] shadow-2xl flex flex-wrap gap-1.5">
                 <div class="w-full flex items-center justify-between pb-1.5 mb-1 border-b border-white/[0.08]">
@@ -3362,7 +3366,7 @@
       }
       if (best) {
         best.focus({ preventScroll: true });
-        best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+        best.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
       }
     }
 
@@ -8481,8 +8485,8 @@
         const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
         const swallow = () => { e.preventDefault(); e.stopImmediatePropagation(); };
 
-        // Toggle floating mouse
-        if (['ContextMenu', 'Info', 'ColorF0Red', 'ColorF1Green', 'F2', '*'].includes(k) && !typing) {
+        // Toggle floating mouse (supports standard remote keys + '0' + 'F2' + 'Info')
+        if (['ContextMenu', 'Info', 'ColorF0Red', 'ColorF1Green', 'F2', '*', '0'].includes(k) && !typing) {
           swallow();
           setTvCursor(!tvCur.on);
           return;
@@ -8537,22 +8541,9 @@
             return;
           }
         }
-
-        // Player D-pad shortcuts when nothing specific is focused
-        if (playerOpen && !typing && !tvCur.on) {
-          const ae = document.activeElement;
-          const idle = ae === document.body || ae?.id === 'tvPlayOverlay' || ae?.id === 'playPauseBtn';
-          if (idle) {
-            const isLive = state.currentStream?.kind === 'live';
-            if (k === 'ArrowLeft' && !isLive) { swallow(); seekBy(-10); return; }
-            if (k === 'ArrowRight' && !isLive) { swallow(); seekBy(10); return; }
-            if (k === 'ArrowUp' && isLive && ae?.id === 'tvPlayOverlay') { swallow(); nextChannel(); return; }
-            if (k === 'ArrowDown' && isLive && ae?.id === 'tvPlayOverlay') { swallow(); prevChannel(); return; }
-          }
-        }
       }, true);
 
-      // Keep focus on the right control so OK always does something useful
+      // Only focus player controls ONCE when opening the player; never hijack focus away from controls, options, or sources!
       let lastPlayerOpen = false;
       setInterval(() => {
         if (!state.leanbackMode) return;
@@ -8560,21 +8551,22 @@
         updateTvPlayOverlay();
         if (tvCur.on) return;
         const ae = document.activeElement;
-        const shield = document.getElementById('clickShieldOverlay');
-        const shieldUp = shield && !shield.classList.contains('hidden');
-        if (playerOpen && shieldUp) { if (ae !== shield) shield.focus({ preventScroll: true }); lastPlayerOpen = playerOpen; return; }
-        if (playerOpen && (ae === document.body || !ae)) {
+        if (playerOpen && !lastPlayerOpen) {
+          document.getElementById('playerSection')?.scrollIntoView({ block: 'start' });
+          const shield = document.getElementById('clickShieldOverlay');
+          const shieldUp = shield && !shield.classList.contains('hidden');
           const ov = document.getElementById('tvPlayOverlay');
           const pp = document.getElementById('playPauseBtn');
-          const target = (ov && !ov.classList.contains('hidden')) ? ov : (pp && !pp.classList.contains('hidden') ? pp : document.getElementById('playerFullscreenBtn'));
+          const target = shieldUp
+            ? shield
+            : (ov && !ov.classList.contains('hidden') ? ov : (pp && !pp.classList.contains('hidden') ? pp : document.getElementById('tvSourcesJumpBtn') || document.getElementById('playerFullscreenBtn')));
           target?.focus({ preventScroll: true });
         } else if (!playerOpen && (ae === document.body || !ae) && state.view) {
           const first = document.querySelector('#tvLeftRail button, #mainContent button, #mainContent [tabindex="0"]');
           first?.focus({ preventScroll: true });
         }
-        if (playerOpen && !lastPlayerOpen) document.getElementById('playerSection')?.scrollIntoView({ block: 'start' });
         lastPlayerOpen = playerOpen;
-      }, 1200);
+      }, 900);
     })();
     document.addEventListener('pointerdown', (e) => {
       const pop = document.getElementById('playerMorePopover');
