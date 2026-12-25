@@ -6362,6 +6362,30 @@ app.get('/api/cast-hls/:token/seg/:segFile', async (req, res) => {
     }
     if (!up.ok && up.status !== 206) {
       try { await up.body?.cancel(); } catch (_) {}
+      // On Oracle VM, fall back to /usr/bin/curl when CDNs reject Node undici TLS fingerprint with 403
+      if (up.status === 403 && !IS_CF_WORKER && !isBlockedPrivateHost(new URL(segUrl).hostname)) {
+        const { execFile } = require('child_process');
+        const tryCurl = (withRef) => new Promise((resolve) => {
+          const args = ['-sS', '-L', '--max-time', '12', '-A', extractors.DEFAULT_UA];
+          if (withRef && hdrs.Referer) args.push('-H', `Referer: ${hdrs.Referer}`);
+          if (withRef && hdrs.Cookie) args.push('-H', `Cookie: ${hdrs.Cookie}`);
+          args.push(segUrl);
+          execFile('/usr/bin/curl', args, { encoding: 'buffer', maxBuffer: 15 * 1024 * 1024 }, (err, stdout) => {
+            if (!err && stdout && stdout.length > 512 && stdout[0] !== 0x3c) return resolve(stdout);
+            resolve(null);
+          });
+        });
+        const buf = (await tryCurl(true)) || (await tryCurl(false));
+        if (buf) {
+          const ct = /\.m4s$/i.test(String(req.params.segFile)) ? 'video/iso.segment' : 'video/mp2t';
+          res.status(200);
+          res.setHeader('Content-Type', ct);
+          res.setHeader('Content-Length', String(buf.length));
+          res.setHeader('Accept-Ranges', 'bytes');
+          setApiCacheControl(res, 'public, max-age=60, s-maxage=60', 30);
+          return res.send(buf);
+        }
+      }
       return res.status(up.status).send(`Upstream HTTP ${up.status}`);
     }
     const ct = /\.m4s$/i.test(String(req.params.segFile)) ? 'video/iso.segment' : 'video/mp2t';
