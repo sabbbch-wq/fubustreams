@@ -8471,11 +8471,23 @@
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Sample snow-particle coordinates that spell "Fubustreams"
+      // Pre-render a soft radial-gradient snow puff sprite so letters look like fluffy powder, not pixels
+      const puff = document.createElement('canvas');
+      puff.width = 24;
+      puff.height = 24;
+      const pctx = puff.getContext('2d');
+      const grad = pctx.createRadialGradient(12, 12, 0.5, 12, 12, 12);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+      grad.addColorStop(0.45, 'rgba(232, 244, 255, 0.65)');
+      grad.addColorStop(1, 'rgba(219, 234, 254, 0)');
+      pctx.fillStyle = grad;
+      pctx.fillRect(0, 0, 24, 24);
+
+      // Sample organic, jittered snow-puff coordinates that spell "Fubustreams"
       const off = document.createElement('canvas');
-      const fontSize = Math.max(38, Math.min(84, Math.floor(W * 0.085)));
-      off.width = Math.min(W, Math.ceil(fontSize * 8.2));
-      off.height = Math.ceil(fontSize * 1.7);
+      const fontSize = Math.max(40, Math.min(88, Math.floor(W * 0.088)));
+      off.width = Math.min(W, Math.ceil(fontSize * 8.4));
+      off.height = Math.ceil(fontSize * 1.8);
       const octx = off.getContext('2d');
       octx.clearRect(0, 0, off.width, off.height);
       octx.font = `800 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
@@ -8493,19 +8505,21 @@
       const particles = [];
       for (let y = 0; y < off.height; y += step) {
         for (let x = 0; x < off.width; x += step) {
-          if (img[(y * off.width + x) * 4 + 3] > 128) {
-            const tx = offsetX + x + (Math.random() - 0.5) * 1.4;
-            const ty = offsetY + y + (Math.random() - 0.5) * 1.4;
+          if (img[(y * off.width + x) * 4 + 3] > 128 && Math.random() < 0.82) {
+            const tx = offsetX + x + (Math.random() - 0.5) * 4.4;
+            const ty = offsetY + y + (Math.random() - 0.5) * 4.4;
             const angle = Math.random() * Math.PI * 2;
-            const burstR = Math.random() * 26;
+            const burstR = Math.random() * 34;
             particles.push({
               sx: cx + Math.cos(angle) * burstR,
               sy: cy + Math.sin(angle) * burstR,
               tx,
               ty,
-              r: 1.4 + Math.random() * 1.7,
-              driftX: (Math.random() - 0.5) * 18,
-              driftY: 22 + Math.random() * 34
+              size: 5 + Math.random() * 7.5,
+              baseAlpha: 0.42 + Math.random() * 0.52,
+              sparkle: Math.random() < 0.09,
+              driftX: (Math.random() - 0.5) * 26,
+              driftY: 26 + Math.random() * 44
             });
           }
         }
@@ -8564,16 +8578,22 @@
           const alpha = Math.max(0, 1 - fadeP * fadeP);
 
           ctx.save();
-          ctx.shadowColor = 'rgba(186, 230, 253, 0.85)';
-          ctx.shadowBlur = 8;
-          ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
           for (let i = 0; i < particles.length; i++) {
             const pt = particles[i];
             const px = pt.sx + (pt.tx - pt.sx) * easeForm + pt.driftX * fadeP;
             const py = pt.sy + (pt.ty - pt.sy) * easeForm + pt.driftY * fadeP;
-            ctx.beginPath();
-            ctx.arc(px, py, pt.r, 0, Math.PI * 2);
-            ctx.fill();
+            const half = pt.size * 0.5;
+            ctx.globalAlpha = Math.max(0, Math.min(1, alpha * pt.baseAlpha));
+            ctx.drawImage(puff, px - half, py - half, pt.size, pt.size);
+            if (pt.sparkle && alpha > 0.25) {
+              ctx.globalAlpha = alpha * 0.9;
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(px - 2.5, py); ctx.lineTo(px + 2.5, py);
+              ctx.moveTo(px, py - 2.5); ctx.lineTo(px, py + 2.5);
+              ctx.stroke();
+            }
           }
           ctx.restore();
         }
