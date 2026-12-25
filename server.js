@@ -5240,7 +5240,9 @@ app.get('/api/vod-hls', async (req, res) => {
       Origin: 'https://vidrock.net'
     }));
     const needsCb = true;
-    return res.redirect(302, `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}${needsCb ? '&cb=1' : ''}`);
+    const rawCt = typeof req.query?.ct === 'string' && verifyCastStreamToken(req.query.ct) ? req.query.ct.trim() : '';
+    const ctParam = rawCt ? `&ct=${encodeURIComponent(rawCt)}` : '';
+    return res.redirect(302, `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}${needsCb ? '&cb=1' : ''}${ctParam}`);
   } catch (err) {
     return res.status(503).send('Ad-free VOD stream unavailable');
   }

@@ -1053,22 +1053,78 @@
         const firstHls = links.find(l => l.isHls && (l.url || l.rawUrl));
         candidate = firstHls ? (firstHls.url || firstHls.rawUrl || '') : '';
       }
-      if (!candidate && cur.kind === 'vod' && cur.item?.tmdbId) {
+
+      // Live TV: if channel only had iframe links, try extracting HLS via /api/clean-hls from dlstreams ID
+      if (!candidate && cur.kind === 'live') {
+        for (const l of links) {
+          const raw = String(l.url || l.rawUrl || '');
+          const m = raw.match(/dlstreams\.pk\/(?:cast|stream|watch|plus)\/stream-(\d+)\.php/i);
+          if (m) {
+            const cleanUrl = `/api/clean-hls?p=dl&id=${encodeURIComponent(m[1])}`;
+            try {
+              const r = await fetch(cleanUrl);
+              if (r.ok) {
+                const txt = await r.text();
+                if (txt.trimStart().startsWith('#EXTM3U')) {
+                  candidate = cleanUrl;
+                  break;
+                }
+              }
+            } catch (_) {}
+          }
+        }
+      }
+
+      // VOD: resolve full TMDB/IMDb/TVMaze + VidRock Ad-Free HLS streams (not just Nova + tmdbId)
+      if (!candidate && cur.kind === 'vod' && cur.item) {
         try {
-          const qs = new URLSearchParams({
+          const vodQs = new URLSearchParams({
             type: cur.item.type || 'movie',
-            tmdbId: String(cur.item.tmdbId),
+            tmdbId: String(cur.item.tmdbId || ''),
+            imdbId: String(cur.item.imdbId || ''),
+            mazeId: String(cur.item.mazeId || ''),
+            title: String(cur.item.title || cur.title || ''),
+            year: String(cur.item.year || ''),
             season: String(cur.season || 1),
-            episode: String(cur.episode || 1),
-            server: 'nova'
+            episode: String(cur.episode || 1)
           });
-          const r = await fetch(`/api/vod-hls?${qs.toString()}`);
-          if (r.ok) {
-            const txt = await r.text();
-            if (txt.includes('#EXTM3U')) candidate = `/api/vod-hls?${qs.toString()}`;
+          const lr = await fetch(`/api/vod-links?${vodQs.toString()}`);
+          if (lr.ok) {
+            const ld = await lr.json().catch(() => ({}));
+            const hlsLinks = (Array.isArray(ld.links) ? ld.links : []).filter(l => l.isHls && (l.url || l.rawUrl));
+            for (const hl of hlsLinks.slice(0, 3)) {
+              const probeUrl = hl.url || hl.rawUrl;
+              try {
+                const pr = await fetch(probeUrl);
+                if (pr.ok) {
+                  const txt = await pr.text();
+                  if (txt.trimStart().startsWith('#EXTM3U')) {
+                    candidate = probeUrl;
+                    break;
+                  }
+                }
+              } catch (_) {}
+            }
           }
         } catch (_) {}
+        if (!candidate && cur.item.tmdbId) {
+          try {
+            const qs = new URLSearchParams({
+              type: cur.item.type || 'movie',
+              tmdbId: String(cur.item.tmdbId),
+              season: String(cur.season || 1),
+              episode: String(cur.episode || 1),
+              srv: 'Nova'
+            });
+            const r = await fetch(`/api/vod-hls?${qs.toString()}`);
+            if (r.ok) {
+              const txt = await r.text();
+              if (txt.includes('#EXTM3U')) candidate = `/api/vod-hls?${qs.toString()}`;
+            }
+          } catch (_) {}
+        }
       }
+
       if (!candidate) return '';
       if (candidate.startsWith('/')) {
         try {
@@ -1096,9 +1152,35 @@
         return false;
       }
 
-      const hlsUrl = await resolveCastableHlsUrl(cur);
+      const castBtn = document.getElementById('chromecastModalBtn');
+      const prevBtnText = castBtn ? castBtn.textContent : '';
+      if (castBtn) {
+        castBtn.disabled = true;
+        castBtn.textContent = 'Resolving...';
+      }
+      let hlsUrl = '';
+      try {
+        hlsUrl = await resolveCastableHlsUrl(cur);
+      } finally {
+        if (castBtn) {
+          castBtn.disabled = false;
+          castBtn.textContent = prevBtnText || (activeCastDeviceName ? 'Cast Again' : 'Choose TV');
+        }
+      }
+
       if (!hlsUrl) {
-        showToast('This source is embed-only — use a Fubustreams TV below to mirror it', 3500);
+        // Embed-only fallback: if a Fubustreams TV is already paired or discovered, mirror directly to it
+        if (state.tvRemoteTargetCode) {
+          castCurrentStreamToTv(true);
+          return true;
+        }
+        if (Array.isArray(discoveredTvDevices) && discoveredTvDevices.length > 0) {
+          const dev = discoveredTvDevices[0];
+          await quickCastToDiscoveredTv(dev.code, dev.roomToken || '');
+          return true;
+        }
+        toggleTvCastModal(true, 'remote');
+        showToast('Embed-only source: pair a Fubustreams TV below (or use browser Cast tab)', 4200);
         return false;
       }
 
@@ -1281,7 +1363,7 @@
                   <div class="text-xs font-semibold text-[#ededed]">Wi-Fi TVs (Chromecast / Google TV / AirPlay)</div>
                   <div class="text-[11px] text-[#85858b]">Stream directly to any Cast-enabled TV on your network</div>
                 </div>
-                <button onclick="castCurrentStreamToChromecast()" class="px-3.5 h-8 rounded-lg btn-primary text-xs font-semibold whitespace-nowrap shrink-0">
+                <button id="chromecastModalBtn" onclick="castCurrentStreamToChromecast()" class="px-3.5 h-8 rounded-lg btn-primary text-xs font-semibold whitespace-nowrap shrink-0">
                   ${activeCastDeviceName ? 'Cast Again' : 'Choose TV'}
                 </button>
               </div>
