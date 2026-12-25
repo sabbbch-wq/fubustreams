@@ -8456,40 +8456,44 @@
     }
 
     let _snowballRaf = null;
-    function triggerSeasonalTransition() {
-      if (localStorage.getItem('fubu_seasonal_decor') === '0') return;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const ov = document.getElementById('seasonalSnowballOverlay');
-      const canvas = document.getElementById('seasonalSnowballCanvas');
-      if (!ov || !canvas) return;
+    let _snowballLastFire = 0;
+    let _snowballCache = null;
 
-      if (_snowballRaf) cancelAnimationFrame(_snowballRaf);
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      // Pre-render a soft radial-gradient snow puff sprite so letters look like fluffy powder, not pixels
+    function getSnowballAssets(W, H) {
+      if (_snowballCache && _snowballCache.W === W && _snowballCache.H === H) {
+        return _snowballCache;
+      }
+      // 1. Pre-render soft radial-gradient snow puff sprite (zero shadowBlur overhead)
       const puff = document.createElement('canvas');
-      puff.width = 24;
-      puff.height = 24;
+      puff.width = 28;
+      puff.height = 28;
       const pctx = puff.getContext('2d');
-      const grad = pctx.createRadialGradient(12, 12, 0.5, 12, 12, 12);
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-      grad.addColorStop(0.45, 'rgba(232, 244, 255, 0.65)');
+      const grad = pctx.createRadialGradient(14, 14, 1, 14, 14, 14);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+      grad.addColorStop(0.4, 'rgba(232, 244, 255, 0.72)');
       grad.addColorStop(1, 'rgba(219, 234, 254, 0)');
       pctx.fillStyle = grad;
-      pctx.fillRect(0, 0, 24, 24);
+      pctx.fillRect(0, 0, 28, 28);
 
-      // Sample organic, jittered snow-puff coordinates that spell "Fubustreams"
+      // 2. Pre-render glowing snowball projectile sprite
+      const ball = document.createElement('canvas');
+      ball.width = 80;
+      ball.height = 80;
+      const bctx = ball.getContext('2d');
+      const bgrad = bctx.createRadialGradient(40, 40, 4, 40, 40, 40);
+      bgrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      bgrad.addColorStop(0.48, 'rgba(240, 249, 255, 0.95)');
+      bgrad.addColorStop(0.72, 'rgba(186, 230, 253, 0.35)');
+      bgrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      bctx.fillStyle = bgrad;
+      bctx.fillRect(0, 0, 80, 80);
+
+      // 3. Pre-sample organic snow-puff targets for "Fubustreams" (capped ~320 puffs for 60fps)
       const off = document.createElement('canvas');
-      const fontSize = Math.max(40, Math.min(88, Math.floor(W * 0.088)));
+      const fontSize = Math.max(42, Math.min(88, Math.floor(W * 0.088)));
       off.width = Math.min(W, Math.ceil(fontSize * 8.4));
       off.height = Math.ceil(fontSize * 1.8);
       const octx = off.getContext('2d');
-      octx.clearRect(0, 0, off.width, off.height);
       octx.font = `800 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
       octx.textAlign = 'center';
       octx.textBaseline = 'middle';
@@ -8497,7 +8501,7 @@
       octx.fillText('Fubustreams', off.width / 2, off.height / 2);
 
       const img = octx.getImageData(0, 0, off.width, off.height).data;
-      const step = fontSize >= 64 ? 4 : 3;
+      const step = fontSize >= 64 ? 5 : 4;
       const offsetX = (W - off.width) / 2;
       const offsetY = (H - off.height) / 2;
       const cx = W / 2;
@@ -8505,9 +8509,9 @@
       const particles = [];
       for (let y = 0; y < off.height; y += step) {
         for (let x = 0; x < off.width; x += step) {
-          if (img[(y * off.width + x) * 4 + 3] > 128 && Math.random() < 0.82) {
-            const tx = offsetX + x + (Math.random() - 0.5) * 4.4;
-            const ty = offsetY + y + (Math.random() - 0.5) * 4.4;
+          if (img[(y * off.width + x) * 4 + 3] > 128) {
+            const tx = offsetX + x + (Math.random() - 0.5) * 4.5;
+            const ty = offsetY + y + (Math.random() - 0.5) * 4.5;
             const angle = Math.random() * Math.PI * 2;
             const burstR = Math.random() * 34;
             particles.push({
@@ -8515,100 +8519,106 @@
               sy: cy + Math.sin(angle) * burstR,
               tx,
               ty,
-              size: 5 + Math.random() * 7.5,
-              baseAlpha: 0.42 + Math.random() * 0.52,
-              sparkle: Math.random() < 0.09,
-              driftX: (Math.random() - 0.5) * 26,
-              driftY: 26 + Math.random() * 44
+              size: 7 + Math.random() * 7.5,
+              baseAlpha: 0.48 + Math.random() * 0.48,
+              driftX: (Math.random() - 0.5) * 28,
+              driftY: 28 + Math.random() * 44
             });
           }
         }
       }
+      _snowballCache = { W, H, puff, ball, particles };
+      return _snowballCache;
+    }
+
+    function triggerSeasonalTransition() {
+      if (localStorage.getItem('fubu_seasonal_decor') === '0') return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const nowMs = performance.now();
+      if (_snowballRaf || (nowMs - _snowballLastFire < 1400)) return;
+      _snowballLastFire = nowMs;
+
+      const ov = document.getElementById('seasonalSnowballOverlay');
+      const canvas = document.getElementById('seasonalSnowballCanvas');
+      if (!ov || !canvas) return;
+
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const { puff, ball, particles } = getSnowballAssets(W, H);
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
       ov.classList.remove('hidden');
       ov.classList.add('is-firing');
 
       const startX = W * 0.86;
       const startY = H * 0.88;
+      const cx = W / 2;
+      const cy = H / 2;
       const FLIGHT_MS = 680;
       const FORM_MS = 620;
       const HOLD_MS = 520;
-      const FADE_MS = 680;
+      const FADE_MS = 720;
       const TOTAL_MS = FLIGHT_MS + FORM_MS + HOLD_MS + FADE_MS;
-      const t0 = performance.now();
 
-      const frame = (now) => {
-        const elapsed = now - t0;
-        ctx.clearRect(0, 0, W, H);
-
-        if (elapsed < FLIGHT_MS) {
-          const p = elapsed / FLIGHT_MS;
-          const ease = 1 - Math.pow(1 - p, 2.2);
-          const bx = startX + (cx - startX) * ease;
-          const arcLift = Math.sin(p * Math.PI) * Math.min(130, H * 0.18);
-          const by = startY + (cy - startY) * ease - arcLift;
-          const br = 14 + 12 * Math.sin(p * Math.PI * 0.65);
-
-          // Snowball trail
-          for (let i = 1; i <= 5; i++) {
-            const tp = Math.max(0, p - i * 0.045);
-            const te = 1 - Math.pow(1 - tp, 2.2);
-            const tx = startX + (cx - startX) * te;
-            const ty = startY + (cy - startY) * te - Math.sin(tp * Math.PI) * Math.min(130, H * 0.18);
-            ctx.beginPath();
-            ctx.arc(tx, ty, br * (0.65 - i * 0.09), 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(255,255,255,${0.26 - i * 0.04})`;
-            ctx.fill();
-          }
-
-          ctx.save();
-          ctx.shadowColor = 'rgba(186, 230, 253, 0.95)';
-          ctx.shadowBlur = 24;
-          ctx.beginPath();
-          ctx.arc(bx, by, br, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffffff';
-          ctx.fill();
-          ctx.restore();
-        } else if (elapsed < TOTAL_MS) {
-          const post = elapsed - FLIGHT_MS;
-          const formP = Math.min(1, post / FORM_MS);
-          const easeForm = 1 - Math.pow(1 - formP, 3);
-          const fadeStart = FORM_MS + HOLD_MS;
-          const fadeP = post > fadeStart ? Math.min(1, (post - fadeStart) / FADE_MS) : 0;
-          const alpha = Math.max(0, 1 - fadeP * fadeP);
-
-          ctx.save();
-          for (let i = 0; i < particles.length; i++) {
-            const pt = particles[i];
-            const px = pt.sx + (pt.tx - pt.sx) * easeForm + pt.driftX * fadeP;
-            const py = pt.sy + (pt.ty - pt.sy) * easeForm + pt.driftY * fadeP;
-            const half = pt.size * 0.5;
-            ctx.globalAlpha = Math.max(0, Math.min(1, alpha * pt.baseAlpha));
-            ctx.drawImage(puff, px - half, py - half, pt.size, pt.size);
-            if (pt.sparkle && alpha > 0.25) {
-              ctx.globalAlpha = alpha * 0.9;
-              ctx.strokeStyle = '#ffffff';
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.moveTo(px - 2.5, py); ctx.lineTo(px + 2.5, py);
-              ctx.moveTo(px, py - 2.5); ctx.lineTo(px, py + 2.5);
-              ctx.stroke();
-            }
-          }
-          ctx.restore();
-        }
-
-        if (elapsed < TOTAL_MS) {
-          _snowballRaf = requestAnimationFrame(frame);
-        } else {
+      // Defer 1 frame so renderView() DOM swap settles before the 60fps loop starts
+      requestAnimationFrame(() => {
+        const t0 = performance.now();
+        const frame = (now) => {
+          const elapsed = now - t0;
           ctx.clearRect(0, 0, W, H);
-          ov.classList.remove('is-firing');
-          ov.classList.add('hidden');
-          _snowballRaf = null;
-        }
-      };
 
-      _snowballRaf = requestAnimationFrame(frame);
+          if (elapsed < FLIGHT_MS) {
+            const p = elapsed / FLIGHT_MS;
+            const ease = 1 - Math.pow(1 - p, 2.2);
+            const arcLift = Math.sin(p * Math.PI) * Math.min(130, H * 0.18);
+            const bx = startX + (cx - startX) * ease;
+            const by = startY + (cy - startY) * ease - arcLift;
+            const bs = 44 + 28 * Math.sin(p * Math.PI * 0.65);
+
+            for (let i = 1; i <= 4; i++) {
+              const tp = Math.max(0, p - i * 0.05);
+              const te = 1 - Math.pow(1 - tp, 2.2);
+              const tx = startX + (cx - startX) * te;
+              const ty = startY + (cy - startY) * te - Math.sin(tp * Math.PI) * Math.min(130, H * 0.18);
+              const ts = bs * (0.72 - i * 0.1);
+              ctx.globalAlpha = 0.32 - i * 0.06;
+              ctx.drawImage(ball, tx - ts / 2, ty - ts / 2, ts, ts);
+            }
+            ctx.globalAlpha = 1;
+            ctx.drawImage(ball, bx - bs / 2, by - bs / 2, bs, bs);
+          } else if (elapsed < TOTAL_MS) {
+            const post = elapsed - FLIGHT_MS;
+            const formP = Math.min(1, post / FORM_MS);
+            const easeForm = 1 - Math.pow(1 - formP, 3);
+            const fadeStart = FORM_MS + HOLD_MS;
+            const fadeP = post > fadeStart ? Math.min(1, (post - fadeStart) / FADE_MS) : 0;
+            const alpha = Math.max(0, 1 - fadeP * fadeP);
+
+            for (let i = 0; i < particles.length; i++) {
+              const pt = particles[i];
+              const px = pt.sx + (pt.tx - pt.sx) * easeForm + pt.driftX * fadeP;
+              const py = pt.sy + (pt.ty - pt.sy) * easeForm + pt.driftY * fadeP;
+              const half = pt.size * 0.5;
+              ctx.globalAlpha = alpha * pt.baseAlpha;
+              ctx.drawImage(puff, px - half, py - half, pt.size, pt.size);
+            }
+            ctx.globalAlpha = 1;
+          }
+
+          if (elapsed < TOTAL_MS) {
+            _snowballRaf = requestAnimationFrame(frame);
+          } else {
+            ctx.clearRect(0, 0, W, H);
+            ov.classList.remove('is-firing');
+            ov.classList.add('hidden');
+            _snowballRaf = null;
+          }
+        };
+        _snowballRaf = requestAnimationFrame(frame);
+      });
     }
 
     // Seasonal Decor Engine (Christmas Snow + String Lights + Santa Hat + Snowball Transition; Easter; Halloween; Summer)
@@ -8683,15 +8693,17 @@
         ? ['rgba(251,146,60,', 'rgba(237,237,237,']
         : ['rgba(253,224,71,', 'rgba(147,197,253,'];
 
-      let lastTs = 0;
+      let lastTs = performance.now();
       const tick = (ts) => {
-        if (!document.hidden && ts - lastTs >= 28) {
-          lastTs = ts;
+        const dt = Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000));
+        lastTs = ts;
+        if (!document.hidden) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const stepScale = dt * 60;
           for (let i = 0; i < flakes.length; i++) {
             const f = flakes[i];
-            f.y += f.vy;
-            f.x += f.vx + Math.sin(ts * 0.0009 + i) * 0.22;
+            f.y += f.vy * stepScale;
+            f.x += (f.vx + Math.sin(ts * 0.0009 + i) * 0.22) * stepScale;
             if (f.y > canvas.height + 8) { f.y = -8; f.x = Math.random() * canvas.width; }
             if (f.x > canvas.width + 8) f.x = -8;
             if (f.x < -8) f.x = canvas.width + 8;
@@ -8704,6 +8716,7 @@
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
+      setTimeout(() => { try { getSnowballAssets(window.innerWidth, window.innerHeight); } catch (_) {} }, 500);
     }
 
     init();
