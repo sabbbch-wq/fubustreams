@@ -1180,7 +1180,9 @@
             const matchedCh = state.channels.find(c => (c.name || '').toLowerCase() === netNorm)
               || state.channels.find(c => (c.name || '').toLowerCase().startsWith(netNorm + ' '))
               || state.channels.find(c => netNorm.startsWith((c.name || '').toLowerCase()) && (c.name || '').length >= 3);
-            const chHls = (matchedCh?.links || []).filter(l => l.isHls && (l.url || l.rawUrl));
+            const chHls = (matchedCh?.links || [])
+              .filter(l => l.isHls && (l.url || l.rawUrl))
+              .sort((a, b) => ((b.url || '').startsWith('/api/clean-hls') ? 1 : 0) - ((a.url || '').startsWith('/api/clean-hls') ? 1 : 0));
             for (const hl of chHls) {
               const u = hl.url || hl.rawUrl;
               if (u.startsWith('/api/clean-hls') || /\.m3u8/i.test(u)) {
