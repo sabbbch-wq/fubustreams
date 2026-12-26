@@ -8709,12 +8709,14 @@
               return;
             }
             const ae = document.activeElement;
-            if (k === 'ArrowDown' && (!ae || ae === document.body || ae.id === 'tvPlayOverlay' || ae.id === 'clickShieldOverlay')) {
+            const inOsd = Boolean(ae && ae.closest?.('#tvOsdBar'));
+            const inDrawer = Boolean(ae && (ae.closest?.('#playerSideCol') || ae.closest?.('#playerMorePopover')));
+            if (k === 'ArrowDown' && !inOsd && !inDrawer) {
               swallow();
               document.getElementById('tvOsdPlayBtn')?.focus({ preventScroll: true });
               return;
             }
-            if (ae && ae.closest?.('#tvOsdBar')) {
+            if (inOsd) {
               const osdBtns = [...document.querySelectorAll('#tvOsdBar button')].filter(b => b.offsetParent !== null);
               const idx = osdBtns.indexOf(ae);
               if (k === 'ArrowLeft' && idx > 0) { swallow(); osdBtns[idx - 1]?.focus({ preventScroll: true }); return; }
