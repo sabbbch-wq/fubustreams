@@ -5413,7 +5413,7 @@ app.get('/api/vod-links', async (req, res) => {
       ])];
 
   // Probe candidate embed sources so dead/404/empty sources are hidden from the user
-  const DEAD_EMBED_RE = /(?:video\s+not\s+found|media\s+unavailable|404\s+not\s+found|this\s+file\s+no\s+longer\s+exists|content\s+has\s+been\s+removed|no\s+sources?\s+found|sorry,\s+we\s+couldn'?t\s+find)/i;
+  const DEAD_EMBED_RE = /(?:video\s+(?:not\s+found|is\s+unavailable)|media\s+(?:unavailable|not\s+found)|404\s+not\s+found|this\s+file\s+(?:no\s+longer\s+exists|was\s+deleted)|content\s+has\s+been\s+removed|no\s+sources?\s+found|we\s+are\s+unable\s+to\s+find|sorry,\s+we\s+couldn'?t\s+find)/i;
   const probeResults = await Promise.all(candidateLinks.map(async (link) => {
     if (link.isHls) return { link, status: 'verified' };
     try {
@@ -5442,7 +5442,7 @@ app.get('/api/vod-links', async (req, res) => {
   const verifiedLinks = probeResults.filter(x => x.status === 'verified').map(x => x.link);
   const fallbackLinks = probeResults.filter(x => x.status === 'unknown').map(x => x.link);
   const links = verifiedLinks.length
-    ? [...verifiedLinks, ...fallbackLinks.slice(0, Math.max(0, 3 - verifiedLinks.length))]
+    ? verifiedLinks
     : (fallbackLinks.length ? fallbackLinks : candidateLinks.slice(0, 2));
 
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
@@ -6362,8 +6362,29 @@ app.get('/api/cast-hls/:token/seg/:segFile', async (req, res) => {
     }
     if (!up.ok && up.status !== 206) {
       try { await up.body?.cancel(); } catch (_) {}
-      // On Oracle VM, fall back to /usr/bin/curl when CDNs reject Node undici TLS fingerprint with 403
+      // On Oracle VM, fall back to Chromium's HTTP/2 TLS context (then /usr/bin/curl) when CDNs return 403 to Node undici
       if (up.status === 403 && !IS_CF_WORKER && !isBlockedPrivateHost(new URL(segUrl).hostname)) {
+        try {
+          const ctx = await getSharedSniffContext();
+          if (ctx) {
+            const pwHdrs = {};
+            if (hdrs.Referer) pwHdrs.Referer = hdrs.Referer;
+            if (hdrs.Cookie) pwHdrs.Cookie = hdrs.Cookie;
+            const pr = await ctx.request.get(segUrl, { headers: pwHdrs, timeout: 12000 });
+            if (pr.ok()) {
+              const bodyBuf = await pr.body();
+              if (bodyBuf && bodyBuf.length > 512 && bodyBuf[0] !== 0x3c) {
+                const ct = /\.m4s$/i.test(String(req.params.segFile)) ? 'video/iso.segment' : 'video/mp2t';
+                res.status(200);
+                res.setHeader('Content-Type', ct);
+                res.setHeader('Content-Length', String(bodyBuf.length));
+                res.setHeader('Accept-Ranges', 'bytes');
+                setApiCacheControl(res, 'public, max-age=60, s-maxage=60', 30);
+                return res.send(bodyBuf);
+              }
+            }
+          }
+        } catch (_) {}
         const { execFile } = require('child_process');
         const tryCurl = (withRef) => new Promise((resolve) => {
           const args = ['-sS', '-L', '--max-time', '12', '-A', extractors.DEFAULT_UA];
@@ -6446,6 +6467,37 @@ app.post('/api/cast/sign-url', async (req, res) => {
 
 const sniffedHlsCache = new LRUCache({ max: 120, ttl: 25 * 60 * 1000 });
 let sniffActivePromise = null;
+let sharedSniffBrowser = null;
+let sharedSniffContext = null;
+let sharedSniffIdleTimer = null;
+
+function bumpSniffIdleTimer() {
+  clearTimeout(sharedSniffIdleTimer);
+  sharedSniffIdleTimer = setTimeout(async () => {
+    const b = sharedSniffBrowser;
+    sharedSniffBrowser = null;
+    sharedSniffContext = null;
+    if (b) await b.close().catch(() => {});
+  }, 3 * 60 * 1000);
+}
+
+async function getSharedSniffContext() {
+  if (IS_CF_WORKER) return null;
+  bumpSniffIdleTimer();
+  if (sharedSniffContext && sharedSniffBrowser?.isConnected?.()) return sharedSniffContext;
+  let pw = null;
+  try {
+    if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = '/opt/ms-playwright';
+    pw = require('playwright');
+  } catch (_) { return null; }
+  sharedSniffBrowser = await pw.chromium.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--mute-audio', '--no-zygote']
+  });
+  sharedSniffContext = await sharedSniffBrowser.newContext({ userAgent: extractors.DEFAULT_UA });
+  bumpSniffIdleTimer();
+  return sharedSniffContext;
+}
 
 async function sniffStreamWithBrowser(targetUrl) {
   if (IS_CF_WORKER || !/^https?:\/\//i.test(targetUrl)) return null;
@@ -6458,20 +6510,11 @@ async function sniffStreamWithBrowser(targetUrl) {
   if (cached) return cached;
 
   const runSniff = async () => {
-    let pw = null;
+    let page = null;
     try {
-      if (!process.env.PLAYWRIGHT_BROWSERS_PATH) process.env.PLAYWRIGHT_BROWSERS_PATH = '/opt/ms-playwright';
-      pw = require('playwright');
-    } catch (_) { return null; }
-
-    let browser = null;
-    try {
-      browser = await pw.chromium.launch({
-        headless: true,
-        args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--mute-audio', '--no-zygote']
-      });
-      const ctx = await browser.newContext({ userAgent: extractors.DEFAULT_UA });
-      const page = await ctx.newPage();
+      const ctx = await getSharedSniffContext();
+      if (!ctx) return null;
+      page = await ctx.newPage();
       await page.route('**/*', (route) => {
         const type = route.request().resourceType();
         const rUrl = route.request().url();
@@ -6528,13 +6571,14 @@ async function sniffStreamWithBrowser(targetUrl) {
           await page.mouse.click(640, 360).catch(() => {});
         }
       }
-      await ctx.close().catch(() => {});
+      await page.close().catch(() => {});
       if (hit) sniffedHlsCache.set(targetUrl, hit);
       return hit;
     } catch (_) {
       return null;
     } finally {
-      if (browser) await browser.close().catch(() => {});
+      if (page) await page.close().catch(() => {});
+      bumpSniffIdleTimer();
     }
   };
 

@@ -234,14 +234,21 @@
     #tvPlayOverlay:focus-visible span { outline: 4px solid #ededed; outline-offset: 4px; }
     body.leanback-mode #playerSection button,
     body.leanback-mode #playerSection select {
-      min-height: 40px;
-      padding-left: 0.75rem;
-      padding-right: 0.75rem;
-      font-size: 0.85rem;
+      min-height: 44px;
+      padding-left: 0.9rem;
+      padding-right: 0.9rem;
+      font-size: 0.925rem;
+      border-radius: 0.65rem;
+    }
+    body.leanback-mode #minimizePlayerBtn,
+    body.leanback-mode #theaterBtn,
+    body.leanback-mode #pipBtn,
+    body.leanback-mode #directOpenBtn {
+      display: none !important;
     }
     body.leanback-mode #serverLinksContainer button {
-      min-height: 46px;
-      font-size: 0.875rem;
+      min-height: 48px;
+      font-size: 0.9rem;
     }
 
     /* High-Craft Micro-Interactions (Dark Graphite) */
@@ -3410,10 +3417,12 @@
       const cx = cur.left + cur.width / 2;
       const cy = cur.top + cur.height / 2;
 
+      const activeInPlayer = !activeModal && active.closest('#playerSection');
       let best = null;
       let bestScore = Infinity;
       for (const el of focusables) {
         if (el === active) continue;
+        // When navigating horizontally inside the player bar/sources, don't jump out to the left rail if another player control is in that direction
         const r = el.getBoundingClientRect();
         const ex = r.left + r.width / 2;
         const ey = r.top + r.height / 2;
@@ -3427,7 +3436,8 @@
 
         const primary = (direction === 'ArrowLeft' || direction === 'ArrowRight') ? Math.abs(dx) : Math.abs(dy);
         const secondary = (direction === 'ArrowLeft' || direction === 'ArrowRight') ? Math.abs(dy) : Math.abs(dx);
-        const score = primary + secondary * 2.4;
+        let score = primary + secondary * 2.4;
+        if (activeInPlayer && el.closest('#tvLeftRail')) score += 2000;
         if (score < bestScore) {
           bestScore = score;
           best = el;
