@@ -5442,7 +5442,7 @@ app.get('/api/vod-links', async (req, res) => {
   const verifiedLinks = probeResults.filter(x => x.status === 'verified').map(x => x.link);
   const fallbackLinks = probeResults.filter(x => x.status === 'unknown').map(x => x.link);
   const links = verifiedLinks.length
-    ? verifiedLinks
+    ? [...verifiedLinks, ...fallbackLinks.slice(0, 2)]
     : (fallbackLinks.length ? fallbackLinks : candidateLinks.slice(0, 2));
 
   res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
