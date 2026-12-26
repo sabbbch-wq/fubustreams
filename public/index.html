@@ -195,11 +195,67 @@
       #directOpenBtn { min-height: 42px; padding-left: 0.8rem; padding-right: 0.8rem; }
       #mobileBottomNav { min-height: 60px; }
     }
-    body.leanback-mode #playerVideoCol,
-    body.leanback-mode #playerSideCol { grid-column: span 12 / span 12 !important; }
-    body.leanback-mode #playerMediaBox:not(:fullscreen) { max-height: 54vh; }
-    body.leanback-mode #playerMorePopover { top: auto !important; bottom: 3rem !important; max-height: 60vh; overflow-y: auto; }
-    body.leanback-mode #serverLinksContainer { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    body.leanback-mode #playerSection:not(.hidden) {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: #000;
+      border: none;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    body.leanback-mode #playerContainer { max-width: none !important; width: 100%; height: 100%; padding: 0 !important; margin: 0 !important; }
+    body.leanback-mode #playerGrid { display: block !important; width: 100%; height: 100%; position: relative; }
+    body.leanback-mode #playerVideoCol { width: 100%; height: 100%; position: relative; }
+    body.leanback-mode #playerMediaBox,
+    body.leanback-mode #playerMediaBox:not(:fullscreen) {
+      width: 100%;
+      height: 100vh !important;
+      max-height: none !important;
+      aspect-ratio: auto !important;
+      border: none !important;
+      border-radius: 0 !important;
+    }
+    body.leanback-mode #playerVideoCol > .mt-3:not(#tvOsdBar),
+    body.leanback-mode #playerEpgBar,
+    body.leanback-mode #subsPopover { display: none !important; }
+    body.leanback-mode #tvOsdBar {
+      display: flex !important;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 90;
+      padding: 2.5rem 3rem 1.75rem;
+      background: linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.72) 60%, rgba(0,0,0,0) 100%);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    body.leanback-mode #playerSection.tv-osd-hidden #tvOsdBar {
+      opacity: 0;
+      transform: translateY(18px);
+      pointer-events: none;
+    }
+    body.leanback-mode #playerSideCol {
+      display: none !important;
+    }
+    body.leanback-mode #playerSection.tv-sources-open #playerSideCol {
+      display: flex !important;
+      position: fixed;
+      left: 3rem;
+      right: 3rem;
+      bottom: 6.25rem;
+      max-height: 62vh;
+      z-index: 95;
+      background: rgba(18, 18, 20, 0.96);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 1.25rem;
+      padding: 1.25rem;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.85);
+    }
+    body.leanback-mode #playerMorePopover { top: auto !important; bottom: 6.5rem !important; right: 3rem !important; max-height: 60vh; overflow-y: auto; }
+    body.leanback-mode #serverLinksContainer { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 0.65rem !important; }
     #tvLeftRail {
       position: fixed; top: 0; left: 0; bottom: 0; width: 14.25rem; z-index: 45;
       background: rgba(15, 15, 16, 0.96);
@@ -824,6 +880,23 @@
               <button type="button" onclick="toggleSubtitlesPopover(false)" class="text-[#85858b] hover:text-[#ededed] text-[11px]">Close</button>
             </div>
             <div id="subsList" class="flex flex-wrap gap-1.5 text-[11px] text-[#85858b]">Loading subtitles…</div>
+          </div>
+          <!-- TV FULLSCREEN 5-BUTTON OSD (hidden on desktop/mobile) -->
+          <div id="tvOsdBar" class="hidden flex-col gap-3">
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span id="tvOsdBadge" class="px-2.5 py-0.5 rounded-md bg-white/15 text-[#ededed] font-mono text-xs shrink-0">Live</span>
+                <span id="tvOsdTitle" class="font-semibold text-[#ededed] text-lg truncate">Loading…</span>
+              </div>
+              <span id="tvOsdHint" class="text-xs text-[#a1a1a6] shrink-0">Back: Close · D-pad: Navigate</span>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+              <button id="tvOsdPlayBtn" type="button" onclick="togglePlayPause(); updateTvPlayOverlay(); tvWakeOsd();" class="px-5 h-12 rounded-xl bg-[#ededed] text-[#0f0f10] hover:bg-white font-semibold text-sm inline-flex items-center gap-2">Play / Pause</button>
+              <button id="tvOsdSourcesBtn" type="button" onclick="toggleTvSourcesDrawer()" class="px-5 h-12 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Sources</button>
+              <button id="tvOsdMouseBtn" type="button" onclick="window.toggleTvCursor && window.toggleTvCursor(); tvWakeOsd();" class="px-5 h-12 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Mouse</button>
+              <button id="tvOsdCastBtn" type="button" onclick="handleTvOsdCastOrNext()" class="px-5 h-12 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Cast</button>
+              <button id="tvOsdBackBtn" type="button" onclick="closePlayer()" class="px-5 h-12 rounded-xl bg-[#e5484d]/20 border border-[#e5484d]/40 hover:bg-[#e5484d] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Back</button>
+            </div>
           </div>
           <!-- LIVE EPG NOW / NEXT BAR INSIDE PLAYER -->
           <div id="playerEpgBar" class="hidden mt-3 p-3 rounded-xl bg-[#19191b] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-xs">
@@ -4856,11 +4929,15 @@
 
     function changePlayerSeason(s) { renderPlayerEpisodeList(Number(s)); }
 
+    const sessionFailedUrls = new Set();
     function renderServerPills() {
       const cur = state.currentStream;
       document.getElementById('serverLinksContainer').innerHTML = cur.links.map((link, i) => {
         const ms = link.health?.latencyMs;
-        const typeBadge = link.adFreeExtracted
+        const isFailed = Boolean(cur._failedIdxs?.has(i) || (link.url && sessionFailedUrls.has(link.url)) || (link.directUrl && sessionFailedUrls.has(link.directUrl)));
+        const typeBadge = isFailed
+          ? `<span class="source-type-badge ml-auto text-[10px] font-mono text-[#e5484d]/90 shrink-0">Unavailable</span>`
+          : link.adFreeExtracted
           ? `<span class="source-type-badge ml-auto text-[10px] px-1.5 py-0.5 rounded bg-[#4cc38a]/15 text-[#4cc38a] font-mono shrink-0">Ad-Free</span>`
           : link.isHls
           ? `<span class="source-type-badge ml-auto text-[11px] font-mono text-[#4cc38a] shrink-0">HLS</span>`
@@ -4869,12 +4946,12 @@
           : (link.isProxy || link.sourceType === 'scrubbed')
           ? `<span class="source-type-badge ml-auto text-[11px] font-mono text-[#85858b] shrink-0">Scrubbed</span>`
           : `<span class="source-type-badge ml-auto text-[11px] font-mono text-[#85858b] shrink-0">Embed</span>`;
-        const speedTag = ms ? `<span class="text-[11px] font-mono tabular-nums text-[#85858b] shrink-0">${ms}ms</span>` : '';
+        const speedTag = (!isFailed && ms) ? `<span class="text-[11px] font-mono tabular-nums text-[#85858b] shrink-0">${ms}ms</span>` : '';
         const isActive = i === cur.activeIdx;
         const langTag = (link.tag && link.tag !== 'Clean' && link.tag !== 'HD') ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] font-mono text-[10px] shrink-0">${escapeHtml(link.tag)}</span>` : '';
         return `
         <button onclick="loadServerIndex(${i})"
-          class="px-3 h-9 rounded-lg text-xs font-medium flex items-center gap-2 truncate border ${isActive ? 'nav-active border-[#4cc38a]/60' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]'}">
+          class="px-3 h-9 rounded-lg text-xs font-medium flex items-center gap-2 truncate border ${isFailed ? 'opacity-50 ' : ''}${isActive ? 'nav-active border-[#4cc38a]/60' : 'bg-[#141415] border-white/[0.06] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed]'}">
           <span class="w-4 text-center font-mono text-[11px] ${isActive ? 'text-[#4cc38a]' : 'text-[#85858b]'} shrink-0">${i + 1}</span>
           <span class="truncate">${escapeHtml(link.label || '')}</span>
           ${langTag}${typeBadge}${speedTag}
@@ -4965,12 +5042,23 @@
         loadServerIndex(idx, true);
         return;
       }
-      if (state.autoFailover && cur.links[idx + 1]) {
+      cur._failedIdxs = cur._failedIdxs || new Set();
+      cur._failedIdxs.add(idx);
+      if (failedLink?.url) sessionFailedUrls.add(failedLink.url);
+      if (failedLink?.directUrl) sessionFailedUrls.add(failedLink.directUrl);
+      let nextIdx = -1;
+      for (let j = idx + 1; j < cur.links.length; j++) {
+        const cand = cur.links[j];
+        const candFailed = cur._failedIdxs.has(j) || (cand.url && sessionFailedUrls.has(cand.url)) || (cand.directUrl && sessionFailedUrls.has(cand.directUrl));
+        if (!candFailed) { nextIdx = j; break; }
+      }
+      if (state.autoFailover && nextIdx !== -1) {
         cur.prevSourceIdx = typeof cur.lastWorkingIdx === 'number' ? cur.lastWorkingIdx : idx;
-        setStreamStatus(`${reason} — switched to #${idx + 2} (click Back to #${cur.prevSourceIdx + 1} anytime)`, false);
-        loadServerIndex(idx + 1);
+        setStreamStatus(`${reason} — switched to #${nextIdx + 1} (click Back to #${cur.prevSourceIdx + 1} anytime)`, false);
+        loadServerIndex(nextIdx);
       } else {
-        setStreamStatus(`${reason} — pick another source on the right`, false);
+        renderServerPills();
+        setStreamStatus(`${reason} — pick another source`, false);
       }
     }
 
@@ -5414,6 +5502,8 @@
       }
       state.currentStream = null;
       document.body.classList.remove('player-active');
+      const pSec = document.getElementById('playerSection');
+      if (pSec) { pSec.classList.remove('tv-sources-open', 'tv-osd-hidden'); }
       state.shieldTier = 'strict';
       state.strictSandbox = true;
       state.clickTrapLeft = 0;
@@ -8581,6 +8671,7 @@
 
         // Media & channel remote keys
         if (playerOpen && !typing) {
+          tvWakeOsd();
           const v = video && !video.classList.contains('hidden') ? video : null;
           if (k === 'MediaPlayPause') { swallow(); togglePlayPause(); updateTvPlayOverlay(); return; }
           if (k === 'MediaPlay') { swallow(); v?.play().catch(() => {}); return; }
@@ -8597,6 +8688,48 @@
             swallow();
             if (state.currentStream?.kind === 'live') prevChannel();
             return;
+          }
+          if (!tvCur.on) {
+            const pSec = document.getElementById('playerSection');
+            const pop = document.getElementById('playerMorePopover');
+            if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') {
+              swallow();
+              if (pSec?.classList.contains('tv-sources-open')) {
+                toggleTvSourcesDrawer(false);
+              } else if (pop && !pop.classList.contains('hidden')) {
+                pop.classList.add('hidden');
+                document.getElementById('tvOsdPlayBtn')?.focus({ preventScroll: true });
+              } else {
+                closePlayer();
+                setTimeout(() => {
+                  const backTarget = document.querySelector('#tvLeftRail button, #mainContent button, #mainContent [tabindex="0"]');
+                  backTarget?.focus({ preventScroll: true });
+                }, 40);
+              }
+              return;
+            }
+            const ae = document.activeElement;
+            if (k === 'ArrowDown' && (!ae || ae === document.body || ae.id === 'tvPlayOverlay' || ae.id === 'clickShieldOverlay')) {
+              swallow();
+              document.getElementById('tvOsdPlayBtn')?.focus({ preventScroll: true });
+              return;
+            }
+            if (ae && ae.closest?.('#tvOsdBar')) {
+              const osdBtns = [...document.querySelectorAll('#tvOsdBar button')].filter(b => b.offsetParent !== null);
+              const idx = osdBtns.indexOf(ae);
+              if (k === 'ArrowLeft' && idx > 0) { swallow(); osdBtns[idx - 1]?.focus({ preventScroll: true }); return; }
+              if (k === 'ArrowRight' && idx >= 0 && idx < osdBtns.length - 1) { swallow(); osdBtns[idx + 1]?.focus({ preventScroll: true }); return; }
+              if (k === 'ArrowUp') {
+                swallow();
+                if (pSec?.classList.contains('tv-sources-open')) {
+                  document.querySelector('#serverLinksContainer button')?.focus({ preventScroll: true });
+                } else {
+                  const ov = document.getElementById('tvPlayOverlay');
+                  if (ov && !ov.classList.contains('hidden')) ov.focus({ preventScroll: true });
+                }
+                return;
+              }
+            }
           }
         }
 
@@ -8630,6 +8763,58 @@
         }
       }, true);
 
+      // TV OSD & Slide-Up Source Picker helpers
+      let tvOsdTimer = null;
+      function tvWakeOsd() {
+        const sec = document.getElementById('playerSection');
+        if (!sec || sec.classList.contains('hidden')) return;
+        sec.classList.remove('tv-osd-hidden');
+        const titleEl = document.getElementById('playerTitle');
+        const badgeEl = document.getElementById('playerBadge');
+        const osdTitle = document.getElementById('tvOsdTitle');
+        const osdBadge = document.getElementById('tvOsdBadge');
+        const osdCast = document.getElementById('tvOsdCastBtn');
+        const nextEp = document.getElementById('nextEpBtn');
+        if (titleEl && osdTitle) osdTitle.textContent = titleEl.textContent || 'Stream';
+        if (badgeEl && osdBadge) osdBadge.textContent = badgeEl.textContent || 'Live';
+        if (osdCast) osdCast.textContent = (nextEp && !nextEp.classList.contains('hidden')) ? 'Next Ep' : 'Cast';
+        clearTimeout(tvOsdTimer);
+        if (!sec.classList.contains('tv-sources-open')) {
+          tvOsdTimer = setTimeout(() => {
+            const v = document.getElementById('hlsVideoPlayer');
+            const playing = v && !v.classList.contains('hidden') && !v.paused;
+            const ae = document.activeElement;
+            const osdFocused = ae && (ae.closest?.('#tvOsdBar') || ae.closest?.('#playerSideCol'));
+            if (playing && !osdFocused) sec.classList.add('tv-osd-hidden');
+          }, 5000);
+        }
+      }
+      window.tvWakeOsd = tvWakeOsd;
+      function toggleTvSourcesDrawer(force) {
+        const sec = document.getElementById('playerSection');
+        if (!sec) return;
+        const willOpen = typeof force === 'boolean' ? force : !sec.classList.contains('tv-sources-open');
+        sec.classList.toggle('tv-sources-open', willOpen);
+        tvWakeOsd();
+        if (willOpen) {
+          setTimeout(() => {
+            const activePill = document.querySelector('#serverLinksContainer button.btn-primary, #serverLinksContainer button');
+            activePill?.focus({ preventScroll: true });
+          }, 40);
+        } else {
+          setTimeout(() => document.getElementById('tvOsdSourcesBtn')?.focus({ preventScroll: true }), 40);
+        }
+      }
+      window.toggleTvSourcesDrawer = toggleTvSourcesDrawer;
+      window.handleTvOsdCastOrNext = function() {
+        const nextEp = document.getElementById('nextEpBtn');
+        if (nextEp && !nextEp.classList.contains('hidden')) {
+          playNextEpisode();
+        } else {
+          openTvCastModal();
+        }
+      };
+
       // Only focus player controls ONCE when opening the player; never hijack focus away from controls, options, or sources!
       let lastPlayerOpen = false;
       setInterval(() => {
@@ -8639,14 +8824,10 @@
         if (tvCur.on) return;
         const ae = document.activeElement;
         if (playerOpen && !lastPlayerOpen) {
-          document.getElementById('playerSection')?.scrollIntoView({ block: 'start' });
+          tvWakeOsd();
           const shield = document.getElementById('clickShieldOverlay');
           const shieldUp = shield && !shield.classList.contains('hidden');
-          const ov = document.getElementById('tvPlayOverlay');
-          const pp = document.getElementById('playPauseBtn');
-          const target = shieldUp
-            ? shield
-            : (ov && !ov.classList.contains('hidden') ? ov : (pp && !pp.classList.contains('hidden') ? pp : document.getElementById('tvSourcesJumpBtn') || document.getElementById('playerFullscreenBtn')));
+          const target = shieldUp ? shield : (document.getElementById('tvOsdPlayBtn') || document.getElementById('tvOsdSourcesBtn'));
           target?.focus({ preventScroll: true });
         } else if (!playerOpen && (ae === document.body || !ae) && state.view) {
           const first = document.querySelector('#tvLeftRail button, #mainContent button, #mainContent [tabindex="0"]');
