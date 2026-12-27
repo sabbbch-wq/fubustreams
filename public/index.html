@@ -2671,7 +2671,6 @@
             cw.postMessage(JSON.stringify({ method: willPlay ? 'play' : 'pause' }), '*');
             cw.postMessage(JSON.stringify({ event: 'command', func: willPlay ? 'playVideo' : 'pauseVideo' }), '*');
           }
-          iframe.focus({ preventScroll: true });
         } catch (_) {}
         if (osdBtn) osdBtn.textContent = willPlay ? 'Pause' : 'Play';
         if (state.leanbackMode && !cur?._embedPlayHinted) {
@@ -8785,6 +8784,7 @@
                 if (pSec?.classList.contains('tv-sources-open')) {
                   document.querySelector('#serverLinksContainer button')?.focus({ preventScroll: true });
                 } else {
+                  clearTimeout(tvOsdTimer);
                   pSec?.classList.add('tv-osd-hidden');
                   try { ae.blur(); } catch (_) {}
                   const ov = document.getElementById('tvPlayOverlay');
