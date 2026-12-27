@@ -81,7 +81,7 @@ for (const badHost of ['http://127.0.0.1/test.m3u8', 'http://0.0.0.0/test.m3u8',
 
 // Plain-HTTP ESPN HLS under HTTPS must bridge segments via /api/hls-proxy?mc=1 to avoid browser Mixed Content blocks
 // (Cloudflare Workers blocks outbound fetch to literal IPv4 addresses with HTTP 403 Error 1003)
-const espnMcRes = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('http://85.237.89.160:9590/usa-s/ESPN-2-HD/tracks-v1a1/mono.m3u8')}`, {
+const espnMcRes = await apiFetch(`${base}/api/hls-proxy?url=${encodeURIComponent('http://23.237.104.27:8080/USA_ESPN2/tracks-v1a1/mono.m3u8')}`, {
   headers: { 'X-Forwarded-Proto': 'https' }
 });
 const espnMcTxt = await espnMcRes.text();

@@ -899,8 +899,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['espn2 usa', 'espn2', 'espn 2'],
     m3uKeys: ['espn 2', 'espn2'],
     verifiedHls: [
-      { label: 'ESPN 2 HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-2-HD/index.m3u8', exactNetwork: true },
-      { label: 'ESPN 2 US 1080p (Backup HLS)', url: 'http://23.237.104.27:8080/USA_ESPN2/index.m3u8', exactNetwork: true }
+      { label: 'ESPN 2 US HD (Direct HLS)', url: 'http://23.237.104.27:8080/USA_ESPN2/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -988,7 +987,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['fox sports 1 usa', 'fox sports 1', 'fs1'],
     m3uKeys: ['fox sports 1', 'fs1'],
     verifiedHls: [
-      { label: 'FS1 US HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/FOX-SPORTS-1/index.m3u8', exactNetwork: true }
+      { label: 'FS1 US 1080p (Direct HLS)', url: 'http://23.237.104.27:8080/USA_FS1/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -1228,10 +1227,7 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPNU', color: '#991b1b', accent: '#ef4444',
     aliases: ['espnu usa', 'espnu', 'espn u'],
     m3uKeys: ['espnu', 'espn u'],
-    verifiedHls: [
-      { label: 'ESPNU HD (Direct HLS)', url: 'http://85.237.89.160:9590/usa-s/ESPN-U-HD/index.m3u8', exactNetwork: true },
-      { label: 'ESPNU 720p (Backup HLS)', url: 'http://edge02.cdn.omxx.net/live/en/us/unit/espnu/index.m3u8', exactNetwork: true }
-    ]
+    verifiedHls: []
   },
   {
     id: '288', slug: 'espnews', name: 'ESPN News', category: 'Sports',
@@ -1474,7 +1470,7 @@ const VERIFIED_CHANNELS = [
   {
     id: '327', slug: 'msnbc', name: 'MSNBC', category: 'News',
     badge: 'MSNBC', color: '#1e3a8a', accent: '#06b6d4',
-    aliases: ['msnbc', 'msnbc usa'],
+    aliases: ['msnbc', 'msnbc usa', 'ms now'],
     m3uKeys: ['msnbc'],
     verifiedHls: []
   },
@@ -1721,8 +1717,8 @@ const VERIFIED_CHANNELS = [
   { id: '425', slug: 'beinsports', name: 'beIN Sports USA', category: 'Sports', badge: 'BEIN USA', color: '#4c1d95', accent: '#a855f7', aliases: ['bein sports usa', 'bein sports'], m3uKeys: ['bein sports usa'], verifiedHls: [] },
   { id: '385', slug: 'secnetwork', name: 'SEC Network', category: 'Sports', badge: 'SEC', color: '#1e3a8a', accent: '#f59e0b', aliases: ['sec network usa', 'sec network'], m3uKeys: ['sec network'], verifiedHls: [] },
   { id: '664', slug: 'accnetwork', name: 'ACC Network', category: 'Sports', badge: 'ACCN', color: '#1d4ed8', accent: '#38bdf8', aliases: ['acc network usa', 'acc network'], m3uKeys: ['acc network'], verifiedHls: [] },
-  { id: '397', slug: 'btn', name: 'Big Ten Network', category: 'Sports', badge: 'BTN', color: '#0369a1', accent: '#38bdf8', aliases: ['big ten network', 'btn usa'], m3uKeys: ['big ten network', 'btn'], verifiedHls: [] },
-  { id: '759', slug: 'sny', name: 'SNY', category: 'Sports', badge: 'SNY', color: '#1e40af', accent: '#f97316', aliases: ['sportsnet new york', 'sny'], m3uKeys: ['sny'], verifiedHls: [] },
+  { id: '397', slug: 'btn', name: 'Big Ten Network', category: 'Sports', badge: 'BTN', color: '#0369a1', accent: '#38bdf8', aliases: ['big ten network', 'big ten network (btn usa)', 'btn usa'], m3uKeys: ['big ten network', 'btn'], verifiedHls: [] },
+  { id: '759', slug: 'sny', name: 'SNY', category: 'Sports', badge: 'SNY', color: '#1e40af', accent: '#f97316', aliases: ['sportsnet new york', 'sportsnet new york (sny)', 'sny'], m3uKeys: ['sny'], verifiedHls: [] },
   { id: '31', slug: 'tntsports1', name: 'TNT Sports 1 UK', category: 'Sports', badge: 'TNT 1 UK', color: '#991b1b', accent: '#f43f5e', aliases: ['tnt sports 1 uk', 'tnt sports 1'], m3uKeys: ['tnt sports 1'], verifiedHls: [] },
   { id: '32', slug: 'tntsports2', name: 'TNT Sports 2 UK', category: 'Sports', badge: 'TNT 2 UK', color: '#7f1d1d', accent: '#fb7185', aliases: ['tnt sports 2 uk', 'tnt sports 2'], m3uKeys: ['tnt sports 2'], verifiedHls: [] },
   { id: '230', slug: 'dazn1', name: 'DAZN 1', category: 'Sports', badge: 'DAZN 1', color: '#18181b', accent: '#facc15', aliases: ['dazn 1 uk', 'dazn 1'], m3uKeys: ['dazn 1'], verifiedHls: [] },
@@ -1741,13 +1737,13 @@ const VERIFIED_CHANNELS = [
   { id: '273', slug: 'canalplusf1', name: 'Canal+ F1', category: 'Quebec', badge: 'CANAL+ F1', color: '#111827', accent: '#ef4444', aliases: ['canal+ formula 1', 'canal+ f1'], m3uKeys: ['canal+'], verifiedHls: [] },
   // Expanded Movies & Drama (10)
   { id: '791', slug: 'mgmplus', name: 'MGM+', category: 'Movies & Drama', badge: 'MGM+', color: '#78350f', accent: '#f59e0b', aliases: ['mgm+ usa / epix', 'mgm+', 'epix'], m3uKeys: ['mgm+', 'epix'], verifiedHls: [] },
-  { id: '792', slug: 'showtime2', name: 'Showtime 2', category: 'Movies & Drama', badge: 'SHO 2', color: '#991b1b', accent: '#ef4444', aliases: ['showtime 2 usa', 'showtime 2'], m3uKeys: ['showtime 2'], verifiedHls: [] },
+  { id: '792', slug: 'showtime2', name: 'Showtime 2', category: 'Movies & Drama', badge: 'SHO 2', color: '#991b1b', accent: '#ef4444', aliases: ['showtime 2 usa', 'showtime 2 usa (sho2) usa', 'showtime 2'], m3uKeys: ['showtime 2'], verifiedHls: [] },
   { id: '970', slug: 'starzcinema', name: 'Starz Cinema', category: 'Movies & Drama', badge: 'STARZ CIN', color: '#0f172a', accent: '#38bdf8', aliases: ['starz cinema'], m3uKeys: ['starz cinema'], verifiedHls: [] },
   { id: '971', slug: 'starzcomedy', name: 'Starz Comedy', category: 'Movies & Drama', badge: 'STARZ COM', color: '#1e1b4b', accent: '#a855f7', aliases: ['starz comedy'], m3uKeys: ['starz comedy'], verifiedHls: [] },
   { id: '656', slug: 'ifc', name: 'IFC', category: 'Movies & Drama', badge: 'IFC', color: '#18181b', accent: '#10b981', aliases: ['ifc tv usa', 'ifc'], m3uKeys: ['ifc'], verifiedHls: [] },
   { id: '658', slug: 'sundance', name: 'Sundance TV', category: 'Movies & Drama', badge: 'SUNDANCE', color: '#1f2937', accent: '#f59e0b', aliases: ['sundance tv', 'sundancetv'], m3uKeys: ['sundance'], verifiedHls: [] },
   { id: '389', slug: 'lmn', name: 'LMN (Lifetime Movies)', category: 'Movies & Drama', badge: 'LMN', color: '#831843', accent: '#f472b6', aliases: ['lifetime movies network', 'lmn'], m3uKeys: ['lmn', 'lifetime movies'], verifiedHls: [] },
-  { id: '296', slug: 'hallmarkmovies', name: 'Hallmark Mystery', category: 'Movies & Drama', badge: 'HMM', color: '#312e81', accent: '#818cf8', aliases: ['hallmark movies & mystery', 'hallmark mystery'], m3uKeys: ['hallmark movies'], verifiedHls: [] },
+  { id: '296', slug: 'hallmarkmovies', name: 'Hallmark Mystery', category: 'Movies & Drama', badge: 'HMM', color: '#312e81', accent: '#818cf8', aliases: ['hallmark movies & mystery', 'hallmark movies & mysterie', 'hallmark mystery'], m3uKeys: ['hallmark movies'], verifiedHls: [] },
   { id: '293', slug: 'reelz', name: 'Reelz', category: 'Movies & Drama', badge: 'REELZ', color: '#7f1d1d', accent: '#f87171', aliases: ['reelz channel', 'reelz'], m3uKeys: ['reelz'], verifiedHls: [] },
   { id: '662', slug: 'metv', name: 'MeTV', category: 'Movies & Drama', badge: 'METV', color: '#9a3412', accent: '#fb923c', aliases: ['metv usa', 'metv'], m3uKeys: ['metv'], verifiedHls: [] },
   // Expanded News & Weather (6)
@@ -3290,7 +3286,7 @@ function isNonEnglishRegion(rawTitle) {
 }
 
 function isBadCommunityStreamUrl(streamUrl = '') {
-  return /\/slate\/|zhongying|kanal_|calabasas|186\.33\.57\.100|31\.148\.5\.241|103\.255\.250\.188|212\.5\.144\.156|stream\.mcquack\.net|aynascope\.net|stream\.cammonitorplus\.net|109\.104\.153\.220|45\.153\.24\.78|168\.228\.44\.241|cache0\.wonvt\.st|cbsnews\.akamaized\.net\/hls\/live\/2020607|85\.237\.89\.160:9590\/usa-s\/ESPN-HD|23\.237\.104\.106:8080\/USA_(?:YES_NETWORK|BOOMERANG|FOOD_NETWORK|COOKING|SYFY|PARAMOUNT_NETWORK|ANIMAL_PLANET|MTV|MTV_LIVE|CMT)|23\.237\.104\.27:8080\/USA_(?:COMEDY_CENTRAL|DISCOVERY|ESPN1)/i.test(streamUrl);
+  return /\/slate\/|zhongying|kanal_|calabasas|186\.33\.57\.100|31\.148\.5\.241|103\.255\.250\.188|212\.5\.144\.156|stream\.mcquack\.net|aynascope\.net|stream\.cammonitorplus\.net|109\.104\.153\.220|45\.153\.24\.78|168\.228\.44\.241|cache0\.wonvt\.st|cbsnews\.akamaized\.net\/hls\/live\/2020607|85\.237\.89\.160:9590|edge02\.cdn\.omxx\.net\/live\/en\/us\/unit\/espnu|23\.237\.104\.106:8080\/USA_(?:YES_NETWORK|BOOMERANG|FOOD_NETWORK|COOKING|SYFY|PARAMOUNT_NETWORK|ANIMAL_PLANET|MTV|MTV_LIVE|CMT)|23\.237\.104\.27:8080\/USA_(?:COMEDY_CENTRAL|DISCOVERY|ESPN1)/i.test(streamUrl);
 }
 
 // Multi-Source Public HLS Directory (IPTV-Org US/CA/Sports/Entertainment/Kids/Cooking + Free-TV)
@@ -4469,16 +4465,16 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
 
 // Shared cached ESPN Major Sports scoreboards (30s TTL + in-flight coalescing shared by /api/sports & /api/epg)
 const ESPN_LEAGUE_CONFIGS = [
-  { sport: 'NBA BASKETBALL', code: 'nba', url: 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv' },
-  { sport: 'NHL HOCKEY', code: 'nhl', url: 'https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1' },
-  { sport: 'NFL FOOTBALL', code: 'nfl', url: 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn' },
-  { sport: 'MLB BASEBALL', code: 'mlb', url: 'https://site.web.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard', defaultSlug: 'espn' },
-  { sport: 'NCAA BASKETBALL', code: 'ncaa', url: 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard', defaultSlug: 'espn2' },
-  { sport: 'NCAA FOOTBALL', code: 'ncaa', url: 'https://site.web.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard', defaultSlug: 'espn' },
-  { sport: 'PREMIER LEAGUE', code: 'soccer', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard', defaultSlug: 'espn' },
-  { sport: 'CHAMPIONS LEAGUE', code: 'soccer', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard', defaultSlug: 'espn' },
-  { sport: 'MLS SOCCER', code: 'mls', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard', defaultSlug: 'espn' },
-  { sport: 'UFC MMA', code: 'ufc', url: 'https://site.web.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard', defaultSlug: 'espn' }
+  { sport: 'NBA BASKETBALL', code: 'nba', url: 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', defaultSlug: 'nbatv', leagueLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png' },
+  { sport: 'NHL HOCKEY', code: 'nhl', url: 'https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard', defaultSlug: 'tsn1', leagueLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nhl.png' },
+  { sport: 'NFL FOOTBALL', code: 'nfl', url: 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', defaultSlug: 'espn', leagueLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png' },
+  { sport: 'MLB BASEBALL', code: 'mlb', url: 'https://site.web.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard', defaultSlug: 'espn', leagueLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/mlb.png' },
+  { sport: 'NCAA BASKETBALL', code: 'ncaa', url: 'https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard', defaultSlug: 'espn2', leagueLogo: 'https://a.espncdn.com/redesign/assets/img/icons/NCAASports_MensBasketball.png' },
+  { sport: 'NCAA FOOTBALL', code: 'ncaa', url: 'https://site.web.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard', defaultSlug: 'espn', leagueLogo: 'https://a.espncdn.com/redesign/assets/img/icons/NCAASports_Football.png' },
+  { sport: 'PREMIER LEAGUE', code: 'soccer', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard', defaultSlug: 'espn', leagueLogo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/23.png' },
+  { sport: 'CHAMPIONS LEAGUE', code: 'soccer', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard', defaultSlug: 'espn', leagueLogo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png' },
+  { sport: 'MLS SOCCER', code: 'mls', url: 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard', defaultSlug: 'espn', leagueLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/mls.png' },
+  { sport: 'UFC MMA', code: 'ufc', url: 'https://site.web.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard', defaultSlug: 'espn', leagueLogo: 'https://a.espncdn.com/i/teamlogos/leagues/500/ufc.png' }
 ];
 let espnScoreboardsCache = { updatedAt: 0, leagues: [] };
 
@@ -4521,7 +4517,7 @@ app.get('/api/sports', async (req, res) => {
   for (const lg of espnLeagues) {
     const defaultCh = getChannelBySlug(lg.defaultSlug) || espnCh;
     const leagueCode = lg.code || (lg.sport === 'NBA BASKETBALL' ? 'nba' : lg.sport === 'NHL HOCKEY' ? 'nhl' : 'nfl');
-    const leagueLogo = `https://a.espncdn.com/i/teamlogos/leagues/500/${leagueCode}.png`;
+    const leagueLogo = lg.leagueLogo || `https://a.espncdn.com/i/teamlogos/leagues/500/${leagueCode}.png`;
     for (const ev of lg.events || []) {
       const comp = ev.competitions?.[0];
       if (!comp) continue;
@@ -5418,7 +5414,14 @@ app.get('/api/vod-links', async (req, res) => {
     if (link.isHls) return { link, status: 'verified' };
     try {
       const r = await extractors.safeFetch(link.url, {
-        headers: { 'User-Agent': extractors.DEFAULT_UA, 'Accept': 'text/html,*/*' },
+        headers: {
+          'User-Agent': extractors.DEFAULT_UA,
+          'Accept': 'text/html,application/xhtml+xml,*/*',
+          'Referer': 'https://fubustreams.app/',
+          'Sec-Fetch-Dest': 'iframe',
+          'Sec-Fetch-Mode': 'navigate',
+          'Sec-Fetch-Site': 'cross-site'
+        },
         timeoutMs: 2200,
         maxRedirects: 2,
         isBlockedPrivateHost
