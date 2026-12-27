@@ -888,14 +888,16 @@
                 <span id="tvOsdBadge" class="px-2.5 py-0.5 rounded-md bg-white/15 text-[#ededed] font-mono text-xs shrink-0">Live</span>
                 <span id="tvOsdTitle" class="font-semibold text-[#ededed] text-lg truncate">Loading…</span>
               </div>
-              <span id="tvOsdHint" class="text-xs text-[#a1a1a6] shrink-0">Back: Close · D-pad: Navigate</span>
+              <span id="tvOsdHint" class="text-xs text-[#a1a1a6] shrink-0">Up: Hide bar · Down: Show · Back: Close</span>
             </div>
-            <div class="flex items-center gap-3 flex-wrap">
-              <button id="tvOsdPlayBtn" type="button" onclick="togglePlayPause(); updateTvPlayOverlay(); tvWakeOsd();" class="px-5 h-12 rounded-xl bg-[#ededed] text-[#0f0f10] hover:bg-white font-semibold text-sm inline-flex items-center gap-2">Play / Pause</button>
-              <button id="tvOsdSourcesBtn" type="button" onclick="toggleTvSourcesDrawer()" class="px-5 h-12 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Sources</button>
-              <button id="tvOsdMouseBtn" type="button" onclick="window.toggleTvCursor && window.toggleTvCursor(); tvWakeOsd();" class="px-5 h-12 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Mouse</button>
-              <button id="tvOsdCastBtn" type="button" onclick="handleTvOsdCastOrNext()" class="px-5 h-12 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Cast</button>
-              <button id="tvOsdBackBtn" type="button" onclick="closePlayer()" class="px-5 h-12 rounded-xl bg-[#e5484d]/20 border border-[#e5484d]/40 hover:bg-[#e5484d] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Back</button>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button id="tvOsdPlayBtn" type="button" onclick="togglePlayPause(); updateTvPlayOverlay(); tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#ededed] text-[#0f0f10] hover:bg-white font-semibold text-sm inline-flex items-center gap-2">Play / Pause</button>
+              <button id="tvOsdSourcesBtn" type="button" onclick="toggleTvSourcesDrawer()" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Sources</button>
+              <button id="tvOsdFsBtn" type="button" onclick="fullscreenPlayer(); tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Fullscreen</button>
+              <button id="tvOsdMoreBtn" type="button" onclick="const pop=document.getElementById('playerMorePopover');if(pop){const closed=pop.classList.toggle('hidden');if(!closed)document.getElementById('closePlayerMoreBtn')?.focus({preventScroll:true});} tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">More</button>
+              <button id="tvOsdMouseBtn" type="button" onclick="window.toggleTvCursor && window.toggleTvCursor(); tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Mouse</button>
+              <button id="tvOsdCastBtn" type="button" onclick="handleTvOsdCastOrNext()" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Cast</button>
+              <button id="tvOsdBackBtn" type="button" onclick="closePlayer()" class="px-4 h-11 rounded-xl bg-[#e5484d]/20 border border-[#e5484d]/40 hover:bg-[#e5484d] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Back</button>
             </div>
           </div>
           <!-- LIVE EPG NOW / NEXT BAR INSIDE PLAYER -->
@@ -2638,15 +2640,44 @@
     }
 
     function togglePlayPause() {
+      const shield = document.getElementById('clickShieldOverlay');
+      if (shield && !shield.classList.contains('hidden')) {
+        try { shield.click(); } catch (_) {}
+      }
       const video = document.getElementById('hlsVideoPlayer');
+      const iframe = document.getElementById('mainIframe');
       const btn = document.getElementById('playPauseBtn');
-      if (!video || video.classList.contains('hidden')) return;
-      if (video.paused) {
-        video.play().catch(() => {});
-        if (btn) btn.textContent = 'Pause';
-      } else {
-        video.pause();
-        if (btn) btn.textContent = 'Play';
+      const osdBtn = document.getElementById('tvOsdPlayBtn');
+      if (video && !video.classList.contains('hidden')) {
+        if (video.paused) {
+          video.play().catch(() => {});
+          if (btn) btn.textContent = 'Pause';
+          if (osdBtn) osdBtn.textContent = 'Pause';
+        } else {
+          video.pause();
+          if (btn) btn.textContent = 'Play';
+          if (osdBtn) osdBtn.textContent = 'Play';
+        }
+        return;
+      }
+      if (iframe && !iframe.classList.contains('hidden')) {
+        const cur = state.currentStream;
+        const willPlay = cur ? Boolean(cur._embedPaused) : true;
+        if (cur) cur._embedPaused = !willPlay;
+        try {
+          const cw = iframe.contentWindow;
+          if (cw) {
+            cw.postMessage(willPlay ? 'play' : 'pause', '*');
+            cw.postMessage(JSON.stringify({ method: willPlay ? 'play' : 'pause' }), '*');
+            cw.postMessage(JSON.stringify({ event: 'command', func: willPlay ? 'playVideo' : 'pauseVideo' }), '*');
+          }
+          iframe.focus({ preventScroll: true });
+        } catch (_) {}
+        if (osdBtn) osdBtn.textContent = willPlay ? 'Pause' : 'Play';
+        if (state.leanbackMode && !cur?._embedPlayHinted) {
+          if (cur) cur._embedPlayHinted = true;
+          showToast('Toggled embed play — press 0 for Mouse if stream needs a direct click', 2800);
+        }
       }
     }
 
@@ -5473,7 +5504,9 @@
         return;
       }
       const video = document.getElementById('hlsVideoPlayer');
-      const box = document.getElementById('playerMediaBox');
+      const box = state.leanbackMode
+        ? (document.getElementById('playerSection') || document.getElementById('playerMediaBox'))
+        : document.getElementById('playerMediaBox');
       if (box && box.requestFullscreen) {
         box.requestFullscreen().catch(() => {
           if (video && !video.classList.contains('hidden') && video.webkitEnterFullscreen) video.webkitEnterFullscreen();
@@ -5909,9 +5942,6 @@
     let _lastSeasonalNavKey = '';
     function renderView() {
       const navKey = String(state.view || 'home');
-      if (_lastSeasonalNavKey && _lastSeasonalNavKey !== navKey && typeof triggerSeasonalTransition === 'function') {
-        triggerSeasonalTransition();
-      }
       _lastSeasonalNavKey = navKey;
       const main = document.getElementById('mainContent');
       updateHeaderBadges();
@@ -8170,13 +8200,14 @@
     async function loadAppData() {
       if (appInitialized) return;
       appInitialized = true;
+      renderNavigationBars();
 
       // SWR Instant Hydration: paint last session's channels/sports/catalog immediately while revalidating live
       try {
-        const cachedRaw = sessionStorage.getItem('fubu_swr_v2');
+        const cachedRaw = localStorage.getItem('fubu_swr_v2') || sessionStorage.getItem('fubu_swr_v2');
         if (cachedRaw) {
           const cached = JSON.parse(cachedRaw);
-          if (cached && (Date.now() - (cached.ts || 0)) < 10 * 60 * 1000 && Array.isArray(cached.channels) && cached.channels.length) {
+          if (cached && (Date.now() - (cached.ts || 0)) < 30 * 60 * 1000 && Array.isArray(cached.channels) && cached.channels.length) {
             state.defaultChannels = [...cached.channels];
             state.channels = [...state.defaultChannels];
             applyChannelOrder();
@@ -8195,13 +8226,39 @@
         }
       } catch (_) {}
 
-      const [healthRes, chRes, spRes, catRes, epgRes] = await Promise.all([
-        fetch('/api/health').then(r => r.ok ? r.json() : {}).catch(() => ({ mode: 'Cloud' })),
-        fetch('/api/channels').then(r => r.ok ? r.json() : {}).catch(() => ({ channels: [] })),
-        fetch('/api/sports').then(r => r.ok ? r.json() : {}).catch(() => ({ events: [] })),
-        fetch('/api/catalog').then(r => r.ok ? r.json() : {}).catch(() => ({ items: [] })),
-        fetch(`/api/epg?${new URLSearchParams({ ...(Intl.DateTimeFormat().resolvedOptions().timeZone ? { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(state.xmltvUrl ? { xmltv: state.xmltvUrl } : {}) }).toString()}`).then(r => r.ok ? r.json() : {}).catch(() => ({ epg: {} }))
-      ]);
+      const healthP = fetch('/api/health').then(r => r.ok ? r.json() : {}).catch(() => ({ mode: 'Cloud' }));
+      const chP = fetch('/api/channels').then(r => r.ok ? r.json() : {}).catch(() => ({ channels: [] })).then(d => {
+        if (Array.isArray(d.channels) && d.channels.length) {
+          state.defaultChannels = [...d.channels];
+          state.channels = [...state.defaultChannels];
+          applyChannelOrder();
+          if (state.view === 'home' || state.view === 'livetv') renderView();
+        }
+        return d;
+      });
+      const spP = fetch('/api/sports').then(r => r.ok ? r.json() : {}).catch(() => ({ events: [] })).then(d => {
+        if (Array.isArray(d.events)) {
+          state.sports = d.events;
+          renderSportsTicker();
+          if (state.view === 'sports' || state.view === 'home') renderView();
+        }
+        return d;
+      });
+      const catP = fetch('/api/catalog').then(r => r.ok ? r.json() : {}).catch(() => ({ items: [] })).then(d => {
+        if (Array.isArray(d.items) && d.items.length) {
+          d.items.forEach(registerItem);
+          state.catalog = d.items;
+          if (d.trending && typeof d.trending === 'object') {
+            ['all', 'movie', 'tv'].forEach(k => (d.trending[k] || []).forEach(registerItem));
+            state.trending = d.trending;
+          }
+          if (state.view === 'home' || state.view === 'movies' || state.view === 'series') renderView();
+        }
+        return d;
+      });
+      const epgP = fetch(`/api/epg?${new URLSearchParams({ ...(Intl.DateTimeFormat().resolvedOptions().timeZone ? { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(state.xmltvUrl ? { xmltv: state.xmltvUrl } : {}) }).toString()}`).then(r => r.ok ? r.json() : {}).catch(() => ({ epg: {} }));
+
+      const [healthRes, chRes, spRes, catRes, epgRes] = await Promise.all([healthP, chP, spP, catP, epgP]);
       if (state.auth.canAdmin) loadAdminInvites(false);
 
       if (catRes.trending && typeof catRes.trending === 'object') {
@@ -8213,13 +8270,15 @@
 
       // Persist lightweight SWR snapshot (non-sensitive guide metadata only) for sub-50ms next reload
       try {
-        sessionStorage.setItem('fubu_swr_v2', JSON.stringify({
+        const snap = JSON.stringify({
           ts: Date.now(),
           channels: chRes.channels || [],
           sports: spRes.events || [],
           catalog: (catRes.items || []).slice(0, 120),
           trending: catRes.trending || null
-        }));
+        });
+        sessionStorage.setItem('fubu_swr_v2', snap);
+        localStorage.setItem('fubu_swr_v2', snap);
       } catch (_) {}
 
       state.healthInfo = healthRes;
@@ -8726,6 +8785,8 @@
                 if (pSec?.classList.contains('tv-sources-open')) {
                   document.querySelector('#serverLinksContainer button')?.focus({ preventScroll: true });
                 } else {
+                  pSec?.classList.add('tv-osd-hidden');
+                  try { ae.blur(); } catch (_) {}
                   const ov = document.getElementById('tvPlayOverlay');
                   if (ov && !ov.classList.contains('hidden')) ov.focus({ preventScroll: true });
                 }
@@ -8777,19 +8838,33 @@
         const osdTitle = document.getElementById('tvOsdTitle');
         const osdBadge = document.getElementById('tvOsdBadge');
         const osdCast = document.getElementById('tvOsdCastBtn');
+        const osdPlay = document.getElementById('tvOsdPlayBtn');
         const nextEp = document.getElementById('nextEpBtn');
+        const v = document.getElementById('hlsVideoPlayer');
         if (titleEl && osdTitle) osdTitle.textContent = titleEl.textContent || 'Stream';
         if (badgeEl && osdBadge) osdBadge.textContent = badgeEl.textContent || 'Live';
         if (osdCast) osdCast.textContent = (nextEp && !nextEp.classList.contains('hidden')) ? 'Next Ep' : 'Cast';
+        if (osdPlay) {
+          if (v && !v.classList.contains('hidden')) {
+            osdPlay.textContent = v.paused ? 'Play' : 'Pause';
+          } else {
+            osdPlay.textContent = state.currentStream?._embedPaused ? 'Play' : 'Pause';
+          }
+        }
         clearTimeout(tvOsdTimer);
-        if (!sec.classList.contains('tv-sources-open')) {
+        const popOpen = !document.getElementById('playerMorePopover')?.classList.contains('hidden');
+        if (!sec.classList.contains('tv-sources-open') && !popOpen) {
           tvOsdTimer = setTimeout(() => {
-            const v = document.getElementById('hlsVideoPlayer');
-            const playing = v && !v.classList.contains('hidden') && !v.paused;
+            const pNow = document.getElementById('playerSection');
+            if (!pNow || pNow.classList.contains('hidden') || pNow.classList.contains('tv-sources-open')) return;
+            const popNow = !document.getElementById('playerMorePopover')?.classList.contains('hidden');
+            if (popNow) return;
+            pNow.classList.add('tv-osd-hidden');
             const ae = document.activeElement;
-            const osdFocused = ae && (ae.closest?.('#tvOsdBar') || ae.closest?.('#playerSideCol'));
-            if (playing && !osdFocused) sec.classList.add('tv-osd-hidden');
-          }, 5000);
+            if (ae && ae.closest?.('#tvOsdBar')) {
+              try { ae.blur(); } catch (_) {}
+            }
+          }, 4000);
         }
       }
       window.tvWakeOsd = tvWakeOsd;
@@ -9157,7 +9232,7 @@
       }
 
       const canvas = document.getElementById('seasonalSnowCanvas');
-      if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!canvas || state.leanbackMode || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
@@ -9168,11 +9243,11 @@
       resize();
       window.addEventListener('resize', resize, { passive: true });
 
-      const particleCount = state.leanbackMode ? 45 : 68;
+      const particleCount = 24;
       const flakes = Array.from({ length: particleCount }, () => ({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        r: season === 'christmas' ? (1.6 + Math.random() * 2.8) : (2.2 + Math.random() * 2.8),
+        r: season === 'christmas' ? (1.6 + Math.random() * 2.4) : (2.0 + Math.random() * 2.4),
         vy: 0.45 + Math.random() * 0.95,
         vx: (Math.random() - 0.5) * 0.45,
         a: 0.4 + Math.random() * 0.5
@@ -9188,28 +9263,29 @@
 
       let lastTs = performance.now();
       const tick = (ts) => {
-        const dt = Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000));
-        lastTs = ts;
-        if (!document.hidden) {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          const stepScale = dt * 60;
-          for (let i = 0; i < flakes.length; i++) {
-            const f = flakes[i];
-            f.y += f.vy * stepScale;
-            f.x += (f.vx + Math.sin(ts * 0.0009 + i) * 0.22) * stepScale;
-            if (f.y > canvas.height + 8) { f.y = -8; f.x = Math.random() * canvas.width; }
-            if (f.x > canvas.width + 8) f.x = -8;
-            if (f.x < -8) f.x = canvas.width + 8;
-            ctx.beginPath();
-            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-            ctx.fillStyle = `${colors[i % colors.length]}${f.a})`;
-            ctx.fill();
+        if (ts - lastTs >= 64) {
+          const dt = Math.min(0.1, Math.max(0.016, (ts - lastTs) / 1000));
+          lastTs = ts;
+          if (!document.hidden && !document.body.classList.contains('player-active')) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const stepScale = dt * 60;
+            for (let i = 0; i < flakes.length; i++) {
+              const f = flakes[i];
+              f.y += f.vy * stepScale;
+              f.x += (f.vx + Math.sin(ts * 0.0009 + i) * 0.22) * stepScale;
+              if (f.y > canvas.height + 8) { f.y = -8; f.x = Math.random() * canvas.width; }
+              if (f.x > canvas.width + 8) f.x = -8;
+              if (f.x < -8) f.x = canvas.width + 8;
+              ctx.beginPath();
+              ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+              ctx.fillStyle = `${colors[i % colors.length]}${f.a})`;
+              ctx.fill();
+            }
           }
         }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-      setTimeout(() => { try { getSnowballAssets(window.innerWidth, window.innerHeight); } catch (_) {} }, 500);
     }
 
     init();
