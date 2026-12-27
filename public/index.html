@@ -430,6 +430,8 @@
       overflow: hidden;
       border-top: 1.5px solid rgba(255, 255, 255, 0.14);
     }
+    @media (max-width: 639px) { #seasonalStringLights { display: none !important; } }
+    header.mobile-search-open #headerSearchForm { display: block !important; }
     .seasonal-bulb {
       width: 8px;
       height: 12px;
@@ -513,7 +515,7 @@
 
   <!-- TOP HEADER -->
   <header class="sticky top-0 z-40 surface-bar border-b border-white/[0.08]">
-    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 h-12 sm:h-13 flex items-center justify-between gap-2 sm:gap-3">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 min-h-12 py-1.5 sm:py-0 sm:h-13 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
         <button id="drawerToggle" onclick="toggleDrawer(true)" class="w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Menu" aria-label="Menu">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -529,11 +531,11 @@
         </button>
       </div>
 
-      <form onsubmit="submitFullSearch(event)" class="flex-1 min-w-0 max-w-lg relative z-10">
-        <input id="globalSearch" type="text" autocomplete="off" placeholder="Search" aria-label="Search channels, games, shows, and movies"
-          class="w-full min-w-0 h-10 sm:h-9 bg-[#19191b] border border-white/[0.08] rounded-lg pl-7 pr-2 sm:pl-9 sm:pr-20 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
-        <svg class="ui-icon text-[#85858b] absolute left-2 sm:left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <div class="absolute right-1.5 sm:right-2 top-1.5 flex items-center gap-1 z-10">
+      <form id="headerSearchForm" onsubmit="submitFullSearch(event)" class="hidden sm:block order-last basis-full pt-1 sm:pt-0 sm:order-none sm:basis-auto sm:flex-1 min-w-0 max-w-lg relative z-10">
+        <input id="globalSearch" type="text" autocomplete="off" placeholder="Search channels, sports, movies, shows" aria-label="Search channels, games, shows, and movies"
+          class="w-full min-w-0 h-10 sm:h-9 bg-[#19191b] border border-white/[0.08] rounded-lg pl-9 pr-10 sm:pr-20 text-sm text-[#ededed] placeholder-[#85858b] focus:border-white/25 focus:bg-[#232325]" />
+        <svg class="ui-icon text-[#85858b] absolute left-3 top-3 sm:top-2.5 pointer-events-none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <div class="absolute right-2 top-2.5 sm:top-1.5 flex items-center gap-1 z-10">
           <button type="button" id="clearSearchBtn" onclick="clearSearch()" class="hidden w-6 h-6 rounded-md text-[#85858b] hover:text-[#ededed] flex items-center justify-center" title="Clear search" aria-label="Clear search">
             <svg class="ui-icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
@@ -546,10 +548,16 @@
       </form>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
-        <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="hidden px-3 h-9 rounded-lg text-xs font-medium btn-primary items-center gap-1.5 whitespace-nowrap" title="Install app">
-          <svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-          <span class="hidden sm:inline">Install</span>
+        <button id="mobileSearchToggleBtn" type="button" onclick="const h=this.closest('header');if(h){const open=h.classList.toggle('mobile-search-open');if(open)setTimeout(()=>document.getElementById('globalSearch')?.focus(),40);}" class="sm:hidden w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Search" aria-label="Toggle search">
+          <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         </button>
+
+        <span class="hidden sm:inline-flex">
+          <button id="pwaInstallBtn" onclick="triggerPwaInstall()" class="hidden px-3 h-9 rounded-lg text-xs font-medium btn-primary items-center gap-1.5 whitespace-nowrap" title="Install app">
+            <svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span>Install</span>
+          </button>
+        </span>
 
         <button id="headerAdsBtn" onclick="togglePopupShield()" class="px-1.5 sm:px-2.5 h-9 rounded-lg text-xs font-medium border border-white/[0.08] bg-[#19191b] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-1 sm:gap-2 whitespace-nowrap" title="Popup and ad shield">
           <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -706,7 +714,7 @@
 
   <!-- FLOATING SCROLL-TO-TOP BUTTON -->
   <button id="scrollTopBtn" type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Scroll to top"
-    class="hidden fixed bottom-4 left-4 sm:left-auto sm:right-5 z-40 w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#19191b]/95 hover:bg-[#232325] border border-white/[0.10] text-[#ededed] shadow-lg flex items-center justify-center">
+    class="hidden fixed bottom-[4.5rem] right-3 sm:left-auto sm:bottom-5 sm:right-5 z-40 w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#19191b]/95 hover:bg-[#232325] border border-white/[0.10] text-[#ededed] shadow-lg flex items-center justify-center">
     <svg class="ui-icon" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg>
   </button>
 
