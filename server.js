@@ -6362,29 +6362,8 @@ app.get('/api/cast-hls/:token/seg/:segFile', async (req, res) => {
     }
     if (!up.ok && up.status !== 206) {
       try { await up.body?.cancel(); } catch (_) {}
-      // On Oracle VM, fall back to Chromium's HTTP/2 TLS context (then /usr/bin/curl) when CDNs return 403 to Node undici
+      // On Oracle VM, fall back to /usr/bin/curl when CDNs return 403 to Node undici (avoids launching 600MB Chromium per segment)
       if (up.status === 403 && !IS_CF_WORKER && !isBlockedPrivateHost(new URL(segUrl).hostname)) {
-        try {
-          const ctx = await getSharedSniffContext();
-          if (ctx) {
-            const pwHdrs = {};
-            if (hdrs.Referer) pwHdrs.Referer = hdrs.Referer;
-            if (hdrs.Cookie) pwHdrs.Cookie = hdrs.Cookie;
-            const pr = await ctx.request.get(segUrl, { headers: pwHdrs, timeout: 12000 });
-            if (pr.ok()) {
-              const bodyBuf = await pr.body();
-              if (bodyBuf && bodyBuf.length > 512 && bodyBuf[0] !== 0x3c) {
-                const ct = /\.m4s$/i.test(String(req.params.segFile)) ? 'video/iso.segment' : 'video/mp2t';
-                res.status(200);
-                res.setHeader('Content-Type', ct);
-                res.setHeader('Content-Length', String(bodyBuf.length));
-                res.setHeader('Accept-Ranges', 'bytes');
-                setApiCacheControl(res, 'public, max-age=60, s-maxage=60', 30);
-                return res.send(bodyBuf);
-              }
-            }
-          }
-        } catch (_) {}
         const { execFile } = require('child_process');
         const tryCurl = (withRef) => new Promise((resolve) => {
           const args = ['-sS', '-L', '--max-time', '12', '-A', extractors.DEFAULT_UA];
@@ -6478,7 +6457,7 @@ function bumpSniffIdleTimer() {
     sharedSniffBrowser = null;
     sharedSniffContext = null;
     if (b) await b.close().catch(() => {});
-  }, 3 * 60 * 1000);
+  }, 30 * 1000);
 }
 
 async function getSharedSniffContext() {
