@@ -5300,6 +5300,7 @@ app.get('/api/vod-hls', async (req, res) => {
   }
 });
 
+const vodLinksCache = new LRUCache({ max: 250, ttl: 10 * 60 * 1000 });
 app.get('/api/vod-links', async (req, res) => {
   const { type = 'movie', tmdbId = '', imdbId = '', mazeId = '', title = '', year = '', season = 1, episode = 1 } = req.query;
   const isTv = type === 'tv';
@@ -5355,6 +5356,12 @@ app.get('/api/vod-links', async (req, res) => {
 
   const s = Number(season) || 1;
   const e = Number(episode) || 1;
+  const vodCacheKey = `${isTv ? 'tv' : 'movie'}:${cleanTmdb || ''}:${cleanImdb || ''}:${s}:${e}`;
+  const cachedVod = vodLinksCache.get(vodCacheKey);
+  if (cachedVod) {
+    setApiCacheControl(res, 'public, max-age=120, s-maxage=300', 60);
+    return res.json(cachedVod);
+  }
 
   // Rank most reliable VOD engines FIRST (Ad-Free VidRock HLS -> VidLink Pro -> VSEmbed HD -> 2Embed HD -> AutoEmbed HD -> VidSrc Pro; VidFast blocked ERR_BLOCKED_BY_RESPONSE)
   let directVodHlsLinks = [];
@@ -5460,7 +5467,10 @@ app.get('/api/vod-links', async (req, res) => {
     ? [...verifiedLinks, ...fallbackLinks.slice(0, 2)]
     : (fallbackLinks.length ? fallbackLinks : candidateLinks.slice(0, 2));
 
-  res.json({ links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } });
+  const payload = { links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } };
+  if (links.length) vodLinksCache.set(vodCacheKey, payload);
+  setApiCacheControl(res, 'public, max-age=120, s-maxage=300', 60);
+  res.json(payload);
 });
 
 // Free Keyless Subtitles Lookup (OpenSubtitles v3 Stremio API, cached 30m)

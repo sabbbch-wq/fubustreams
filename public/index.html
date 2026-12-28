@@ -2953,7 +2953,11 @@
         }
         const remSec = vodTotalSec - vodElapsedSec;
         if (vodElapsedSec % 30 === 0) updateAutoNextPill();
-        if (remSec <= 5 && !vodCountdownTriggered && state.autoPlayNext) {
+        if (remSec <= 75 && !cur._nextEpPrefetched) {
+          cur._nextEpPrefetched = true;
+          prefetchNextEpisodeLinks();
+        }
+        if (remSec <= 45 && !vodCountdownTriggered && state.autoPlayNext) {
           vodCountdownTriggered = true;
           markCurrentEpisodeWatched();
           startNextEpisodeCountdown(5);
@@ -2987,8 +2991,18 @@
         vodElapsedSec = Math.max(0, Math.round(currentTime));
         vodTotalSec = Math.round(duration);
         const ratio = currentTime / duration;
+        const cwIdx = state.continueWatching.findIndex(c => String(c.id) === String(cur.item?.id));
+        if (cwIdx >= 0 && Math.abs((state.continueWatching[cwIdx].progressPct || 0) - Math.round(ratio * 100)) >= 3) {
+          state.continueWatching[cwIdx].progressPct = Math.min(99, Math.max(1, Math.round(ratio * 100)));
+          state.continueWatching[cwIdx].updatedAt = Date.now();
+          try { localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching)); } catch (_) {}
+        }
         if (ratio >= 0.85 && !vodWatchedMarked) markCurrentEpisodeWatched();
-        if ((ratio >= 0.98 || duration - currentTime <= 8) && !vodCountdownTriggered && state.autoPlayNext) {
+        if (duration - currentTime <= 75 && !cur._nextEpPrefetched) {
+          cur._nextEpPrefetched = true;
+          prefetchNextEpisodeLinks();
+        }
+        if ((ratio >= 0.98 || duration - currentTime <= 45) && !vodCountdownTriggered && state.autoPlayNext) {
           vodCountdownTriggered = true;
           markCurrentEpisodeWatched();
           startNextEpisodeCountdown(5);
@@ -4842,6 +4856,32 @@
       renderView();
     }
 
+    function prefetchNextEpisodeLinks() {
+      const cur = state.currentStream;
+      if (!cur || cur.kind !== 'vod' || cur.item?.type !== 'tv') return;
+      let nextS = cur.season;
+      let nextE = Number(cur.episode) + 1;
+      const eps = state.detailEpisodesForId === String(cur.item.id) ? state.detailEpisodes : [];
+      if (eps.length) {
+        const curIdx = eps.findIndex(e => e.season == cur.season && e.number == cur.episode);
+        if (curIdx >= 0 && curIdx + 1 < eps.length) {
+          nextS = eps[curIdx + 1].season;
+          nextE = eps[curIdx + 1].number;
+        }
+      }
+      const qs = new URLSearchParams({
+        type: 'tv',
+        tmdbId: cur.item.tmdbId || '',
+        imdbId: cur.item.imdbId || '',
+        mazeId: cur.item.mazeId ? String(cur.item.mazeId) : '',
+        title: cur.item.title || '',
+        year: cur.item.year ? String(cur.item.year) : '',
+        season: String(nextS),
+        episode: String(nextE)
+      });
+      fetch(`/api/vod-links?${qs.toString()}`).catch(() => {});
+    }
+
     function playNextEpisode() {
       const cur = state.currentStream;
       if (!cur || cur.kind !== 'vod' || cur.item.type !== 'tv') return;
@@ -5167,7 +5207,9 @@
       const unmutePill = document.getElementById('unmutePill');
       const startTs = Date.now();
 
-      const needsPopupShield = (!IS_SMART_TV_WEBVIEW || IS_FUBU_TV_APK) && state.shieldOn && state.shieldTier === 'direct';
+      const autoAdvance = Boolean(state._autoAdvancePlay);
+      state._autoAdvancePlay = false;
+      const needsPopupShield = !autoAdvance && (!IS_SMART_TV_WEBVIEW || IS_FUBU_TV_APK) && state.shieldOn && state.shieldTier === 'direct';
       state.clickTrapLeft = needsPopupShield ? 1 : 0;
       const trapTxt = document.getElementById('clickShieldText');
       if (trapTxt && needsPopupShield) {
@@ -5276,6 +5318,13 @@
             const remaining = video.duration - (video.currentTime || 0);
             if (!cur._lastPosSave || nowMs - cur._lastPosSave >= 5000) {
               cur._lastPosSave = nowMs;
+              const realPct = Math.min(99, Math.max(1, Math.round(((video.currentTime || 0) / video.duration) * 100)));
+              const cwIdx = state.continueWatching.findIndex(c => String(c.id) === String(cur.item?.id));
+              if (cwIdx >= 0) {
+                state.continueWatching[cwIdx].progressPct = realPct;
+                state.continueWatching[cwIdx].updatedAt = nowMs;
+                try { localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching)); } catch (_) {}
+              }
               try {
                 const posKey = `${cur.item?.id || cur.title}-S${cur.season || 0}E${cur.episode || 0}`;
                 const posMap = JSON.parse(localStorage.getItem('fubu_vod_positions') || '{}');
@@ -5284,6 +5333,10 @@
                 const entries = Object.entries(posMap).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, 40);
                 localStorage.setItem('fubu_vod_positions', JSON.stringify(Object.fromEntries(entries)));
               } catch (_) {}
+            }
+            if (cur.item?.type === 'tv' && !cur._nextEpPrefetched && remaining <= 75) {
+              cur._nextEpPrefetched = true;
+              prefetchNextEpisodeLinks();
             }
             if (state.autoPlayNext && cur.item?.type === 'tv' && !cur._creditsAutoNextShown && remaining > 0 && remaining <= 45) {
               cur._creditsAutoNextShown = true;
