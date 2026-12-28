@@ -568,6 +568,7 @@ async function requireBetaAccess(req, res, next) {
   const p = req.path || '';
   if (
     p === '/health' ||
+    p === '/epg-cache' ||
     p.startsWith('/auth/') ||
     p.startsWith('/admin/') ||
     p.startsWith('/logo/') ||
@@ -6952,8 +6953,170 @@ const TVMAZE_NETWORK_TO_SLUG = {
   'noovo': 'noovo',
   'global': 'globalmontreal',
   'citytv': 'citytv',
-  'savoir média': 'savoirmedia'
+  'savoir média': 'savoirmedia',
+  'le canal nouvelles': 'lcn',
+  'le canal nouvelles tva': 'lcn',
+  'tsn 1': 'tsn1',
+  'tsn 2': 'tsn2',
+  'tsn 3': 'tsn3',
+  'tsn 4': 'tsn4',
+  'tsn 5': 'tsn5',
+  'sportsnet east': 'sportsnet',
+  'sportsnet ontario': 'sportsnet',
+  'sportsnet one': 'sportsnet1',
+  'sportsnet 360': 'sportsnet360',
+  'espn2': 'espn2',
+  'espn 2': 'espn2',
+  'nba tv': 'nbatv',
+  'fox sports 1': 'fs1',
+  'cnn': 'cnn',
+  'msnbc': 'msnbc',
+  'fox news': 'foxnews',
+  'sky sports main event': 'skysports',
+  'sky sports premier league': 'skysports',
+  'sky sports news': 'skysports'
 };
+
+let epgshareCache = { updatedAt: 0, bySlug: {} };
+let plutoEpgCache = { updatedAt: 0, bySlug: {} };
+
+function matchChannelDisplayToSlug(rawDisp) {
+  const disp = String(rawDisp || '')
+    .toLowerCase()
+    .replace(/\b(us|usa|ca|uk|hd|sd|fhd|4k|east|west|pacific|atlantic|feed|dt)\b/g, '')
+    .replace(/[()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!disp) return '';
+  if (TVMAZE_NETWORK_TO_SLUG[disp]) return TVMAZE_NETWORK_TO_SLUG[disp];
+  const exact = VERIFIED_CHANNELS.find(c => {
+    const n = c.name.toLowerCase();
+    return n === disp || (c.aliases || []).some(a => a.toLowerCase() === disp);
+  });
+  return exact?.slug || '';
+}
+
+async function fetchPlutoEpg() {
+  const nowMs = Date.now();
+  if (nowMs - plutoEpgCache.updatedAt < 30 * 60 * 1000 && Object.keys(plutoEpgCache.bySlug).length > 0) {
+    return plutoEpgCache.bySlug;
+  }
+  return coalesceInFlight('fetchPlutoEpg', async () => {
+    try {
+      const startIso = new Date(nowMs - 3600000).toISOString();
+      const stopIso = new Date(nowMs + 4 * 3600000).toISOString();
+      const r = await extractors.safeFetch(
+        `https://api.pluto.tv/v2/channels?start=${encodeURIComponent(startIso)}&stop=${encodeURIComponent(stopIso)}`,
+        { timeoutMs: 4500, maxRedirects: 2, isBlockedPrivateHost, headers: { 'User-Agent': extractors.DEFAULT_UA } }
+      );
+      if (!r.ok) return plutoEpgCache.bySlug;
+      const list = JSON.parse(await readBoundedText(r, 4 * 1024 * 1024));
+      if (!Array.isArray(list)) return plutoEpgCache.bySlug;
+      const bySlug = {};
+      for (const pch of list) {
+        const slug = matchChannelDisplayToSlug(pch?.name);
+        if (!slug || !Array.isArray(pch?.timelines)) continue;
+        for (const tl of pch.timelines) {
+          const startMs = Date.parse(tl?.start || '');
+          const endMs = Date.parse(tl?.stop || '');
+          const title = String(tl?.title || tl?.episode?.series?.name || '').trim();
+          if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || !title) continue;
+          if (!bySlug[slug]) bySlug[slug] = [];
+          bySlug[slug].push({
+            title,
+            desc: String(tl?.episode?.description || '').trim().slice(0, 140),
+            startMs,
+            endMs,
+            source: 'pluto-epg'
+          });
+        }
+      }
+      for (const s of Object.keys(bySlug)) bySlug[s].sort((a, b) => a.startMs - b.startMs);
+      plutoEpgCache = { updatedAt: Date.now(), bySlug };
+      return bySlug;
+    } catch (_) {
+      return plutoEpgCache.bySlug;
+    }
+  });
+}
+
+async function syncEpgshareXmltv() {
+  const nowMs = Date.now();
+  if (nowMs - epgshareCache.updatedAt < 60 * 60 * 1000 && Object.keys(epgshareCache.bySlug).length > 0) {
+    return epgshareCache.bySlug;
+  }
+  if (IS_CF_WORKER) {
+    return coalesceInFlight('epgshareWorkerFetch', async () => {
+      try {
+        const r = await fetch('https://fubustreams.duckdns.org/api/epg-cache', { signal: AbortSignal.timeout(3000) });
+        if (r.ok) {
+          const d = await r.json();
+          if (d?.bySlug && Object.keys(d.bySlug).length > 0) {
+            epgshareCache = { updatedAt: Date.now(), bySlug: d.bySlug };
+          }
+        }
+      } catch (_) {}
+      return epgshareCache.bySlug;
+    });
+  }
+  return coalesceInFlight('syncEpgshareXmltv', async () => {
+    const zlib = require('zlib');
+    const bySlug = {};
+    const decodeXml = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, "'").replace(/&quot;/g, '"');
+    for (const code of ['CA2', 'US2', 'UK1']) {
+      try {
+        const r = await fetch(`https://epgshare01.online/epgshare01/epg_ripper_${code}.xml.gz`, {
+          headers: { 'User-Agent': 'Fubustreams/24.0' },
+          signal: AbortSignal.timeout(12000)
+        });
+        if (!r.ok) continue;
+        const buf = Buffer.from(await r.arrayBuffer());
+        let xml = zlib.gunzipSync(buf).toString('utf8');
+        const chIdToSlug = new Map();
+        const chRe = /<channel id="([^"]+)">([\s\S]*?)<\/channel>/g;
+        let cm;
+        while ((cm = chRe.exec(xml)) !== null) {
+          const chId = cm[1];
+          const dnRe = /<display-name[^>]*>([^<]+)<\/display-name>/g;
+          let dm;
+          while ((dm = dnRe.exec(cm[2])) !== null) {
+            const slug = matchChannelDisplayToSlug(decodeXml(dm[1]));
+            if (slug) { chIdToSlug.set(chId, slug); break; }
+          }
+        }
+        const progRe = /<programme\s+start="([^"]+)"\s+stop="([^"]+)"\s+channel="([^"]+)"[^>]*>([\s\S]*?)<\/programme>/g;
+        let pm;
+        const tNow = Date.now();
+        while ((pm = progRe.exec(xml)) !== null) {
+          const slug = chIdToSlug.get(pm[3]);
+          if (!slug) continue;
+          const startMs = parseXmltvDate(pm[1]);
+          const endMs = parseXmltvDate(pm[2]);
+          if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < tNow - 3600000 || startMs > tNow + 6 * 3600000) continue;
+          const tm = pm[4].match(/<title[^>]*>([^<]+)<\/title>/);
+          if (!tm) continue;
+          const title = decodeXml(tm[1]).trim();
+          if (!title) continue;
+          const dsm = pm[4].match(/<desc[^>]*>([^<]+)<\/desc>/);
+          const desc = dsm ? decodeXml(dsm[1]).trim().slice(0, 140) : '';
+          if (!bySlug[slug]) bySlug[slug] = [];
+          bySlug[slug].push({ title, desc, startMs, endMs, source: `epgshare-${code.toLowerCase()}` });
+        }
+        xml = null;
+      } catch (_) {}
+    }
+    for (const s of Object.keys(bySlug)) bySlug[s].sort((a, b) => a.startMs - b.startMs);
+    if (Object.keys(bySlug).length > 0) {
+      epgshareCache = { updatedAt: Date.now(), bySlug };
+    }
+    return epgshareCache.bySlug;
+  });
+}
+
+if (!IS_CF_WORKER) {
+  setTimeout(() => { syncEpgshareXmltv().catch(() => {}); }, 2500);
+  setInterval(() => { syncEpgshareXmltv().catch(() => {}); }, 55 * 60 * 1000);
+}
 
 let realEpgCache = { updatedAt: 0, bySlug: {}, sourceCount: 0 };
 const xmltvCache = new LRUCache({ max: 40, ttl: 30 * 60 * 1000 });
@@ -7098,6 +7261,11 @@ async function fetchXmltvGuide(xmltvUrl) {
   });
 }
 
+app.get('/api/epg-cache', (req, res) => {
+  setApiCacheControl(res, 'public, max-age=300, s-maxage=600', 300);
+  res.json({ updatedAt: epgshareCache.updatedAt, channels: Object.keys(epgshareCache.bySlug).length, bySlug: epgshareCache.bySlug });
+});
+
 app.get('/api/epg', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
   const userTimeZone = sanitizeTimeZone(req.query.tz);
@@ -7120,9 +7288,11 @@ app.get('/api/epg', async (req, res) => {
   // Fetch Live ESPN games (shared 30s cached scoreboard) + Real TVMaze US/CA Broadcast Schedule (+ optional custom XMLTV) in parallel
   const liveSportsBySlug = {};
   const customXmltvUrl = String(req.query.xmltv || '').trim();
-  const [realScheduleBySlug, xmltvBySlug, espnLeagues] = await Promise.all([
+  const [realScheduleBySlug, xmltvBySlug, plutoBySlug, epgshareBySlug, espnLeagues] = await Promise.all([
     syncRealBroadcastSchedule().catch(() => ({})),
     customXmltvUrl ? fetchXmltvGuide(customXmltvUrl).catch(() => ({})) : Promise.resolve({}),
+    fetchPlutoEpg().catch(() => ({})),
+    Promise.race([syncEpgshareXmltv().catch(() => ({})), new Promise(r => setTimeout(() => r(epgshareCache.bySlug), 3500))]),
     fetchEspnScoreboards().catch(() => [])
   ]);
   for (const lg of espnLeagues) {
@@ -7158,8 +7328,12 @@ app.get('/api/epg', async (req, res) => {
     const baseLater = resolveDaypartProgram(ch, (hourIndex + 2) % 24, laterDayOfWeek);
     const liveGame = liveSportsBySlug[ch.slug];
 
-    // Check XMLTV first, then TVMaze US/CA live broadcast schedule
-    const schedList = (xmltvBySlug[ch.slug]?.length ? xmltvBySlug[ch.slug] : realScheduleBySlug[ch.slug]) || [];
+    // Check custom XMLTV -> epgshare01 real broadcast XMLTV -> Pluto TV official EPG -> TVMaze US/CA schedule
+    const schedList =
+      (xmltvBySlug[ch.slug]?.length ? xmltvBySlug[ch.slug] :
+       epgshareBySlug[ch.slug]?.length ? epgshareBySlug[ch.slug] :
+       plutoBySlug[ch.slug]?.length ? plutoBySlug[ch.slug] :
+       realScheduleBySlug[ch.slug]) || [];
     const currentProg = schedList.find(p => p.startMs <= nowMs && p.endMs > nowMs) || null;
     const upcomingProgs = schedList.filter(p => p.startMs > nowMs && (p.startMs - nowMs) <= maxUpcomingWindowMs);
     const nextProg = upcomingProgs[0] || null;
