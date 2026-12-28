@@ -5389,7 +5389,9 @@ app.get('/api/vod-links', async (req, res) => {
             : `https://vidsrc.me/embed/tv?tmdb=${cleanTmdb}&season=${s}&episode=${e}&autoplay=1`,
           sandboxSafe: false,
           sourceType: 'embed'
-        }
+        },
+        { label: 'MultiEmbed HD', url: `https://multiembed.mov/directstream.php?video_id=${primaryImdbOrTmdb}${cleanTmdb ? '&tmdb=1' : ''}&s=${s}&e=${e}`, sandboxSafe: false, sourceType: 'embed' },
+        ...(cleanTmdb ? [{ label: 'NontonGo HD', url: `https://www.nontongo.win/embed/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' }] : [])
       ]
     : [
         ...(cleanTmdb ? [
@@ -5405,7 +5407,9 @@ app.get('/api/vod-links', async (req, res) => {
             : `https://vidsrc.me/embed/movie?tmdb=${cleanTmdb}&autoplay=1`,
           sandboxSafe: false,
           sourceType: 'embed'
-        }
+        },
+        { label: 'MultiEmbed HD', url: `https://multiembed.mov/directstream.php?video_id=${primaryImdbOrTmdb}${cleanTmdb ? '&tmdb=1' : ''}`, sandboxSafe: false, sourceType: 'embed' },
+        ...(cleanTmdb ? [{ label: 'NontonGo HD', url: `https://www.nontongo.win/embed/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed' }] : [])
       ])];
 
   // Probe candidate embed sources so dead/404/empty sources are hidden from the user

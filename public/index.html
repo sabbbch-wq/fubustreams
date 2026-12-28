@@ -2681,9 +2681,9 @@
           }
         } catch (_) {}
         if (osdBtn) osdBtn.textContent = willPlay ? 'Pause' : 'Play';
-        if (state.leanbackMode && !cur?._embedPlayHinted) {
-          if (cur) cur._embedPlayHinted = true;
-          showToast('Toggled embed play — press 0 for Mouse if stream needs a direct click', 2800);
+        if (state.leanbackMode && willPlay && typeof window.setTvCursor === 'function') {
+          window.setTvCursor(true, true);
+          showToast('Cursor centered on Play — press OK/Enter to click Play · Back exits', 2800);
         }
       }
     }
@@ -5311,12 +5311,12 @@
           }
         };
 
-        // 11-second self-healing startup watchdog: auto-failover if playback hasn't actually started
+        // 6.5-second self-healing startup watchdog: auto-failover if playback hasn't actually started
         failoverTimer = setTimeout(() => {
           if (!playbackStarted && state.currentStream === cur && cur.activeIdx === idx) {
             triggerFailover(cur, idx, 'Stream timed out');
           }
-        }, 11000);
+        }, 6500);
 
         if (linkObj.isMpegTs) {
           const bootMpegTs = () => {
@@ -8651,12 +8651,23 @@
         playerBox.appendChild(ov);
       }
 
-      function setTvCursor(on) {
+      function setTvCursor(on, centerOnPlayer = false) {
         tvCur.on = Boolean(on);
+        if (tvCur.on && centerOnPlayer) {
+          const box = document.getElementById('playerMediaBox')?.getBoundingClientRect();
+          if (box && box.width > 40) {
+            tvCur.x = Math.round(box.left + box.width / 2);
+            tvCur.y = Math.round(box.top + box.height / 2);
+          } else {
+            tvCur.x = Math.round(window.innerWidth / 2);
+            tvCur.y = Math.round(window.innerHeight / 2);
+          }
+        }
         cursorEl.classList.toggle('on', tvCur.on);
         if (tvCur.on) {
+          document.getElementById('playerSection')?.classList.add('tv-osd-hidden');
           cursorEl.style.transform = `translate(${tvCur.x}px, ${tvCur.y}px)`;
-          showToast('Mouse on — arrows move, OK clicks, Back turns it off', 3200);
+          if (!centerOnPlayer) showToast('Mouse on — arrows move, OK clicks, Back turns it off', 3200);
           document.activeElement?.blur?.();
         } else {
           if (tvCur.hover) tvCur.hover.classList.remove('tv-cursor-hover');
@@ -9197,9 +9208,9 @@
       });
     }
 
-    // Seasonal Decor Engine (Christmas Snow + String Lights + Santa Hat + Snowball Transition; Easter; Halloween; Summer)
+    // Seasonal Decor Engine (opt-in via fubu_seasonal_decor === '1' for clean Prime-style default UI)
     function initSeasonalDecor() {
-      if (localStorage.getItem('fubu_seasonal_decor') === '0') return;
+      if (localStorage.getItem('fubu_seasonal_decor') !== '1') return;
       const now = new Date();
       const m = now.getMonth() + 1;
       const d = now.getDate();
