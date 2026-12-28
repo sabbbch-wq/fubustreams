@@ -3299,10 +3299,14 @@ async function syncFamelackHls() {
   const sources = [
     'https://iptv-org.github.io/iptv/countries/us.m3u',
     'https://iptv-org.github.io/iptv/countries/ca.m3u',
+    'https://iptv-org.github.io/iptv/countries/uk.m3u',
     'https://iptv-org.github.io/iptv/categories/sports.m3u',
     'https://iptv-org.github.io/iptv/categories/entertainment.m3u',
+    'https://iptv-org.github.io/iptv/categories/movies.m3u',
+    'https://iptv-org.github.io/iptv/categories/news.m3u',
     'https://iptv-org.github.io/iptv/categories/kids.m3u',
     'https://iptv-org.github.io/iptv/categories/cooking.m3u',
+    'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8',
     'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_usa.m3u8',
     'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_canada.m3u8'
   ];
@@ -5390,8 +5394,10 @@ app.get('/api/vod-links', async (req, res) => {
           sandboxSafe: false,
           sourceType: 'embed'
         },
-        { label: 'MultiEmbed HD', url: `https://multiembed.mov/directstream.php?video_id=${primaryImdbOrTmdb}${cleanTmdb ? '&tmdb=1' : ''}&s=${s}&e=${e}`, sandboxSafe: false, sourceType: 'embed' },
-        ...(cleanTmdb ? [{ label: 'NontonGo HD', url: `https://www.nontongo.win/embed/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' }] : [])
+        ...(cleanTmdb ? [
+          { label: 'VidSrc.pm HD', url: `https://vidsrc.pm/embed/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' },
+          { label: 'NontonGo HD', url: `https://www.nontongo.win/embed/tv/${cleanTmdb}/${s}/${e}`, sandboxSafe: false, sourceType: 'embed' }
+        ] : [])
       ]
     : [
         ...(cleanTmdb ? [
@@ -5408,8 +5414,10 @@ app.get('/api/vod-links', async (req, res) => {
           sandboxSafe: false,
           sourceType: 'embed'
         },
-        { label: 'MultiEmbed HD', url: `https://multiembed.mov/directstream.php?video_id=${primaryImdbOrTmdb}${cleanTmdb ? '&tmdb=1' : ''}`, sandboxSafe: false, sourceType: 'embed' },
-        ...(cleanTmdb ? [{ label: 'NontonGo HD', url: `https://www.nontongo.win/embed/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed' }] : [])
+        ...(cleanTmdb ? [
+          { label: 'VidSrc.pm HD', url: `https://vidsrc.pm/embed/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed' },
+          { label: 'NontonGo HD', url: `https://www.nontongo.win/embed/movie/${cleanTmdb}`, sandboxSafe: false, sourceType: 'embed' }
+        ] : [])
       ])];
 
   // Probe candidate embed sources so dead/404/empty sources are hidden from the user
