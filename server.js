@@ -2799,6 +2799,11 @@ async function syncCdnLiveDirectory() {
         cdnLiveDirCache = { updatedAt: now, byLowerName: {}, count: 0 };
         return cdnLiveDirCache;
       }
+      const probeHtml = await readBoundedText(probeRes, 256 * 1024).catch(() => '');
+      if (!parseCdnLiveM3u8FromHtml(probeHtml)) {
+        cdnLiveDirCache = { updatedAt: now, byLowerName: {}, count: 0 };
+        return cdnLiveDirCache;
+      }
       const data = JSON.parse(await readBoundedText(r, 1024 * 1024));
       const byLowerName = {};
       let count = 0;
