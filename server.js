@@ -6963,18 +6963,7 @@ const TVMAZE_NETWORK_TO_SLUG = {
   'tsn 5': 'tsn5',
   'sportsnet east': 'sportsnet',
   'sportsnet ontario': 'sportsnet',
-  'sportsnet one': 'sportsnet1',
-  'sportsnet 360': 'sportsnet360',
-  'espn2': 'espn2',
-  'espn 2': 'espn2',
-  'nba tv': 'nbatv',
-  'fox sports 1': 'fs1',
-  'cnn': 'cnn',
-  'msnbc': 'msnbc',
-  'fox news': 'foxnews',
-  'sky sports main event': 'skysports',
-  'sky sports premier league': 'skysports',
-  'sky sports news': 'skysports'
+  'espn 2': 'espn2'
 };
 
 let epgshareCache = { updatedAt: 0, bySlug: {} };
@@ -7084,20 +7073,25 @@ async function syncEpgshareXmltv() {
             if (slug) { chIdToSlug.set(chId, slug); break; }
           }
         }
-        const progRe = /<programme\s+start="([^"]+)"\s+stop="([^"]+)"\s+channel="([^"]+)"[^>]*>([\s\S]*?)<\/programme>/g;
+        const progRe = /<programme\s+([^>]+)>([\s\S]*?)<\/programme>/g;
         let pm;
         const tNow = Date.now();
         while ((pm = progRe.exec(xml)) !== null) {
-          const slug = chIdToSlug.get(pm[3]);
+          const attrs = pm[1];
+          const chM = attrs.match(/channel="([^"]+)"/);
+          const slug = chM ? chIdToSlug.get(chM[1]) : '';
           if (!slug) continue;
-          const startMs = parseXmltvDate(pm[1]);
-          const endMs = parseXmltvDate(pm[2]);
+          const stM = attrs.match(/start="([^"]+)"/);
+          const spM = attrs.match(/stop="([^"]+)"/);
+          const startMs = parseXmltvDate(stM?.[1]);
+          const endMs = parseXmltvDate(spM?.[1]);
           if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < tNow - 3600000 || startMs > tNow + 6 * 3600000) continue;
-          const tm = pm[4].match(/<title[^>]*>([^<]+)<\/title>/);
+          const body = pm[2];
+          const tm = body.match(/<title[^>]*>([^<]+)<\/title>/);
           if (!tm) continue;
           const title = decodeXml(tm[1]).trim();
           if (!title) continue;
-          const dsm = pm[4].match(/<desc[^>]*>([^<]+)<\/desc>/);
+          const dsm = body.match(/<desc[^>]*>([^<]+)<\/desc>/);
           const desc = dsm ? decodeXml(dsm[1]).trim().slice(0, 140) : '';
           if (!bySlug[slug]) bySlug[slug] = [];
           bySlug[slug].push({ title, desc, startMs, endMs, source: `epgshare-${code.toLowerCase()}` });
