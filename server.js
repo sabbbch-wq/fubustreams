@@ -2800,7 +2800,26 @@ async function syncCdnLiveDirectory() {
         return cdnLiveDirCache;
       }
       const probeHtml = await readBoundedText(probeRes, 256 * 1024).catch(() => '');
-      if (!parseCdnLiveM3u8FromHtml(probeHtml)) {
+      const probeM3u8 = parseCdnLiveM3u8FromHtml(probeHtml);
+      if (!probeM3u8) {
+        cdnLiveDirCache = { updatedAt: now, byLowerName: {}, count: 0 };
+        return cdnLiveDirCache;
+      }
+      const m3u8ProbeRes = await extractors.safeFetch(probeM3u8, {
+        headers: {
+          'User-Agent': extractors.DEFAULT_UA,
+          'Referer': 'https://api.cdnlivetv.tv/',
+          'Origin': 'https://api.cdnlivetv.tv',
+          'Accept': '*/*'
+        },
+        timeoutMs: 3500,
+        maxRedirects: 2,
+        isBlockedPrivateHost
+      }).catch(() => null);
+      const m3u8ProbeTxt = (m3u8ProbeRes && m3u8ProbeRes.ok)
+        ? await readBoundedText(m3u8ProbeRes, 16 * 1024).catch(() => '')
+        : '';
+      if (!m3u8ProbeTxt.trimStart().startsWith('#EXTM3U')) {
         cdnLiveDirCache = { updatedAt: now, byLowerName: {}, count: 0 };
         return cdnLiveDirCache;
       }
@@ -2820,6 +2839,46 @@ async function syncCdnLiveDirectory() {
       }
     } catch (_) {}
     return cdnLiveDirCache;
+  });
+}
+
+let wideIptvHealthCache = { updatedAt: 0, ok: false };
+async function syncWideIptvHealth() {
+  if (IS_CF_WORKER || isMeteredOriginHost()) return false;
+  const now = Date.now();
+  if (now - wideIptvHealthCache.updatedAt < 10 * 60 * 1000) {
+    return wideIptvHealthCache.ok;
+  }
+  return coalesceInFlight('syncWideIptvHealth', async () => {
+    let ok = false;
+    try {
+      const r = await extractors.safeFetch('https://wideiptv.top/player/TSN1', {
+        headers: { 'User-Agent': extractors.DEFAULT_UA, 'Referer': 'https://wideiptv.top/' },
+        timeoutMs: 4000,
+        maxRedirects: 2,
+        isBlockedPrivateHost
+      });
+      if (r.ok) {
+        const html = await readBoundedText(r, 256 * 1024);
+        const streamUrl = html.match(/streamUrl:\s*"([^"]+)"/)?.[1]?.replace(/\\\//g, '/');
+        if (streamUrl && /^https?:\/\/.+\.m3u8/i.test(streamUrl)) {
+          const mRes = await extractors.safeFetch(streamUrl, {
+            headers: { 'User-Agent': extractors.DEFAULT_UA, 'Referer': 'https://wideiptv.top/', 'Origin': 'https://wideiptv.top' },
+            timeoutMs: 4000,
+            maxRedirects: 2,
+            isBlockedPrivateHost
+          });
+          if (mRes.ok) {
+            const mTxt = await readBoundedText(mRes, 16 * 1024);
+            ok = mTxt.trimStart().startsWith('#EXTM3U');
+          }
+        }
+      }
+    } catch (_) {
+      ok = false;
+    }
+    wideIptvHealthCache = { updatedAt: now, ok };
+    return ok;
   });
 }
 
@@ -3509,7 +3568,7 @@ app.get('/api/stream-frame', async (req, res) => {
 });
 
 // Multi-Source Link Builder: Health-Ranked Proxied HLS + Server-Extracted Ad-Free HLS + Active DaddyLive Mirrors
-function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdnDir = null) {
+function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdnDir = null, wideHealthy = true) {
   const links = [];
   const rankedHls = rankHlsItemsByHealth(hlsItems);
   const targetHlsUrls = rankedHls.map(h => h.directCdn ? h.url : `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
@@ -3536,8 +3595,8 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
     });
   });
 
-  // 1b. Server-extracted Ad-Free Direct HLS (enabled only on local/residential LAN — wideiptv blocks Cloudflare Worker egress & burns metered origin bandwidth)
-  const wideSlug = (!IS_CF_WORKER && !isMeteredOriginHost()) ? WIDEIPTV_CHANNEL_SLUGS[channelObj.slug] : null;
+  // 1b. Server-extracted Ad-Free Direct HLS (enabled only on local/residential LAN when wideiptv is healthy — wideiptv blocks Cloudflare Worker egress & burns metered origin bandwidth)
+  const wideSlug = (!IS_CF_WORKER && !isMeteredOriginHost() && wideHealthy) ? WIDEIPTV_CHANNEL_SLUGS[channelObj.slug] : null;
   if (wideSlug) {
     const cleanUrl = `/api/clean-hls?p=wideiptv&slug=${encodeURIComponent(wideSlug)}`;
     links.push({
@@ -3761,10 +3820,11 @@ const REAL_CHANNEL_LOGOS = {
 
 app.get('/api/channels', async (req, res) => {
   // Never probe all HLS streams on serverless cold starts (zero wasted origin bandwidth)
-  const [{ map, activeDomain }, hlsMap, cdnDir] = await Promise.all([
+  const [{ map, activeDomain }, hlsMap, cdnDir, wideHealthy] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
-    syncCdnLiveDirectory()
+    syncCdnLiveDirectory(),
+    syncWideIptvHealth()
   ]);
   const channels = VERIFIED_CHANNELS.map(ch => {
     const exactId = resolveExactChannelId(ch, map);
@@ -3776,7 +3836,7 @@ app.get('/api/channels', async (req, res) => {
       category: ch.category,
       logo: `/api/logo/${ch.slug}.svg`,
       realLogo: REAL_CHANNEL_LOGOS[ch.slug] ? `${TV_LOGO_CDN}${REAL_CHANNEL_LOGOS[ch.slug]}` : `/api/logo/${ch.slug}.svg`,
-      links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, cdnDir)
+      links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, cdnDir, wideHealthy)
     };
   });
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);

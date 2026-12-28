@@ -475,13 +475,14 @@ assert(spWithReplayMeta === spEvents.length, `/api/sports provides leagueLogo & 
 
 // 12. v22.2 Inside-out Ad-Free Direct HLS extraction (/api/clean-hls + full Master -> Child -> .ts Referer bridge)
 const adFreeChannels = channels.filter(c => (c.links || []).some(l => l.adFreeExtracted && String(l.url || '').startsWith('/api/clean-hls')));
-assert(adFreeChannels.length >= 17, `/api/channels equips ${adFreeChannels.length} major networks with server-extracted Ad-Free Direct HLS`);
 const cleanTsn1Res = await apiFetch(`${base}/api/clean-hls?p=wideiptv&slug=TSN1`);
 const cleanTsn1Txt = await cleanTsn1Res.text();
 const tsn1ChildLine = cleanTsn1Txt.split('\n').map(l => l.trim()).find(l => l.startsWith('/api/hls-proxy?') && l.includes('cb=1'));
-if (h.isCloudflare && cleanTsn1Res.status === 503) {
-  assert(true, `/api/clean-hls (wideiptv) gracefully reports 503 when wideiptv.top blocks Cloudflare Worker egress`);
+if ((h.isCloudflare || adFreeChannels.length === 0) && cleanTsn1Res.status === 503) {
+  assert(adFreeChannels.length === 0, `/api/channels gates offline wideiptv/cdn clean-hls cleanly (${adFreeChannels.length} dead clean-hls links injected)`);
+  assert(true, `/api/clean-hls (wideiptv) gracefully reports 503 when upstream/egress is blocked`);
 } else {
+  assert(adFreeChannels.length >= 17, `/api/channels equips ${adFreeChannels.length} major networks with server-extracted Ad-Free Direct HLS`);
   assert(cleanTsn1Res.status === 200 && cleanTsn1Txt.trimStart().startsWith('#EXTM3U') && Boolean(tsn1ChildLine), `/api/clean-hls (wideiptv TSN1 1080p60) returns live ad-free #EXTM3U with cb=1 child playlist`);
 }
 if (tsn1ChildLine) {
