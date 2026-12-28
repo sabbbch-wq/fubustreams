@@ -4697,6 +4697,7 @@
       }
       const safeIdx = Math.max(0, Math.min(startIdx, Math.max(0, (ch.links?.length || 1) - 1)));
       state.currentStream = { kind: 'live', slug: ch.slug, title: ch.name, links: ch.links, badge: `Live TV • Ch ${ch.id}`, activeIdx: safeIdx, channelIndex: idx, runtime: 60 };
+      window.fubuTrack?.('play_channel', { slug: ch.slug, sourceIdx: safeIdx });
       openPlayerUI();
     }
 
@@ -4744,6 +4745,7 @@
       let item = itemRegistry[String(id)];
       if (!item) return;
       const reqId = ++vodPlaySeq;
+      window.fubuTrack?.('play_vod', { id: String(item.id), type: item.type || 'movie', season, episode });
 
       // Ensure episodes for this show are loaded so the player sidebar & Next Episode work cleanly
       if (item.type === 'tv' && (state.detailEpisodesForId !== String(item.id) || state.detailEpisodes.length === 0)) {
@@ -5123,6 +5125,7 @@
       }
       cur._failedIdxs = cur._failedIdxs || new Set();
       cur._failedIdxs.add(idx);
+      window.fubuTrack?.('source_failover', { kind: cur.kind, slug: cur.slug || cur.id || '', failedIdx: idx, reason: String(reason || '').slice(0, 60) });
       if (failedLink?.url) sessionFailedUrls.add(failedLink.url);
       if (failedLink?.directUrl) sessionFailedUrls.add(failedLink.directUrl);
       let nextIdx = -1;

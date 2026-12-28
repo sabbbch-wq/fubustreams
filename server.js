@@ -7569,6 +7569,7 @@ app.get('/api/similar', async (req, res) => {
 
 // Startup-Stack Observability & Transactional Helpers (Sentry + PostHog + Resend, env-gated)
 const recentErrorsRing = [];
+const analyticsCounts = new Map();
 const sentryDedupMap = new Map();
 
 function parseSentryDsn(dsn = '') {
@@ -7631,6 +7632,7 @@ async function reportSentryError(err, context = {}) {
 }
 
 async function capturePosthogEvent(event, distinctId = 'anonymous', props = {}) {
+  if (event) analyticsCounts.set(event, (analyticsCounts.get(event) || 0) + 1);
   const apiKey = String(process.env.POSTHOG_KEY || '').trim();
   if (!apiKey || !event) return false;
   const host = String(process.env.POSTHOG_HOST || 'https://us.i.posthog.com').replace(/\/+$/, '');
@@ -7703,6 +7705,24 @@ app.post('/api/admin/send-invite-email', async (req, res) => {
   }).catch(e => ({ ok: false, error: e.message }));
   if (!result.ok) return res.status(503).json(result);
   res.json(result);
+});
+
+app.get('/api/admin/diagnostics', (req, res) => {
+  if (!hasValidAdminKey(req)) return res.status(401).json({ error: 'Unauthorized' });
+  res.json({
+    ok: true,
+    version: APP_VERSION,
+    integrations: {
+      cloudflare: true,
+      github: true,
+      upstashRedis: Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN),
+      sentry: Boolean(process.env.SENTRY_DSN),
+      posthog: Boolean(process.env.POSTHOG_KEY),
+      resend: Boolean(process.env.RESEND_API_KEY)
+    },
+    analyticsCounts: Object.fromEntries(analyticsCounts.entries()),
+    recentErrors: recentErrorsRing.slice(-15).reverse()
+  });
 });
 
 app.get('*', (req, res) => {
