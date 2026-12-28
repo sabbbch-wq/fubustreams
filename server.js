@@ -1378,8 +1378,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['ici radio-canada tele', 'ici tele montreal', 'radio-canada', 'cbft'],
     m3uKeys: [],
     verifiedHls: [
-      { label: 'ICI Télé Montréal 1080p (Direct HLS)', url: 'https://rcavlive-dai.akamaized.net/hls/live/696614/cancbftprem/master.m3u8', exactNetwork: true },
-      { label: 'ICI Radio-Canada Montréal (Backup HLS)', url: 'https://rcavlive.akamaized.net/hls/live/696615/xcancbft/master.m3u8', exactNetwork: true }
+      { label: 'ICI Télé Montréal HD (Direct HLS)', url: 'https://rcavlive.akamaized.net/hls/live/696615/xcancbft/master.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -2789,6 +2788,17 @@ async function syncCdnLiveDirectory() {
         isBlockedPrivateHost
       });
       if (!r.ok) return cdnLiveDirCache;
+      // Probe 1 player endpoint so 401/403 upstream blocks never inject 35+ dead p=cdn Source #1 links
+      const probeRes = await extractors.safeFetch('https://api.cdnlivetv.tv/api/v1/channels/player/?name=ESPN%20HD%20US&code=&user=cdnlivetv&plan=free', {
+        headers: { 'User-Agent': extractors.DEFAULT_UA, 'Referer': 'https://cdnlivetv.tv/' },
+        timeoutMs: 3500,
+        maxRedirects: 2,
+        isBlockedPrivateHost
+      }).catch(() => null);
+      if (!probeRes || !probeRes.ok) {
+        cdnLiveDirCache = { updatedAt: now, byLowerName: {}, count: 0 };
+        return cdnLiveDirCache;
+      }
       const data = JSON.parse(await readBoundedText(r, 1024 * 1024));
       const byLowerName = {};
       let count = 0;
@@ -3330,7 +3340,7 @@ async function syncFamelackHls() {
           currentTitle = cleanM3uName(rawTitle);
         } else if (line.startsWith('http') && line.includes('.m3u8') && currentTitle) {
           const streamUrl = line.trim();
-          if (isNonEnglishRegion(rawTitle) || isBadCommunityStreamUrl(streamUrl)) {
+          if (isNonEnglishRegion(rawTitle) || isBadCommunityStreamUrl(streamUrl) || /(?:10shake-nsw\.m3u8|amg01079-nbcuuk|USA_NESN\/index\.m3u8|185\.118\.50\.218\/cbc|dpg-eventstreams\.akamaized\.net\/hlnl|151\.80\.18\.177:86\/TF1_HD)/i.test(streamUrl)) {
             currentTitle = '';
             rawTitle = '';
             continue;
