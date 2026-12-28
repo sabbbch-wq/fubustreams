@@ -2681,7 +2681,8 @@
           }
         } catch (_) {}
         if (osdBtn) osdBtn.textContent = willPlay ? 'Pause' : 'Play';
-        if (state.leanbackMode && willPlay && typeof window.setTvCursor === 'function') {
+        if (state.leanbackMode && (willPlay || !cur?._embedCursorActivatedOnce) && typeof window.setTvCursor === 'function') {
+          if (cur) cur._embedCursorActivatedOnce = true;
           window.setTvCursor(true, true);
           showToast('Cursor centered on Play — press OK/Enter to click Play · Back exits', 2800);
         }
