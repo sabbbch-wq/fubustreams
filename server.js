@@ -7666,7 +7666,7 @@ async function sendResendEmail({ to, subject, html }) {
   return r.ok ? { ok: true, id: data.id || null } : { ok: false, error: data.message || `HTTP ${r.status}` };
 }
 
-app.post('/api/telemetry/error', sameOriginMutationGuard, (req, res) => {
+app.post('/api/telemetry/error', requireSameOriginMutation, (req, res) => {
   const msg = String(req.body?.message || '').trim().slice(0, 400);
   if (!msg) return res.status(400).json({ ok: false });
   const errObj = new Error(msg);
@@ -7680,7 +7680,7 @@ app.post('/api/telemetry/error', sameOriginMutationGuard, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/telemetry/event', sameOriginMutationGuard, (req, res) => {
+app.post('/api/telemetry/event', requireSameOriginMutation, (req, res) => {
   const event = String(req.body?.event || '').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 64);
   if (!event) return res.status(400).json({ ok: false });
   const distinctId = String(req.body?.distinctId || 'anon').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 64);
