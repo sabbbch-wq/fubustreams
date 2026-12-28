@@ -9361,6 +9361,50 @@
       requestAnimationFrame(tick);
     }
 
+    // Privacy-safe Startup Stack Telemetry (Sentry + PostHog server relay; zero-overhead when unconfigured)
+    (function initFubuTelemetry() {
+      let anonId = '';
+      try {
+        anonId = localStorage.getItem('fubu_anon_id') || '';
+        if (!anonId) {
+          anonId = 'u_' + Math.random().toString(36).slice(2, 12);
+          localStorage.setItem('fubu_anon_id', anonId);
+        }
+      } catch (_) { anonId = 'anon'; }
+      const sentErrors = new Set();
+      window.fubuReportError = function (err, pathHint) {
+        try {
+          const msg = String(err?.message || err || '').slice(0, 350);
+          if (!msg || sentErrors.has(msg)) return;
+          sentErrors.add(msg);
+          const payload = JSON.stringify({
+            name: String(err?.name || 'ClientError').slice(0, 60),
+            message: msg,
+            stack: String(err?.stack || '').slice(0, 1500),
+            path: String(pathHint || location.hash || '/')
+          });
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon('/api/telemetry/error', new Blob([payload], { type: 'application/json' }));
+          } else {
+            fetch('/api/telemetry/error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+          }
+        } catch (_) {}
+      };
+      window.fubuTrack = function (event, props = {}) {
+        try {
+          const payload = JSON.stringify({ event, distinctId: anonId, props });
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon('/api/telemetry/event', new Blob([payload], { type: 'application/json' }));
+          } else {
+            fetch('/api/telemetry/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+          }
+        } catch (_) {}
+      };
+      window.addEventListener('error', (e) => { if (e?.error || e?.message) window.fubuReportError(e.error || e.message); });
+      window.addEventListener('unhandledrejection', (e) => { if (e?.reason) window.fubuReportError(e.reason); });
+      setTimeout(() => window.fubuTrack('app_open', { mode: state?.leanbackMode ? 'tv' : (window.innerWidth < 768 ? 'mobile' : 'desktop') }), 1200);
+    })();
+
     init();
     initSeasonalDecor();
     if (state.leanbackMode) {

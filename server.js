@@ -1987,7 +1987,17 @@ app.get('/api/health', (req, res) => {
     isCloudflare,
     isVercel,
     isRender,
-    storageBackend: hasCfKv ? 'Cloudflare KV (Edge)' : hasCloudBlob ? 'Vercel Blob (Cloud)' : (isCloudflare ? 'Cloudflare Edge Memory' : isRender ? 'Render Persistent Memory' : 'Local Store'),
+    storageBackend: (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
+      ? 'Upstash Redis (Distributed)'
+      : hasCfKv ? 'Cloudflare KV (Edge)' : hasCloudBlob ? 'Vercel Blob (Cloud)' : (isCloudflare ? 'Cloudflare Edge Memory' : isRender ? 'Render Persistent Memory' : 'Local Store'),
+    integrations: {
+      cloudflare: true,
+      github: true,
+      upstashRedis: Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN),
+      sentry: Boolean(process.env.SENTRY_DSN),
+      posthog: Boolean(process.env.POSTHOG_KEY),
+      resend: Boolean(process.env.RESEND_API_KEY)
+    },
     accessGateEnabled: isAccessGateEnabled(),
     adShieldEngine: `Multi-Layer (${ghosteryAdblocker ? `@ghostery/adblocker EasyList ${adblockState.ruleCount} rules` : `EasyList ${adblockState.ruleCount} curated rules`} + Aetherly Anti-Hijack + 3-Tier Smart Sandbox)`,
     originOffload: isCloudflare ? 'manifest-only + zero-cap edge bridge' : 'manifest-only (direct client-to-CDN segments)',
@@ -6006,7 +6016,39 @@ async function readStreamToString(stream) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+async function upstashRedisCmd(commandArr) {
+  const url = String(process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+  const token = String(process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  if (!url || !token || !Array.isArray(commandArr) || !commandArr.length) return null;
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(commandArr),
+      signal: AbortSignal.timeout(2500)
+    });
+    if (!r.ok) return null;
+    const json = await r.json().catch(() => null);
+    return json ? json.result : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 async function kvGet(key) {
+  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+    const raw = await upstashRedisCmd(['GET', `fubustreams:${key}`]);
+    if (typeof raw === 'string' && raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        memKvStore.set(key, parsed);
+        return parsed;
+      } catch (_) {}
+    }
+  }
   const cfKv = globalThis.__FUBU_KV__;
   if (cfKv && typeof cfKv.get === 'function') {
     try {
@@ -6039,6 +6081,10 @@ async function kvGet(key) {
 
 async function kvSet(key, value) {
   memKvStore.set(key, value);
+  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+    const ok = await upstashRedisCmd(['SET', `fubustreams:${key}`, JSON.stringify(value)]);
+    if (ok === 'OK') return 'Upstash Redis (Distributed)';
+  }
   const cfKv = globalThis.__FUBU_KV__;
   if (cfKv && typeof cfKv.put === 'function') {
     try {
@@ -7521,6 +7567,144 @@ app.get('/api/similar', async (req, res) => {
   res.json({ items: scored });
 });
 
+// Startup-Stack Observability & Transactional Helpers (Sentry + PostHog + Resend, env-gated)
+const recentErrorsRing = [];
+const sentryDedupMap = new Map();
+
+function parseSentryDsn(dsn = '') {
+  try {
+    const u = new URL(String(dsn).trim());
+    const projectId = u.pathname.replace(/^\/+|\/+$/g, '');
+    const publicKey = u.username;
+    if (!projectId || !publicKey) return null;
+    return {
+      envelopeUrl: `${u.protocol}//${u.host}/api/${projectId}/envelope/`,
+      authHeader: `Sentry sentry_version=7, sentry_key=${publicKey}, sentry_client=fubustreams/${APP_VERSION}`
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+async function reportSentryError(err, context = {}) {
+  const msg = String(err?.message || err || 'Unknown error').slice(0, 400);
+  const stack = String(err?.stack || '').slice(0, 2000);
+  const entry = { ts: new Date().toISOString(), message: msg, source: String(context.source || 'server').slice(0, 40), path: String(context.path || '').slice(0, 120) };
+  recentErrorsRing.push(entry);
+  if (recentErrorsRing.length > 25) recentErrorsRing.shift();
+
+  const dsnCfg = parseSentryDsn(process.env.SENTRY_DSN || '');
+  if (!dsnCfg) return false;
+  const dedupKey = `${entry.source}:${msg.slice(0, 80)}`;
+  const now = Date.now();
+  if (now - (sentryDedupMap.get(dedupKey) || 0) < 15000) return false;
+  sentryDedupMap.set(dedupKey, now);
+  if (sentryDedupMap.size > 100) sentryDedupMap.clear();
+
+  const eventId = crypto.randomUUID().replace(/-/g, '');
+  const envelope = [
+    JSON.stringify({ event_id: eventId, sent_at: entry.ts }),
+    JSON.stringify({ type: 'event' }),
+    JSON.stringify({
+      event_id: eventId,
+      timestamp: now / 1000,
+      platform: 'node',
+      level: 'error',
+      release: `fubustreams@${APP_VERSION}`,
+      environment: IS_CF_WORKER ? 'cloudflare-workers' : (process.env.NODE_ENV || 'production'),
+      exception: { values: [{ type: String(err?.name || 'Error'), value: msg }] },
+      extra: { stack, ...context }
+    })
+  ].join('\n');
+
+  try {
+    await fetch(dsnCfg.envelopeUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-sentry-envelope', 'X-Sentry-Auth': dsnCfg.authHeader },
+      body: envelope,
+      signal: AbortSignal.timeout(2500)
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function capturePosthogEvent(event, distinctId = 'anonymous', props = {}) {
+  const apiKey = String(process.env.POSTHOG_KEY || '').trim();
+  if (!apiKey || !event) return false;
+  const host = String(process.env.POSTHOG_HOST || 'https://us.i.posthog.com').replace(/\/+$/, '');
+  try {
+    await fetch(`${host}/capture/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        api_key: apiKey,
+        event: String(event).slice(0, 64),
+        distinct_id: String(distinctId || 'anonymous').slice(0, 64),
+        properties: { ...props, app_version: APP_VERSION, $lib: 'fubustreams-server' }
+      }),
+      signal: AbortSignal.timeout(2500)
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function sendResendEmail({ to, subject, html }) {
+  const apiKey = String(process.env.RESEND_API_KEY || '').trim();
+  const from = String(process.env.RESEND_FROM || 'Fubustreams <onboarding@resend.dev>').trim();
+  if (!apiKey || !to || !subject || !html) return { ok: false, error: 'Resend not configured' };
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: Array.isArray(to) ? to : [String(to).trim()], subject: String(subject).slice(0, 140), html: String(html) }),
+    signal: AbortSignal.timeout(5000)
+  });
+  const data = await r.json().catch(() => ({}));
+  return r.ok ? { ok: true, id: data.id || null } : { ok: false, error: data.message || `HTTP ${r.status}` };
+}
+
+app.post('/api/telemetry/error', sameOriginMutationGuard, (req, res) => {
+  const msg = String(req.body?.message || '').trim().slice(0, 400);
+  if (!msg) return res.status(400).json({ ok: false });
+  const errObj = new Error(msg);
+  errObj.name = String(req.body?.name || 'ClientError').slice(0, 60);
+  errObj.stack = String(req.body?.stack || '').slice(0, 2000);
+  reportSentryError(errObj, {
+    source: 'client',
+    path: String(req.body?.path || '/').slice(0, 120),
+    ua: String(req.headers['user-agent'] || '').slice(0, 160)
+  }).catch(() => {});
+  res.json({ ok: true });
+});
+
+app.post('/api/telemetry/event', sameOriginMutationGuard, (req, res) => {
+  const event = String(req.body?.event || '').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 64);
+  if (!event) return res.status(400).json({ ok: false });
+  const distinctId = String(req.body?.distinctId || 'anon').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 64);
+  const props = (req.body?.props && typeof req.body.props === 'object' && !Array.isArray(req.body.props)) ? req.body.props : {};
+  capturePosthogEvent(event, distinctId, props).catch(() => {});
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/send-invite-email', async (req, res) => {
+  if (!hasValidAdminKey(req)) return res.status(401).json({ error: 'Unauthorized' });
+  const to = String(req.body?.to || '').trim();
+  const code = String(req.body?.code || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !code) {
+    return res.status(400).json({ error: 'Valid email (to) and invite code required' });
+  }
+  const result = await sendResendEmail({
+    to,
+    subject: 'Your Fubustreams Beta Invite',
+    html: `<div style="font-family:sans-serif;background:#0a0a0c;color:#f4f4f5;padding:24px;border-radius:12px"><h2>Welcome to Fubustreams</h2><p>Your beta invite code is: <strong style="font-size:18px;letter-spacing:1px">${escapeHtml(code)}</strong></p></div>`
+  }).catch(e => ({ ok: false, error: e.message }));
+  if (!result.ok) return res.status(503).json(result);
+  res.json(result);
+});
+
 app.get('*', (req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   if (IS_CF_WORKER) {
@@ -7533,6 +7717,7 @@ app.get('*', (req, res) => {
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   const status = err?.status || err?.statusCode || (err?.type === 'entity.parse.failed' ? 400 : 500);
+  if (status >= 500) reportSentryError(err, { source: 'express', path: req.path }).catch(() => {});
   if (req.path.startsWith('/api/')) {
     return res.status(status).json({ error: status >= 500 ? 'Internal server error' : (err?.message || 'Bad request') });
   }
@@ -7541,6 +7726,7 @@ app.use((err, req, res, next) => {
 
 process.on('unhandledRejection', (reason) => {
   console.error('[Fubustreams] Unhandled promise rejection:', reason?.message || reason);
+  reportSentryError(reason instanceof Error ? reason : new Error(String(reason || 'UnhandledRejection')), { source: 'unhandledRejection' }).catch(() => {});
 });
 
 if (require.main === module) {
