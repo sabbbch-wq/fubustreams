@@ -5710,8 +5710,8 @@ const EPG_DAYPARTS = {
   },
   icirdi: {
     overnight: ['Le Téléjournal (Reprise)', 'RDI Nuit en continu', '24•60 (Reprise)'],
-    morning: ['RDI Matin', 'RDI Matin Week-end', 'Mordus de politique'],
-    afternoon: ['RDI Direct', '24•60 en direct', 'Zone Info'],
+    morning: ["D'abord l'info", 'RDI Matin', 'RDI en direct'],
+    afternoon: ['Mordus de politique', 'RDI Direct', 'Zone Info'],
     primetime: ['Le Téléjournal avec Céline Galipeau', '24•60', 'Les coulisses du pouvoir']
   },
   tva: {
@@ -5790,6 +5790,12 @@ function resolveDaypartProgram(ch, slotHour24, dayOfWeek) {
   if (ch.slug === 'sportsnet1' && h === 12) return 'Hockey Central at Noon';
   if (ch.slug === 'skysports' && dayOfWeek === 1 && h >= 19 && h <= 21) return 'Monday Night Football';
   if (ch.slug === 'espn' && dayOfWeek === 6 && h >= 9 && h <= 11) return 'College GameDay';
+  if (ch.slug === 'icirdi') {
+    const isWeekday = dayOfWeek >= 1 && dayOfWeek <= 5;
+    if (h >= 6 && h <= 8) return isWeekday ? "D'abord l'info" : 'RDI Matin Week-end';
+    if (h >= 9 && h <= 11) return isWeekday ? 'RDI Matin' : 'RDI Matin Week-end';
+    if (h === 12) return isWeekday ? 'Mordus de politique' : 'RDI en direct';
+  }
 
   const dp = EPG_DAYPARTS[ch.slug];
   if (dp && Array.isArray(dp[daypart]) && dp[daypart].length) {
