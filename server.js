@@ -7692,7 +7692,7 @@ app.post('/api/telemetry/event', requireSameOriginMutation, (req, res) => {
 });
 
 app.post('/api/admin/send-invite-email', async (req, res) => {
-  if (!hasValidAdminKey(req)) return res.status(401).json({ error: 'Unauthorized' });
+  if (!isAdminAuthorized(req)) return res.status(401).json({ error: 'Unauthorized' });
   const to = String(req.body?.to || '').trim();
   const code = String(req.body?.code || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !code) {
@@ -7708,7 +7708,7 @@ app.post('/api/admin/send-invite-email', async (req, res) => {
 });
 
 app.get('/api/admin/diagnostics', (req, res) => {
-  if (!hasValidAdminKey(req)) return res.status(401).json({ error: 'Unauthorized' });
+  if (!isAdminAuthorized(req)) return res.status(401).json({ error: 'Unauthorized' });
   res.json({
     ok: true,
     version: APP_VERSION,
