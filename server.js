@@ -3870,7 +3870,7 @@ app.get('/api/stream-health', async (req, res) => {
 });
 
 app.post('/api/stream-health/report', (req, res) => {
-  const { url, ok = false } = req.body || {};
+  const { url, ok = false, latencyMs = null } = req.body || {};
   if (!url || typeof url !== 'string' || url.length > 2048 || !/^https?:\/\//i.test(url.trim())) {
     return res.status(400).json({ error: 'Invalid stream url' });
   }
@@ -3880,10 +3880,11 @@ app.post('/api/stream-health/report', (req, res) => {
     return res.status(403).json({ error: 'Forbidden host' });
   }
   const cleanUrl = parsed.href;
+  const validLatency = (typeof latencyMs === 'number' && Number.isFinite(latencyMs) && latencyMs >= 0 && latencyMs < 60000) ? Math.round(latencyMs) : null;
   const prev = streamHealthCache.get(cleanUrl) || {};
   if (ok) {
-    streamHealthCache.set(cleanUrl, { ...prev, ok: true, status: 'fast', clientDegradedUntil: 0, checkedAt: Date.now() });
-    sourceHealthMgr.recordOutcome(cleanUrl, true, prev.latencyMs || null, false);
+    streamHealthCache.set(cleanUrl, { ...prev, ok: true, status: 'fast', latencyMs: validLatency ?? prev.latencyMs ?? null, clientDegradedUntil: 0, checkedAt: Date.now() });
+    sourceHealthMgr.recordOutcome(cleanUrl, true, validLatency ?? prev.latencyMs ?? null, false);
   } else {
     streamHealthCache.set(cleanUrl, {
       ...prev,

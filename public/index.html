@@ -26,6 +26,7 @@
   <script src="/ts-ad-detector.js" defer></script>
   <script src="/js/profile-sync.js" defer></script>
   <script src="/js/tv-bridge.js" defer></script>
+  <script src="/js/ui-polish.js" defer></script>
   <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" defer></script>
   <style>
     /* Unslop Design System — Dark Graphite Broadcast Monitor (unslop by @heydamir, CC BY 4.0) */
@@ -4973,6 +4974,7 @@
       const safeIdx = Math.max(0, Math.min(startIdx, Math.max(0, (ch.links?.length || 1) - 1)));
       state.currentStream = { kind: 'live', slug: ch.slug, title: ch.name, links: ch.links, badge: `Live TV • Ch ${ch.id}`, activeIdx: safeIdx, channelIndex: idx, runtime: 60 };
       window.fubuTrack?.('play_channel', { slug: ch.slug, sourceIdx: safeIdx });
+      window.FubuUiPolish?.showChannelSurfOsd?.(ch, state.epg?.[ch.slug]);
       openPlayerUI();
     }
 
@@ -5025,7 +5027,10 @@
       // Ensure episodes for this show are loaded so the player sidebar & Next Episode work cleanly
       if (item.type === 'tv' && (state.detailEpisodesForId !== String(item.id) || state.detailEpisodes.length === 0)) {
         try {
-          const epData = await fetchShowEpisodes(item);
+          const epData = await Promise.race([
+            fetchShowEpisodes(item),
+            new Promise(r => setTimeout(() => r({}), 1500))
+          ]);
           if (reqId !== vodPlaySeq) return;
           if (epData.show) item = mergeEnrichedShow(item, epData.show);
           if (epData.episodes?.length) {
@@ -5974,6 +5979,7 @@
     }
 
     function switchView(view) {
+      window.FubuUiPolish?.saveViewScroll?.(state.view);
       if (state.currentStream && !state.playerMinimized && !document.getElementById('playerSection')?.classList.contains('hidden')) {
         minimizePlayer(true);
       }
@@ -5985,7 +5991,11 @@
       }
       state.view = view;
       renderView();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (view === 'movies' || view === 'series' || view === 'livetv' || view === 'tvguide') {
+        window.FubuUiPolish?.restoreViewScroll?.(view);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
 
     async function testResidentialTunnel() {
@@ -6325,6 +6335,17 @@
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
+                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
+                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
+                </div>
+                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
+              </div>
+              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
                   <div class="font-medium text-sm text-[#ededed]">Account &amp; access</div>
                   <div class="text-xs text-[#85858b] mt-0.5">
                     <span class="font-medium text-[#ededed]">${escapeHtml(state.auth.label || (state.auth.gateEnabled ? 'Invited member' : 'Local'))}</span>
@@ -6411,6 +6432,17 @@
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
+                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
+                </div>
+                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
+              </div>
+              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div>
                 <div class="font-medium text-sm text-[#ededed]">Favorite teams &amp; alerts</div>
                 <p class="text-xs text-[#85858b] mt-0.5">${state.gameAlerts.length} active reminders • Notifications: ${'Notification' in window ? Notification.permission : 'unsupported'}</p>
@@ -6435,6 +6467,17 @@
                 <div class="text-xs text-[#85858b]">Larger logos, text, and remote focus rings for TV screens</div>
               </div>
               <button id="settingsLeanbackBtn" onclick="toggleLeanbackMode()" class="px-4 py-2 rounded-lg text-xs font-medium ${state.leanbackMode ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6]'}">${state.leanbackMode ? 'On' : 'Off'}</button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
+                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
+                </div>
+                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
+              </div>
+              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
@@ -6500,6 +6543,17 @@
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
+                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
+                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
+                </div>
+                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
+              </div>
+              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
                   <div class="font-medium text-sm text-[#ededed]">Cloud sync</div>
                   <p class="text-xs text-[#85858b] mt-0.5">Sync favorites (${state.favorites.length}), history (${state.continueWatching.length}), and channels across devices with a 6-digit PIN</p>
                 </div>
@@ -6558,6 +6612,17 @@
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
+                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
+                </div>
+                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
+              </div>
+              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div>
                 <div class="font-medium text-sm text-[#ededed]">Stream quality</div>
                 <div class="text-xs text-[#85858b]">Limit maximum video resolution to reduce data usage</div>
@@ -6590,6 +6655,17 @@
                   class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Save</button>
                 ${state.externalProxy ? `<button onclick="state.externalProxy='';localStorage.removeItem('fubu_external_proxy');showToast('Stream proxy cleared');renderView()" class="px-3 py-2 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium">Clear</button>` : ''}
               </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
+                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
+                </div>
+                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
+              </div>
+              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
@@ -6659,7 +6735,7 @@
               <h1 class="text-2xl font-semibold text-[#ededed]">TV Guide</h1>
               <div class="flex flex-wrap items-center gap-1.5">
                 <input id="tvGuideFilterInput" type="text" value="${escapeHtml(state.epgSearch || '')}" oninput="onGuideSearchInput(this.value)" placeholder="Filter guide..." aria-label="Filter TV guide" class="h-8 w-36 sm:w-44 px-2.5 rounded-lg bg-[#19191b] border border-white/[0.08] text-xs text-[#ededed] placeholder-[#85858b]" />
-                ${cats.map(c => `<button data-cat="${escapeHtml(c)}" onclick="state.epgCategory=this.dataset.cat;renderView()" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.epgCategory===c?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${escapeHtml(c)}</button>`).join('')}
+                ${cats.map(c => `<button data-cat="${escapeHtml(c)}" onclick="state.epgCategory=this.dataset.cat;window.FubuUiPolish?.saveGuideCategory?.(this.dataset.cat);renderView()" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.epgCategory===c?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${escapeHtml(c)}</button>`).join('')}
               </div>
             </div>
 
@@ -8090,6 +8166,7 @@
           <div class="flex items-center gap-2 min-w-0">
             ${matchedCh ? `<img src="${escapeHtml(matchedCh.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(matchedCh.name)}" class="h-4 w-8 object-contain shrink-0" />` : ''}
             <span class="font-medium truncate">Screen ${idx + 1}: ${escapeHtml(slot ? slot.title : 'Empty')}</span>
+            ${(matchedCh && state.liveGamesByChannel?.[matchedCh.slug]) ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-mono shrink-0">${escapeHtml(state.liveGamesByChannel[matchedCh.slug].scoreText || 'LIVE')}</span>` : ''}
           </div>
           <div class="flex flex-wrap items-center gap-1 shrink-0">
             ${slot ? `<button id="mvSoloBtn-${idx}" onclick="toggleMultiViewSolo(${idx})" aria-label="Solo audio screen ${idx + 1}" class="px-2 py-1 rounded text-[11px] font-medium ${isSolo ? 'btn-primary' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}" title="${isSolo ? 'Un-solo audio' : 'Solo audio on this screen'}">${isSolo ? 'Solo' : (shouldMute ? uiIcon('volumeOff') : uiIcon('volume'))}</button>` : ''}
@@ -8372,6 +8449,7 @@
         const data = await res.json();
         if (data.epg) {
           state.epg = data.epg;
+          state.liveGamesByChannel = data.liveGamesByChannel || {};
           state.epgSlots = Array.isArray(data.slots) && data.slots.length === 3 ? data.slots : null;
           state.epgRealMatched = Number(data.realScheduleMatched || 0);
           if (state.miniGuideOpen) renderMiniGuide();
