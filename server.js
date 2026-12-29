@@ -4601,7 +4601,7 @@ app.get('/api/sports', async (req, res) => {
     withDeadline(syncLiveDirectory(), { map: liveDirectoryCache.map || {}, activeDomain: liveDirectoryCache.activeDomain || DL_MIRRORS[0] }, 5000),
     withDeadline(syncFamelackHls(), famelackCache.byName || {}, 5000),
     withDeadline(syncSportsGameSchedule(), sportsScheduleCache, 5000),
-    withDeadline(fetchEspnScoreboards(), espnScoreboardsCache.leagues || [], 6500),
+    withDeadline(fetchEspnScoreboards(), espnScoreboardsCache.leagues || [], 9500),
     withDeadline(syncCdnLiveDirectory(), cdnLiveDirCache, 5000),
     withDeadline(syncCdnLiveSports(), cdnLiveSportsCache.events || [], 5000)
   ]);
