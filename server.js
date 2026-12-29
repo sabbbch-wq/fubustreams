@@ -4593,13 +4593,17 @@ async function fetchEspnScoreboards() {
 
 app.get('/api/sports', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
+  const withDeadline = (p, fallback, ms = 6000) => Promise.race([
+    Promise.resolve(p).catch(() => fallback),
+    new Promise(r => setTimeout(() => r(fallback), ms))
+  ]);
   const [{ map, activeDomain }, hlsMap, sportsSched, espnLeagues, cdnDir, cdnSports] = await Promise.all([
-    syncLiveDirectory(),
-    syncFamelackHls(),
-    syncSportsGameSchedule(),
-    fetchEspnScoreboards(),
-    syncCdnLiveDirectory(),
-    syncCdnLiveSports()
+    withDeadline(syncLiveDirectory(), { map: liveDirectoryCache.map || {}, activeDomain: liveDirectoryCache.activeDomain || DL_MIRRORS[0] }, 5000),
+    withDeadline(syncFamelackHls(), famelackCache.byName || {}, 5000),
+    withDeadline(syncSportsGameSchedule(), sportsScheduleCache, 5000),
+    withDeadline(fetchEspnScoreboards(), espnScoreboardsCache.leagues || [], 6500),
+    withDeadline(syncCdnLiveDirectory(), cdnLiveDirCache, 5000),
+    withDeadline(syncCdnLiveSports(), cdnLiveSportsCache.events || [], 5000)
   ]);
 
   const espnCh = getChannelBySlug('espn');
