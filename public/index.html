@@ -1550,7 +1550,10 @@
         }
         if (!candidate) {
           try {
-            const extractUrls = links.map(l => l.url || l.rawUrl || '').filter(Boolean);
+            const activeLink = links[cur.activeIdx || 0];
+            const extractUrls = (cur.activeIdx > 0 && activeLink)
+              ? [activeLink.url || activeLink.rawUrl || ''].filter(Boolean)
+              : links.map(l => l.url || l.rawUrl || '').filter(Boolean);
             const er = await fetch('/api/cast/extract-hls', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1619,6 +1622,26 @@
               }
             } catch (_) {}
           }
+        }
+        if (!candidate) {
+          try {
+            const activeVodLink = links[cur.activeIdx || 0];
+            const vodExtractUrls = [...new Set([
+              activeVodLink?.url || activeVodLink?.rawUrl || '',
+              ...links.slice(0, 3).map(l => l.url || l.rawUrl || '')
+            ].filter(u => /^https?:\/\//i.test(u)))];
+            if (vodExtractUrls.length) {
+              const er = await fetch('/api/cast/extract-hls', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ urls: vodExtractUrls })
+              });
+              if (er.ok) {
+                const ed = await er.json().catch(() => ({}));
+                if (ed.signedUrl) return new URL(ed.signedUrl, window.location.origin).href;
+              }
+            }
+          } catch (_) {}
         }
       }
 
@@ -1740,7 +1763,8 @@
           if (!session) return false;
 
           const buildMediaInfo = (url) => {
-            const mi = new chrome.cast.media.MediaInfo(url, 'application/x-mpegURL');
+            const mediaMime = /\.mp4(\?|$)/i.test(url) ? 'video/mp4' : 'application/x-mpegURL';
+            const mi = new chrome.cast.media.MediaInfo(url, mediaMime);
             mi.contentUrl = url;
             mi.streamType = cur.kind === 'live'
               ? chrome.cast.media.StreamType.LIVE

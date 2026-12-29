@@ -6823,6 +6823,21 @@ app.post('/api/cast/extract-hls', async (req, res) => {
     }
     if (!/^https?:\/\//i.test(targetUrl)) continue;
     try {
+      const nativeHit = await nativeExtractor.extractDirectStream(targetUrl, { timeoutMs: 2500 }).catch(() => null);
+      if (nativeHit?.url) {
+        if (nativeHit.type === 'mp4') {
+          return res.json({ ok: true, signedUrl: nativeHit.url, contentType: 'video/mp4', extractedFrom: 'native-extractor' });
+        }
+        const origin = new URL(targetUrl).origin;
+        const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({ Referer: nativeHit.referer || `${origin}/`, Origin: origin }));
+        const proxiedRaw = `/api/hls-proxy?cb=1&url=${encodeURIComponent(nativeHit.url)}&h=${hdrParam}`;
+        const sess = await resolveCastPlaylistToSession({ rawUrl: proxiedRaw, req }).catch(() => null);
+        return res.json({
+          ok: true,
+          signedUrl: sess?.signedUrl || `${proxiedRaw}&ct=${encodeURIComponent(ct)}&ext=.m3u8`,
+          extractedFrom: 'native-extractor'
+        });
+      }
       const origin = new URL(targetUrl).origin;
       const r = await extractors.safeFetch(targetUrl, {
         headers: { 'User-Agent': extractors.DEFAULT_UA, 'Referer': `${origin}/`, 'Origin': origin },
