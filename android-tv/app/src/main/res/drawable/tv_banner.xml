@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-  <item>
-    <shape android:shape="rectangle">
-      <gradient
-        android:angle="135"
-        android:startColor="#141415"
-        android:endColor="#1e293b" />
-    </shape>
-  </item>
-  <item
-    android:gravity="center"
-    android:width="96dp"
-    android:height="96dp">
-    <bitmap android:src="@mipmap/ic_launcher" />
-  </item>
+    <item>
+        <shape android:shape="rectangle">
+            <size
+                android:width="320dp"
+                android:height="180dp" />
+            <gradient
+                android:angle="135"
+                android:startColor="#141416"
+                android:endColor="#1E293B" />
+        </shape>
+    </item>
+    <item
+        android:drawable="@drawable/ic_launcher"
+        android:gravity="center"
+        android:width="96dp"
+        android:height="96dp" />
 </layer-list>

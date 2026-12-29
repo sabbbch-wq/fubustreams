@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fubustreams</string>
+    <string name="player_error_title">Playback Error</string>
+    <string name="player_default_title">Fubustreams Live</string>
+</resources>

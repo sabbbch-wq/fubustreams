@@ -13,6 +13,9 @@ const { rateLimit } = require('express-rate-limit');
 const { XMLParser } = require('fast-xml-parser');
 const m3uPlaylistParser = require('iptv-playlist-parser');
 const extractors = require('./lib/extractors');
+const { createSourceHealthManager } = require('./lib/source-health');
+const { createNativeExtractor } = require('./lib/native-extractor');
+const { createEpgCache } = require('./lib/epg-cache');
 const IS_CF_WORKER = Boolean(typeof navigator !== 'undefined' && navigator?.userAgent === 'Cloudflare-Workers');
 let vercelBlob = null;
 if (!IS_CF_WORKER) {
@@ -3680,7 +3683,7 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
     );
   }
 
-  return links;
+  return sourceHealthMgr.rankLinks(links);
 }
 
 // Verified 90/90 official broadcast network logos from tv-logo/tv-logos via jsDelivr CDN (with /api/logo/:slug.svg fallback)
@@ -3880,6 +3883,7 @@ app.post('/api/stream-health/report', (req, res) => {
   const prev = streamHealthCache.get(cleanUrl) || {};
   if (ok) {
     streamHealthCache.set(cleanUrl, { ...prev, ok: true, status: 'fast', clientDegradedUntil: 0, checkedAt: Date.now() });
+    sourceHealthMgr.recordOutcome(cleanUrl, true, prev.latencyMs || null, false);
   } else {
     streamHealthCache.set(cleanUrl, {
       ...prev,
@@ -3889,6 +3893,7 @@ app.post('/api/stream-health/report', (req, res) => {
       clientDegradedUntil: Date.now() + 3 * 60 * 1000,
       checkedAt: Date.now()
     });
+    sourceHealthMgr.recordOutcome(cleanUrl, false, 9999, true);
   }
   res.json({ ok: true });
 });
@@ -5549,9 +5554,29 @@ app.get('/api/vod-links', async (req, res) => {
 
   const verifiedLinks = probeResults.filter(x => x.status === 'verified').map(x => x.link);
   const fallbackLinks = probeResults.filter(x => x.status === 'unknown').map(x => x.link);
-  const links = verifiedLinks.length
+  let links = verifiedLinks.length
     ? [...verifiedLinks, ...fallbackLinks.slice(0, 2)]
     : (fallbackLinks.length ? fallbackLinks : candidateLinks.slice(0, 2));
+  if (links.length && !links[0]?.isHls) {
+    const firstEmbed = links.find(l => l?.url && !l.isHls);
+    if (firstEmbed) {
+      const extracted = await nativeExtractor.extractDirectStream(firstEmbed.url, { timeoutMs: 2200 }).catch(() => null);
+      if (extracted?.url) {
+        const proxied = extracted.type === 'hls' ? `/api/hls-proxy?url=${encodeURIComponent(extracted.url)}` : extracted.url;
+        links = [{
+          label: `${firstEmbed.label.split(' ')[0]} Direct (Ad-Free)`,
+          url: proxied,
+          rawUrl: extracted.url,
+          iframeUrl: extracted.type === 'hls' ? `/api/hls-player?src=${encodeURIComponent(proxied)}` : proxied,
+          directUrl: extracted.url,
+          isHls: extracted.type === 'hls',
+          adFreeExtracted: true,
+          sourceType: extracted.type
+        }, ...links];
+      }
+    }
+  }
+  links = sourceHealthMgr.rankLinks(links);
 
   const payload = { links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } };
   if (links.length) vodLinksCache.set(vodCacheKey, payload);
@@ -7400,6 +7425,12 @@ app.get('/api/epg', async (req, res) => {
   const nextLabel = formatClock(new Date(slotStartMs + slotMs), userTimeZone);
   const laterLabel = formatClock(new Date(slotStartMs + slotMs * 2), userTimeZone);
 
+  const epgCacheKey = !customXmltvUrl ? `${userTimeZone}:${slotStartMs}` : '';
+  if (epgCacheKey) {
+    const cachedEpg = await epgCache.getCachedEpg(epgCacheKey).catch(() => null);
+    if (cachedEpg) return res.json(cachedEpg);
+  }
+
   // Fetch Live ESPN games (shared 30s cached scoreboard) + Real TVMaze US/CA Broadcast Schedule (+ optional custom XMLTV) in parallel
   const liveSportsBySlug = {};
   const customXmltvUrl = String(req.query.xmltv || '').trim();
@@ -7499,15 +7530,30 @@ app.get('/api/epg', async (req, res) => {
     };
   }
 
-  res.json({
+  const liveGamesByChannel = {};
+  for (const [slugKey, g] of Object.entries(liveSportsBySlug)) {
+    liveGamesByChannel[slugKey] = {
+      id: slugKey,
+      matchup: g.title,
+      scoreText: g.detail,
+      clock: g.detail,
+      channelSlug: slugKey
+    };
+  }
+  const epgPayload = {
     updatedAt: now.toISOString(),
     timeZone: userTimeZone,
     slots: [startLabel, nextLabel, laterLabel],
     progressPct: defaultProgressPct,
     remainingMins: defaultRemainingMins,
     realScheduleMatched: realLiveMatchedCount,
+    liveGamesByChannel,
     epg
-  });
+  };
+  if (epgCacheKey) {
+    epgCache.setCachedEpg(epgCacheKey, epgPayload, 120).catch(() => {});
+  }
+  res.json(epgPayload);
 });
 
 // Smart "More Like This" similar shows & movies recommender (franchise + genre + network + type scoring)
@@ -7687,6 +7733,9 @@ app.post('/api/telemetry/event', requireSameOriginMutation, (req, res) => {
   if (!event) return res.status(400).json({ ok: false });
   const distinctId = String(req.body?.distinctId || 'anon').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 64);
   const props = (req.body?.props && typeof req.body.props === 'object' && !Array.isArray(req.body.props)) ? req.body.props : {};
+  if (event === 'source_failover' && typeof props.url === 'string' && /^https?:\/\//i.test(props.url)) {
+    sourceHealthMgr.recordOutcome(props.url, false, 9999, true);
+  }
   capturePosthogEvent(event, distinctId, props).catch(() => {});
   res.json({ ok: true });
 });
@@ -7749,7 +7798,25 @@ process.on('unhandledRejection', (reason) => {
   reportSentryError(reason instanceof Error ? reason : new Error(String(reason || 'UnhandledRejection')), { source: 'unhandledRejection' }).catch(() => {});
 });
 
+const sourceHealthMgr = createSourceHealthManager({
+  upstashRedisCmd,
+  safeFetch: extractors.safeFetch,
+  isBlockedPrivateHost,
+  isServerless: Boolean(IS_CF_WORKER || process.env.VERCEL || process.env.RENDER)
+});
+const nativeExtractor = createNativeExtractor({
+  safeFetch: extractors.safeFetch,
+  isBlockedPrivateHost,
+  upstashRedisCmd,
+  defaultUa: extractors.DEFAULT_UA
+});
+const epgCache = createEpgCache({ upstashRedisCmd, maxEntries: 100, defaultTtlSec: 120 });
+
 if (require.main === module) {
+  sourceHealthMgr.startBackgroundProbe(async () => {
+    const hlsMap = await syncFamelackHls().catch(() => ({}));
+    return Object.values(hlsMap).flat().map(x => x?.url).filter(Boolean).slice(0, 80);
+  }, 10 * 60 * 1000);
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Fubustreams v${APP_VERSION} (Zero-Origin-Video Direct CDN + ${VERIFIED_CHANNELS.length} Live Channels + EPG) live on http://0.0.0.0:${PORT}`);
   });

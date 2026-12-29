@@ -24,6 +24,8 @@
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js" defer></script>
   <script src="/ts-ad-detector.js" defer></script>
+  <script src="/js/profile-sync.js" defer></script>
+  <script src="/js/tv-bridge.js" defer></script>
   <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" defer></script>
   <style>
     /* Unslop Design System — Dark Graphite Broadcast Monitor (unslop by @heydamir, CC BY 4.0) */
@@ -491,6 +493,223 @@
       letter-spacing: -0.025em;
     }
 
+    /* 10 High-Craft Transitions (Dark Graphite Broadcast Monitor) */
+    /* 1. Edge Glow (1px masked border spotlight + live player edge) */
+    @media (hover: hover) and (pointer: fine) {
+      .media-card::before,
+      .channel-card::before,
+      .sports-matchup-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        padding: 1px;
+        background: radial-gradient(200px circle at var(--mx, 50%) var(--my, 50%), rgba(237, 237, 237, 0.42), rgba(76, 195, 138, 0.16) 45%, transparent 72%);
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        opacity: 0;
+        transition: opacity 220ms var(--ease);
+        pointer-events: none;
+        z-index: 3;
+      }
+      .media-card:hover::before,
+      .channel-card:hover::before,
+      .sports-matchup-card:hover::before {
+        opacity: 1;
+      }
+    }
+    #playerMediaBox {
+      box-shadow: 0 0 0 1px rgba(237, 237, 237, 0.06), 0 18px 48px rgba(0, 0, 0, 0.55);
+      transition: box-shadow 300ms var(--ease), border-color 300ms var(--ease);
+    }
+    body.player-active #playerMediaBox {
+      box-shadow: 0 0 0 1px rgba(76, 195, 138, 0.22), 0 0 28px -8px rgba(76, 195, 138, 0.20), 0 20px 52px rgba(0, 0, 0, 0.65);
+    }
+
+    /* 2. Arc Paths (transient flying particle) */
+    .fubu-arc-dot {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 120;
+      background: #4cc38a;
+      box-shadow: 0 0 12px rgba(76, 195, 138, 0.75);
+      will-change: transform, opacity;
+    }
+
+    /* 3. Squash & Stretch */
+    @keyframes fubuSquashStretch {
+      0% { transform: scale(1, 1); }
+      32% { transform: scale(1.13, 0.87); }
+      68% { transform: scale(0.95, 1.05); }
+      100% { transform: scale(1, 1); }
+    }
+    .is-squashing {
+      animation: fubuSquashStretch 320ms var(--ease);
+    }
+
+    /* 4. Text Morph */
+    @keyframes fubuTextMorph {
+      0% { opacity: 0.25; filter: blur(3px); transform: translateY(2px) scale(0.97); }
+      100% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+    }
+    .text-morphing {
+      animation: fubuTextMorph 220ms var(--ease);
+    }
+
+    /* 5. Stagger */
+    @keyframes fubuStaggerIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .fubu-stagger {
+      animation: fubuStaggerIn 280ms var(--ease) both;
+      animation-delay: calc(min(var(--stagger-i, 0), 12) * 22ms);
+    }
+
+    /* 6. Genie Effect (modals & popovers) */
+    @keyframes fubuGenieTopRight {
+      0% { opacity: 0; transform-origin: top right; transform: perspective(700px) translateY(-6px) scale(0.68, 0.24) rotateX(10deg); }
+      65% { opacity: 1; transform-origin: top right; transform: perspective(700px) translateY(1px) scale(1.02, 0.99) rotateX(0deg); }
+      100% { opacity: 1; transform-origin: top right; transform: perspective(700px) translateY(0) scale(1, 1); }
+    }
+    @keyframes fubuGenieModal {
+      0% { opacity: 0; transform-origin: bottom center; transform: perspective(800px) translateY(26px) scale(0.76, 0.36) rotateX(8deg); }
+      68% { opacity: 1; transform-origin: bottom center; transform: perspective(800px) translateY(-2px) scale(1.015, 0.995) rotateX(0deg); }
+      100% { opacity: 1; transform-origin: bottom center; transform: perspective(800px) translateY(0) scale(1, 1); }
+    }
+    #profileMenu:not(.hidden),
+    #playerMorePopover:not(.hidden),
+    #searchDropdown:not(.hidden) {
+      animation: fubuGenieTopRight 260ms var(--ease) forwards;
+    }
+    #tvCastModal:not(.hidden) > div,
+    #commandPaletteModal:not(.hidden) > div,
+    #sportsReplayModal:not(.hidden) > div {
+      animation: fubuGenieModal 280ms var(--ease) forwards;
+    }
+
+    /* 7. Icon Swap */
+    #mobileSearchToggleBtn .icon-swap-search,
+    #mobileSearchToggleBtn .icon-swap-close {
+      position: absolute;
+      transition: transform 220ms var(--ease), opacity 180ms var(--ease);
+    }
+    #mobileSearchToggleBtn .icon-swap-close {
+      opacity: 0;
+      transform: scale(0.5) rotate(-45deg);
+    }
+    header.mobile-search-open #mobileSearchToggleBtn .icon-swap-search {
+      opacity: 0;
+      transform: scale(0.5) rotate(45deg);
+    }
+    header.mobile-search-open #mobileSearchToggleBtn .icon-swap-close {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+    @keyframes fubuIconSwapIn {
+      0% { opacity: 0; transform: scale(0.55) rotate(-18deg); }
+      70% { opacity: 1; transform: scale(1.12) rotate(3deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+    .icon-swapping {
+      animation: fubuIconSwapIn 240ms var(--ease);
+    }
+
+    /* 8. Odometer */
+    .odometer-wrap {
+      display: inline-flex;
+      overflow: hidden;
+      line-height: 1.15;
+      vertical-align: middle;
+    }
+    .odometer-digit {
+      display: inline-block;
+      animation: fubuOdometerRoll 260ms var(--ease) both;
+      animation-delay: calc(var(--digit-i, 0) * 28ms);
+    }
+    @keyframes fubuOdometerRoll {
+      0% { opacity: 0.2; transform: translateY(75%); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 9. Icon to Search Bar */
+    #headerSearchForm {
+      transition: max-width 260ms var(--ease), opacity 220ms var(--ease), transform 240ms var(--ease);
+    }
+    @media (min-width: 640px) {
+      #headerSearchForm:focus-within {
+        max-width: 36rem;
+      }
+      #headerSearchForm:focus-within #globalSearch {
+        box-shadow: 0 0 0 1px rgba(237, 237, 237, 0.24), 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+    }
+    @media (max-width: 639px) {
+      #headerSearchForm {
+        display: block !important;
+        max-height: 0;
+        opacity: 0;
+        overflow: hidden;
+        padding-top: 0 !important;
+        transform: translateY(-4px) scaleX(0.92);
+        transform-origin: top right;
+        pointer-events: none;
+        transition: max-height 260ms var(--ease), opacity 200ms var(--ease), transform 260ms var(--ease), padding-top 220ms var(--ease);
+      }
+      header.mobile-search-open #headerSearchForm {
+        max-height: 56px;
+        opacity: 1;
+        padding-top: 0.25rem !important;
+        transform: translateY(0) scaleX(1);
+        pointer-events: auto;
+        overflow: visible;
+      }
+    }
+
+    /* 10. Ring to Checkbox */
+    .ring-check-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 200ms var(--ease), color 200ms var(--ease), border-color 200ms var(--ease), transform 160ms var(--ease);
+    }
+    .ring-check-svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+    .ring-check-circle {
+      fill: transparent;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      transition: fill 220ms var(--ease), stroke 220ms var(--ease), transform 220ms var(--ease);
+      transform-origin: center;
+    }
+    .ring-check-tick {
+      fill: none;
+      stroke: #0f0f10;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 18;
+      stroke-dashoffset: 18;
+      transition: stroke-dashoffset 260ms var(--ease) 60ms;
+    }
+    .ring-check-btn.is-checked .ring-check-circle {
+      fill: #4cc38a;
+      stroke: #4cc38a;
+      transform: scale(1.06);
+    }
+    .ring-check-btn.is-checked .ring-check-tick {
+      stroke-dashoffset: 0;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -548,8 +767,9 @@
       </form>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
-        <button id="mobileSearchToggleBtn" type="button" onclick="const h=this.closest('header');if(h){const open=h.classList.toggle('mobile-search-open');if(open)setTimeout(()=>document.getElementById('globalSearch')?.focus(),40);}" class="sm:hidden w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Search" aria-label="Toggle search">
-          <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <button id="mobileSearchToggleBtn" type="button" onclick="const h=this.closest('header');if(h){const open=h.classList.toggle('mobile-search-open');if(open)setTimeout(()=>document.getElementById('globalSearch')?.focus(),80);}" class="sm:hidden relative w-9 h-9 rounded-lg bg-[#19191b] hover:bg-[#232325] border border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center" title="Search" aria-label="Toggle search">
+          <svg class="ui-icon icon-swap-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <svg class="ui-icon icon-swap-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
 
         <span class="hidden sm:inline-flex">
@@ -2949,6 +3169,7 @@
           if (cwIdx >= 0) {
             state.continueWatching[cwIdx].progressPct = Math.max(state.continueWatching[cwIdx].progressPct || 0, 92);
             localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      window.FubuProfileSync?.scheduleSync?.();
           }
         }
         const remSec = vodTotalSec - vodElapsedSec;
@@ -3407,8 +3628,14 @@
       state.adsBlockedCount = (state.adsBlockedCount || 0) + inc;
       const badge = document.getElementById('shieldBlockedCount');
       if (badge) {
-        badge.textContent = String(state.adsBlockedCount);
         badge.classList.remove('hidden');
+        if (window.fubuOdometer) window.fubuOdometer(badge, state.adsBlockedCount);
+        else badge.textContent = String(state.adsBlockedCount);
+      }
+      const playerBox = document.getElementById('playerMediaBox');
+      const shieldBtn = document.getElementById('headerAdsBtn');
+      if (window.fubuArcFly && playerBox && shieldBtn && !playerBox.closest('.hidden')) {
+        window.fubuArcFly(playerBox, shieldBtn, { color: '#4cc38a' });
       }
     }
     window.open = function(url) {
@@ -4000,6 +4227,7 @@
       if (e) e.stopPropagation();
       state.continueWatching = state.continueWatching.filter(c =>String(c.id) !== String(id));
       localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      window.FubuProfileSync?.scheduleSync?.();
       updateHeaderBadges();
       renderView();
     }
@@ -4188,13 +4416,21 @@
     function updateHeaderBadges() {
       const totalSaved = (state.favorites?.length || 0) + (state.savedChannels?.length || 0);
       renderNavigationBars();
-      document.getElementById('favCountMenu').textContent = totalSaved;
-      document.getElementById('cwCount').textContent = state.continueWatching.length;
-      document.getElementById('histCount').textContent = state.history.length;
+      const setNum = (id, val) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (window.fubuOdometer) window.fubuOdometer(el, val);
+        else el.textContent = String(val);
+      };
+      setNum('favCountMenu', totalSaved);
+      setNum('cwCount', state.continueWatching.length);
+      setNum('histCount', state.history.length);
       const dot = document.getElementById('favBadgeDot');
-      const prevSavedText = dot.textContent;
-      dot.textContent = totalSaved;
+      const prevSavedText = dot.dataset.val ?? dot.textContent;
+      dot.dataset.val = String(totalSaved);
       dot.classList.toggle('hidden', totalSaved === 0);
+      if (window.fubuOdometer) window.fubuOdometer(dot, totalSaved);
+      else dot.textContent = totalSaved;
       if (totalSaved > 0 && prevSavedText !== String(totalSaved)) {
         dot.classList.remove('badge-pop');
         void dot.offsetWidth;
@@ -4204,7 +4440,9 @@
       document.getElementById('adsPillDot').className = `w-1.5 h-1.5 rounded-full ${state.shieldOn ? 'bg-[#4cc38a]' : 'bg-[#85858b]'}`;
       const adsLbl = document.getElementById('adsPillLabel');
       if (adsLbl) {
-        adsLbl.textContent = state.shieldOn ? 'On' : 'Off';
+        const nextLbl = state.shieldOn ? 'On' : 'Off';
+        if (window.fubuMorphText) window.fubuMorphText(adsLbl, nextLbl);
+        else adsLbl.textContent = nextLbl;
         adsLbl.className = `text-[11px] font-mono ${state.shieldOn ? 'text-[#4cc38a]' : 'text-[#85858b]'}`;
       }
       const spBtn = document.getElementById('headerSpoilerBtn');
@@ -4223,11 +4461,12 @@
 
     function isFavorited(id) { return state.favorites.some(f =>String(f.id) === String(id)); }
 
-    function toggleFavoriteById(id) {
+    function toggleFavoriteById(id, sourceEl = null) {
       const item = itemRegistry[String(id)];
       if (!item) return;
       const idx = state.favorites.findIndex(f =>String(f.id) === String(id));
-      if (idx >= 0) {
+      const added = idx < 0;
+      if (!added) {
         state.favorites.splice(idx, 1);
       } else {
         state.favorites.unshift(item);
@@ -4236,16 +4475,28 @@
         }
       }
       localStorage.setItem('fubu_favorites', JSON.stringify(state.favorites));
+      if (added && window.fubuArcFly) {
+        const origin = sourceEl || document.activeElement;
+        const target = document.getElementById('favBadgeDot')?.closest('button');
+        if (origin && target && origin !== document.body) {
+          window.fubuArcFly(origin, target, { color: '#ededed' });
+        }
+      }
       updateHeaderBadges();
       renderView();
     }
 
     function favoriteCurrentItem() {
+      const favBtn = document.getElementById('playerFavBtn');
       if (state.currentStream?.item) {
-        toggleFavoriteById(state.currentStream.item.id);
-        document.getElementById('playerFavBtn').innerHTML = uiIcon(isFavorited(state.currentStream.item.id) ? 'heartFilled' : 'heart');
+        toggleFavoriteById(state.currentStream.item.id, favBtn);
+        if (favBtn) {
+          favBtn.innerHTML = uiIcon(isFavorited(state.currentStream.item.id) ? 'heartFilled' : 'heart');
+          if (window.fubuIconSwap) window.fubuIconSwap(favBtn);
+        }
       } else if (state.currentStream?.kind === 'live' && state.currentStream.slug) {
         toggleSavedChannel(state.currentStream.slug);
+        if (favBtn && window.fubuIconSwap) window.fubuIconSwap(favBtn);
       }
     }
 
@@ -4824,6 +5075,7 @@
       ].slice(0, 20);
       state.history = [{ ...updatedItem, watchedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }, ...state.history].slice(0, 40);
       localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      window.FubuProfileSync?.scheduleSync?.();
       localStorage.setItem('fubu_history', JSON.stringify(state.history));
       updateHeaderBadges();
 
@@ -4852,9 +5104,31 @@
     function toggleEpisodeWatched(itemId, season, epNum, e) {
       e.stopPropagation();
       const k = `${itemId}-S${season}E${epNum}`;
-      if (state.watchedEpisodes[k]) delete state.watchedEpisodes[k];
+      const nowWatched = !state.watchedEpisodes[k];
+      if (!nowWatched) delete state.watchedEpisodes[k];
       else state.watchedEpisodes[k] = true;
       localStorage.setItem('fubu_watched_eps', JSON.stringify(state.watchedEpisodes));
+      const btn = e.currentTarget;
+      if (btn && btn.classList?.contains('ring-check-btn')) {
+        btn.classList.toggle('is-checked', nowWatched);
+        btn.setAttribute('aria-pressed', String(nowWatched));
+        btn.classList.toggle('text-[#4cc38a]', nowWatched);
+        btn.classList.toggle('border-[#4cc38a]/40', nowWatched);
+        btn.classList.toggle('text-[#a1a1a6]', !nowWatched);
+        btn.classList.toggle('border-white/10', !nowWatched);
+        const lbl = btn.querySelector('span');
+        if (lbl) {
+          if (window.fubuMorphText) window.fubuMorphText(lbl, nowWatched ? 'Watched' : 'Mark watched');
+          else lbl.textContent = nowWatched ? 'Watched' : 'Mark watched';
+        }
+        const card = btn.closest('[role="button"]');
+        if (card) {
+          card.classList.toggle('border-emerald-500/40', nowWatched);
+          card.classList.toggle('border-white/10', !nowWatched);
+        }
+        if (window.fubuSquash) window.fubuSquash(btn);
+        return;
+      }
       renderView();
     }
 
@@ -5057,7 +5331,8 @@
         pill.classList.add('hidden');
         return;
       }
-      pill.textContent = msg;
+      if (window.fubuMorphText) window.fubuMorphText(pill, msg);
+      else pill.textContent = msg;
       pill.classList.remove('hidden');
       if (autoHide) {
         hlsStatusHideTimer = setTimeout(() =>pill.classList.add('hidden'), 2400);
@@ -5246,6 +5521,12 @@
       clearTimeout(window._hlsStableTimer);
 
       if (isDirectHlsUrl || linkObj.isMpegTs || linkObj.isDash) {
+        if (isDirectHlsUrl && window.FubuTvBridge?.isNativeWrapper?.()) {
+          const absHls = finalUrl.startsWith('/') ? `${location.origin}${finalUrl}` : finalUrl;
+          if (window.FubuTvBridge.playNativeIfAvailable(absHls, cur.title || 'Live Stream', { kind: cur.kind })) {
+            return;
+          }
+        }
         iframe.classList.add('hidden');
         iframe.onerror = null;
         iframe.src = 'about:blank';
@@ -5852,6 +6133,7 @@
         }
         state.continueWatching = mergedCw.slice(0, 20);
         localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      window.FubuProfileSync?.scheduleSync?.();
       }
 
       if (payload.watchedEpisodes && typeof payload.watchedEpisodes === 'object') {
@@ -6595,9 +6877,13 @@
                         class="rounded-xl overflow-hidden bg-[#19191b] border ${isEpWatched ? 'border-emerald-500/40' : 'border-white/10'} hover:border-white/[0.08] transition cursor-pointer group flex flex-col">
                         <div class="aspect-video relative bg-[#232325] overflow-hidden">
                           <img src="${escapeHtml(safeThumb)}" onerror="this.onerror=null;this.src='${thumbFallback.replace(/'/g, '%27')}'" alt="${escapeHtml(ep.name || '')}" class="w-full h-full object-cover group- transition ${state.spoilerMode ? 'spoiler-blur' : ''}" loading="lazy" />
-                          <button data-item-id="${safeItemId}" onclick="toggleEpisodeWatched(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1}, event)" title="Toggle watched"
-                            class="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-medium ${isEpWatched ? 'bg-emerald-500 text-black' : 'bg-black/75 text-[#a1a1a6]'}">
-                            ${isEpWatched ? 'Watched' : 'Mark watched'}
+                          <button data-item-id="${safeItemId}" onclick="toggleEpisodeWatched(this.dataset.itemId, ${Number(ep.season) || 1}, ${Number(ep.number) || 1}, event)" title="Toggle watched" aria-pressed="${isEpWatched}"
+                            class="ring-check-btn ${isEpWatched ? 'is-checked bg-black/80 text-[#4cc38a] border border-[#4cc38a]/40' : 'bg-black/75 text-[#a1a1a6] border border-white/10 hover:text-[#ededed]'} absolute top-2 left-2 px-2 py-1 rounded-full text-[10px] font-medium backdrop-blur-sm">
+                            <svg class="ring-check-svg" viewBox="0 0 20 20" aria-hidden="true">
+                              <circle class="ring-check-circle" cx="10" cy="10" r="8"/>
+                              <path class="ring-check-tick" d="M6.3 10.3l2.4 2.4 5-5.2"/>
+                            </svg>
+                            <span>${isEpWatched ? 'Watched' : 'Mark watched'}</span>
                           </button>
                           <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/80 text-[10px] font-medium text-[#a1a1a6]">S${Number(ep.season) || 1} E${Number(ep.number) || 1}</span>
                           ${state.spoilerMode ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/85 text-[10px] font-medium text-[#a1a1a6]">Plot hidden — click to play</span>` : ''}
@@ -7767,6 +8053,13 @@
           frameSrc += `&maxQuality=${state.maxQuality === '480' ? '480' : '480'}`;
         }
       }
+      const liveSportsByGroup = ['NBA BASKETBALL', 'NHL HOCKEY', 'NFL FOOTBALL'].map(sp => ({
+        sport: sp,
+        label: formatSportLabel(sp),
+        items: (state.sports || []).map((ev, si) => ({ ev, si })).filter(x => x.ev.sport === sp && !x.ev.isFinal)
+      })).filter(g => g.items.length > 0);
+      const anyActiveSports = liveSportsByGroup.some(g => g.items.length > 0);
+      const emptyLivePicks = (state.sports || []).map((ev, si) => ({ ev, si })).filter(x => x.ev.isLive).slice(0, 6);
       return `
       <div id="mvSlotCard-${idx}" class="bg-[#19191b] rounded-xl border ${isSolo ? 'border-white/25 shadow-lg' : 'border-white/[0.08]'} overflow-hidden flex flex-col">
         <div class="px-2.5 py-2 bg-black/80 flex flex-wrap items-center justify-between gap-1.5 text-xs">
@@ -7774,16 +8067,26 @@
             ${matchedCh ? `<img src="${escapeHtml(matchedCh.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(matchedCh.name)}" class="h-4 w-8 object-contain shrink-0" />` : ''}
             <span class="font-medium truncate">Screen ${idx + 1}: ${escapeHtml(slot ? slot.title : 'Empty')}</span>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
+          <div class="flex flex-wrap items-center gap-1 shrink-0">
             ${slot ? `<button id="mvSoloBtn-${idx}" onclick="toggleMultiViewSolo(${idx})" aria-label="Solo audio screen ${idx + 1}" class="px-2 py-1 rounded text-[11px] font-medium ${isSolo ? 'btn-primary' : 'bg-[#232325] hover:bg-[#2d2d30] text-[#a1a1a6]'}" title="${isSolo ? 'Un-solo audio' : 'Solo audio on this screen'}">${isSolo ? 'Solo' : (shouldMute ? uiIcon('volumeOff') : uiIcon('volume'))}</button>` : ''}
             ${slot?.links ? `
-              <select aria-label="Source screen ${idx + 1}" onchange="switchMultiViewLink(${idx}, this.value)" class="max-w-[125px] bg-[#232325] border border-white/[0.08] rounded px-1.5 py-1 text-[11px] text-[#a1a1a6] font-medium">
+              <select aria-label="Source screen ${idx + 1}" onchange="switchMultiViewLink(${idx}, this.value)" class="max-w-[115px] bg-[#232325] border border-white/[0.08] rounded px-1.5 py-1 text-[11px] text-[#a1a1a6] font-medium">
                 ${slot.links.map((l, li) => `<option value="${li}" ${li === (slot.linkIdx || 0) ? 'selected' : ''}>${escapeHtml(l.label)}</option>`).join('')}
               </select>
             ` : ''}
-            <select aria-label="Channel screen ${idx + 1}" onchange="assignChannelToSlot(${idx}, this.value)" class="max-w-[115px] bg-[#232325] border border-white/15 rounded px-1.5 py-1 text-[11px]">
+            <select aria-label="Game screen ${idx + 1}" onchange="assignSportsToSlot(${idx}, this.value)" class="max-w-[130px] bg-[#232325] border border-[#4cc38a]/35 rounded px-1.5 py-1 text-[11px] text-[#ededed]">
+              <option value="">+ Game</option>
+              ${anyActiveSports
+                ? liveSportsByGroup.map(g => `
+                    <optgroup label="${escapeHtml(g.label)}">
+                      ${g.items.map(({ ev, si }) => `<option value="${si}" ${slot?.title === ev.title ? 'selected' : ''}>${ev.isLive ? '● ' : ''}${escapeHtml(ev.shortTitle || ev.title)}${ev.status ? ` (${escapeHtml(ev.status)})` : ''}</option>`).join('')}
+                    </optgroup>
+                  `).join('')
+                : `<option value="" disabled>No live games</option>`}
+            </select>
+            <select aria-label="Channel screen ${idx + 1}" onchange="assignChannelToSlot(${idx}, this.value)" class="max-w-[110px] bg-[#232325] border border-white/15 rounded px-1.5 py-1 text-[11px]">
               <option value="">+ Channel</option>
-              ${state.channels.map((c, ci) => `<option value="${ci}">${escapeHtml(c.name)}</option>`).join('')}
+              ${state.channels.map((c, ci) => `<option value="${ci}" ${!slot?.isSports && slot?.slug === c.slug ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
             </select>
             ${slot ? `<button onclick="clearMultiViewSlot(${idx})" aria-label="Clear screen ${idx + 1}" class="px-1.5 py-1 rounded bg-[#232325] hover:bg-rose-600 text-[11px] font-medium text-[#a1a1a6] hover:text-white" title="Clear Screen ${idx + 1}">${uiIcon('x')}</button>` : ''}
           </div>
@@ -7791,7 +8094,19 @@
         <div class="relative aspect-video w-full bg-black">
           ${slot
             ? `<iframe id="mvFrame-${idx}" data-hls-frame="${frameSrc.startsWith('/api/hls-player') ? '1' : '0'}" src="${escapeHtml(frameSrc)}" ${((!IS_SMART_TV_WEBVIEW || IS_FUBU_TV_APK) && !frameSrc.startsWith('/api/hls-player')) ? `sandbox="${STRICT_SANDBOX_ATTR}"` : ''} class="w-full h-full border-0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen="true"></iframe>`
-            : `<div class="w-full h-full flex items-center justify-center text-[#85858b] text-xs px-4 text-center">Select a channel above to start streaming</div>`}
+            : `<div class="w-full h-full flex flex-col items-center justify-center gap-2.5 text-[#85858b] text-xs px-4 text-center">
+                <span>Select a live game or channel above to start streaming</span>
+                ${emptyLivePicks.length ? `
+                  <div class="flex flex-wrap items-center justify-center gap-1.5 max-w-sm">
+                    ${emptyLivePicks.map(({ ev, si }) => `
+                      <button type="button" onclick="assignSportsToSlot(${idx}, ${si})" class="px-2.5 py-1 rounded-md bg-[#232325] hover:bg-[#2d2d30] border border-white/10 text-[11px] text-[#ededed] flex items-center gap-1.5">
+                        <span class="on-air-dot"></span>
+                        <span>${escapeHtml(ev.shortTitle || ev.title)}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>`}
         </div>
       </div>`;
     }
@@ -7836,6 +8151,23 @@
       const ch = state.channels[Number(chIdx)];
       if (!ch) return;
       state.multiViewSlots[slotIdx] = { slug: ch.slug, title: ch.name, links: ch.links, linkIdx: 0 };
+      saveMultiView();
+      updateMultiViewSlotInPlace(slotIdx);
+    }
+
+    function assignSportsToSlot(slotIdx, spIdx) {
+      if (spIdx === '') return;
+      const ev = state.sports[Number(spIdx)];
+      if (!ev || !ev.links?.length) return;
+      const hlsIdx = ev.links.findIndex(l => l.isHls);
+      state.multiViewSlots[slotIdx] = {
+        slug: ev.channelSlug || '',
+        title: ev.title,
+        links: ev.links,
+        linkIdx: hlsIdx >= 0 ? hlsIdx : 0,
+        isSports: true,
+        sport: ev.sport
+      };
       saveMultiView();
       updateMultiViewSlotInPlace(slotIdx);
     }
@@ -8410,6 +8742,7 @@
       state.history = state.history.map(healStoredItem).filter(Boolean);
       localStorage.setItem('fubu_favorites', JSON.stringify(state.favorites));
       localStorage.setItem('fubu_cw', JSON.stringify(state.continueWatching));
+      window.FubuProfileSync?.scheduleSync?.();
       localStorage.setItem('fubu_history', JSON.stringify(state.history));
 
       // Refresh persisted 4-Cam MultiView slots with fresh links & auto-heal legacy dembed.st 403 URLs
@@ -8640,8 +8973,111 @@
         if (!gpTimer) gpTimer = requestAnimationFrame(pollGamepads);
       });
     })();
-    // High-Craft Micro-Interactions (sticky header shrink + card pointer spotlight)
+    // High-Craft Micro-Interactions (10 transitions: Edge Glow, Arc Paths, Squash & Stretch, Text Morph, Stagger, Genie, Icon Swap, Odometer, Search Bar, Ring-to-Checkbox)
     (function initFubuMicroInteractions() {
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      window.fubuSquash = function(el) {
+        if (!el || reducedMotion) return;
+        el.classList.remove('is-squashing');
+        void el.offsetWidth;
+        el.classList.add('is-squashing');
+      };
+
+      window.fubuMorphText = function(el, nextText) {
+        if (!el) return;
+        const val = String(nextText ?? '');
+        if (el.textContent === val) return;
+        el.textContent = val;
+        if (reducedMotion) return;
+        el.classList.remove('text-morphing');
+        void el.offsetWidth;
+        el.classList.add('text-morphing');
+      };
+
+      window.fubuIconSwap = function(container) {
+        if (!container || reducedMotion) return;
+        const svg = container.querySelector('svg') || container;
+        svg.classList.remove('icon-swapping');
+        void svg.offsetWidth;
+        svg.classList.add('icon-swapping');
+      };
+
+      window.fubuOdometer = function(el, nextValue) {
+        if (!el) return;
+        const str = String(nextValue ?? '');
+        if (el.dataset.odoVal === str) return;
+        const hadPrev = el.dataset.odoVal !== undefined;
+        el.dataset.odoVal = str;
+        if (reducedMotion || !hadPrev || !/^\d+$/.test(str)) {
+          el.textContent = str;
+          return;
+        }
+        el.innerHTML = `<span class="odometer-wrap">${str.split('').map((ch, idx) => `<span class="odometer-digit" style="--digit-i:${idx}">${ch}</span>`).join('')}</span>`;
+      };
+
+      window.fubuArcFly = function(fromEl, toEl, opts = {}) {
+        if (reducedMotion || !fromEl || !toEl) return;
+        const a = fromEl.getBoundingClientRect();
+        const b = toEl.getBoundingClientRect();
+        if (!a.width || !b.width) return;
+        const sx = a.left + a.width / 2;
+        const sy = a.top + a.height / 2;
+        const ex = b.left + b.width / 2;
+        const ey = b.top + b.height / 2;
+        const cx = (sx + ex) / 2;
+        const cy = Math.min(sy, ey) - Math.max(48, Math.abs(ex - sx) * 0.25);
+
+        const dot = document.createElement('div');
+        dot.className = 'fubu-arc-dot';
+        if (opts.color) {
+          dot.style.background = opts.color;
+          dot.style.boxShadow = `0 0 12px ${opts.color}`;
+        }
+        document.body.appendChild(dot);
+
+        const duration = 420;
+        const start = performance.now();
+        const step = (now) => {
+          const p = Math.min(1, (now - start) / duration);
+          const t = 1 - Math.pow(1 - p, 3);
+          const inv = 1 - t;
+          const x = inv * inv * sx + 2 * inv * t * cx + t * t * ex;
+          const y = inv * inv * sy + 2 * inv * t * cy + t * t * ey;
+          const scale = 1 - p * 0.45;
+          dot.style.transform = `translate3d(${x - 5}px, ${y - 5}px, 0) scale(${scale})`;
+          dot.style.opacity = String(p < 0.8 ? 1 : (1 - (p - 0.8) / 0.2));
+          if (p < 1) requestAnimationFrame(step);
+          else dot.remove();
+        };
+        requestAnimationFrame(step);
+      };
+
+      const applyStagger = (root) => {
+        if (!root || reducedMotion) return;
+        const items = root.querySelectorAll('.media-card, .channel-card, .sports-matchup-card, #topNavPills > button, #searchDropdown > button, #playerMorePopover > button');
+        let i = 0;
+        items.forEach((item) => {
+          if (item.dataset.staggerDone) return;
+          item.dataset.staggerDone = '1';
+          item.style.setProperty('--stagger-i', String(i++));
+          item.classList.add('fubu-stagger');
+        });
+      };
+
+      ['mainContent', 'topNavPills', 'searchDropdown', 'playerMorePopover'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        applyStagger(el);
+        const obs = new MutationObserver(() => applyStagger(el));
+        obs.observe(el, { childList: true, subtree: true });
+      });
+
+      document.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('#headerAdsBtn, #headerSpoilerBtn, #playerMoreBtn, #playPauseBtn, #unmutePill, #castToTvPlayerBtn, #playerFullscreenBtn, #playerFavBtn, #mobileSearchToggleBtn, #chPlusBtn, #chPrevBtn');
+        if (btn) window.fubuSquash(btn);
+      }, { passive: true });
+
       const headerEl = document.querySelector('header.surface-bar');
       if (headerEl) {
         let lastScrolled = false;
