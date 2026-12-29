@@ -7425,6 +7425,7 @@ app.get('/api/epg', async (req, res) => {
   const nextLabel = formatClock(new Date(slotStartMs + slotMs), userTimeZone);
   const laterLabel = formatClock(new Date(slotStartMs + slotMs * 2), userTimeZone);
 
+  const customXmltvUrl = String(req.query.xmltv || '').trim();
   const epgCacheKey = !customXmltvUrl ? `${userTimeZone}:${slotStartMs}` : '';
   if (epgCacheKey) {
     const cachedEpg = await epgCache.getCachedEpg(epgCacheKey).catch(() => null);
@@ -7433,7 +7434,6 @@ app.get('/api/epg', async (req, res) => {
 
   // Fetch Live ESPN games (shared 30s cached scoreboard) + Real TVMaze US/CA Broadcast Schedule (+ optional custom XMLTV) in parallel
   const liveSportsBySlug = {};
-  const customXmltvUrl = String(req.query.xmltv || '').trim();
   const [realScheduleBySlug, xmltvBySlug, plutoBySlug, epgshareBySlug, espnLeagues] = await Promise.all([
     syncRealBroadcastSchedule().catch(() => ({})),
     customXmltvUrl ? fetchXmltvGuide(customXmltvUrl).catch(() => ({})) : Promise.resolve({}),
