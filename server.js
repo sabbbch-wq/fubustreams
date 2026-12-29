@@ -4599,7 +4599,7 @@ app.get('/api/sports', async (req, res) => {
   ]);
   const [{ map, activeDomain }, hlsMap, sportsSched, espnLeagues, cdnDir, cdnSports] = await Promise.all([
     withDeadline(syncLiveDirectory(), { map: liveDirectoryCache.map || {}, activeDomain: liveDirectoryCache.activeDomain || DL_MIRRORS[0] }, 5000),
-    withDeadline(syncFamelackHls(), famelackCache.byName || {}, 5000),
+    withDeadline(syncFamelackHls(), {}, 5000),
     withDeadline(syncSportsGameSchedule(), sportsScheduleCache, 5000),
     withDeadline(fetchEspnScoreboards(), espnScoreboardsCache.leagues || [], 9500),
     withDeadline(syncCdnLiveDirectory(), cdnLiveDirCache, 5000),
