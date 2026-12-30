@@ -4108,7 +4108,7 @@ app.get('/api/channels', async (req, res) => {
     const etag = `"ch-${crypto.createHash('sha1').update(jsonStr).digest('hex').slice(0, 16)}"`;
     const entry = { updatedAt: Date.now(), jsonStr, etag };
     channelsResponseCache = entry;
-    Promise.resolve().then(() => kvSet('channels-cache-v1', entry)).catch(() => null);
+    await kvSet('channels-cache-v1', entry).catch(() => null);
     return entry;
   });
 
@@ -5109,9 +5109,7 @@ app.get('/api/sports', async (req, res) => {
 
     if (liveEvents.length > 0) {
       sportsResponseCache = { updatedAt: Date.now(), events: liveEvents, staleEvents: liveEvents };
-      Promise.resolve()
-        .then(() => upstashRedisCmd(['SET', 'sports-cache-v1', JSON.stringify({ updatedAt: Date.now(), events: liveEvents }), 'EX', 300]))
-        .catch(() => null);
+      await upstashRedisCmd(['SET', 'sports-cache-v1', JSON.stringify({ updatedAt: Date.now(), events: liveEvents }), 'EX', 300]).catch(() => null);
       return liveEvents;
     }
     return sportsResponseCache.staleEvents.length > 0
