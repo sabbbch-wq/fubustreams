@@ -22,22 +22,8 @@
   `;
   document.head.appendChild(style);
 
-  // 2. Network Offline / Reconnect Banner + Auto-Retry HLS
-  let netBanner = null;
-  function ensureNetBanner() {
-    if (netBanner) return netBanner;
-    netBanner = document.createElement('div');
-    netBanner.id = 'fubuNetBanner';
-    netBanner.className = 'hidden fixed top-3 left-1/2 -translate-x-1/2 z-[120] px-4 py-2 rounded-full bg-rose-600/95 text-white text-xs font-medium shadow-lg backdrop-blur flex items-center gap-2';
-    netBanner.innerHTML = '<span class="w-2 h-2 rounded-full bg-white animate-pulse"></span><span>Connection lost — waiting to reconnect...</span>';
-    document.body.appendChild(netBanner);
-    return netBanner;
-  }
-  window.addEventListener('offline', () => {
-    ensureNetBanner().classList.remove('hidden');
-  });
+  // 2. Network Auto-Retry HLS on Reconnect (offline banner handled by #offlineBanner in index.html)
   window.addEventListener('online', () => {
-    if (netBanner) netBanner.classList.add('hidden');
     if (typeof window.showToast === 'function') window.showToast('Back online', 2000);
     if (window.state?.currentStream && typeof window.restartCurrentStream === 'function') {
       const video = document.getElementById('hlsVideoPlayer');
@@ -115,45 +101,7 @@
     }
   }, { passive: true });
 
-  // 5. Desktop Keyboard Shortcuts (/, M, F, K, J, L)
-  document.addEventListener('keydown', (e) => {
-    const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const key = e.key;
-    if (key === '/') {
-      const input = document.getElementById('globalSearchInput') || document.getElementById('liveChannelSearchInput');
-      if (input) {
-        e.preventDefault();
-        input.focus();
-        input.select?.();
-      }
-      return;
-    }
-    const playerOpen = !document.getElementById('playerSection')?.classList.contains('hidden');
-    if (!playerOpen) return;
-    const video = document.getElementById('hlsVideoPlayer');
-    if (key === 'm' || key === 'M') {
-      if (video && !video.classList.contains('hidden')) {
-        video.muted = !video.muted;
-        window.showToast?.(video.muted ? 'Muted' : 'Unmuted', 1200);
-      }
-    } else if (key === 'f' || key === 'F') {
-      window.toggleFullscreen?.();
-    } else if ((key === 'k' || key === 'K') && video && !video.classList.contains('hidden')) {
-      e.preventDefault();
-      if (video.paused) video.play().catch(() => {});
-      else video.pause();
-    } else if ((key === 'j' || key === 'J') && video && !video.classList.contains('hidden') && window.state?.currentStream?.kind === 'vod') {
-      video.currentTime = Math.max(0, (video.currentTime || 0) - 15);
-      window.showToast?.('↺ -15s', 1000);
-    } else if ((key === 'l' || key === 'L') && video && !video.classList.contains('hidden') && window.state?.currentStream?.kind === 'vod') {
-      video.currentTime = Math.min(video.duration || Infinity, (video.currentTime || 0) + 15);
-      window.showToast?.('+15s ↻', 1000);
-    }
-  });
-
-  // 6. Scroll Position Memory per View
+  // 5. Scroll Position Memory per View
   const viewScrollMap = new Map();
   window.FubuUiPolish = {
     showChannelSurfOsd,

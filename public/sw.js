@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fubustreams-shell-v68';
+const CACHE_NAME = 'fubustreams-shell-v69';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
@@ -37,8 +37,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Workbox-style Stale-While-Revalidate for crisp vector channel logos (/api/logo/*.svg) & modular JS (/js/*.js)
-  if (url.pathname.startsWith('/api/logo/') || url.pathname.startsWith('/js/')) {
+  // Workbox-style Stale-While-Revalidate for crisp vector channel logos (/api/logo/*.svg)
+  if (url.pathname.startsWith('/api/logo/')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req);
@@ -49,6 +49,22 @@ self.addEventListener('fetch', (event) => {
         event.waitUntil(netPromise.catch(() => {}));
         return cached || netPromise;
       })
+    );
+    return;
+  }
+
+  // Network-First (with cache fallback) for modular JS (/js/*.js) so fresh HTML never pairs with stale JS
+  if (url.pathname.startsWith('/js/')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {}));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || Response.error()))
     );
     return;
   }

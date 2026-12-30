@@ -624,7 +624,7 @@ async function requireBetaAccess(req, res, next) {
   ) {
     return next();
   }
-  if (p === '/cast/extract-hls' && getAdminKey() && req.headers['x-fubu-sniff-key'] && timingSafeEqualStr(String(req.headers['x-fubu-sniff-key']), getAdminKey())) {
+  if (p === '/cast/extract-hls' && getAdminKey() && req.headers['x-fubu-sniff-key'] && timingSafeStrEqual(String(req.headers['x-fubu-sniff-key']), getAdminKey())) {
     return next();
   }
   if ((p === '/hls-proxy' || p === '/clean-hls' || p === '/vod-hls') && req.query?.ct && verifyCastStreamToken(req.query.ct, getCastScopeKey(p, req.query))) {
@@ -2020,6 +2020,10 @@ app.get('/api/health', (req, res) => {
   const isVercel = Boolean(process.env.VERCEL);
   const isRender = Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_URL);
   const isCloudflare = IS_CF_WORKER;
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
+  const reqHost = String(req.headers.host || '').split(',')[0].trim().toLowerCase();
+  const effectiveHost = forwardedHost || reqHost;
+  const isProxied = Boolean(forwardedHost) || effectiveHost.includes('fubustreams.duckdns.org');
   const lanIp = getLanIp();
   const hasCloudBlob = Boolean(vercelBlob && process.env.BLOB_READ_WRITE_TOKEN);
   const hasCfKv = Boolean(globalThis.__FUBU_KV__);
@@ -2030,8 +2034,8 @@ app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
     version: APP_VERSION,
-    mode: isCloudflare ? 'Cloudflare Edge (Unlimited Bandwidth)' : isVercel ? 'Vercel Cloud' : isRender ? 'Render Cloud' : `Local WiFi (${lanIp}:${PORT})`,
-    lanUrl: isCloudflare ? 'https://workers.cloudflare.com' : `http://${lanIp}:${PORT}`,
+    mode: isCloudflare ? 'Cloudflare Workers' : isVercel ? 'Vercel Cloud' : isRender ? 'Render Cloud' : isProxied ? 'Production Proxy' : `Local WiFi (${lanIp}:${PORT})`,
+    lanUrl: isCloudflare ? 'https://workers.cloudflare.com' : isProxied ? `https://${effectiveHost}` : `http://${lanIp}:${PORT}`,
     isCloudflare,
     isVercel,
     isRender,
@@ -4043,31 +4047,72 @@ const REAL_CHANNEL_LOGOS = {
   boomerang: 'countries/united-states/boomerang-us.png'
 };
 
+const withDeadline = (p, fallback, ms = 6000) => Promise.race([
+  Promise.resolve(p).catch(() => fallback),
+  new Promise(r => setTimeout(() => r(fallback), ms))
+]);
+
+let channelsResponseCache = { updatedAt: 0, jsonStr: '', etag: '' };
+const CHANNELS_CACHE_TTL_MS = 30 * 1000;
+
 app.get('/api/channels', async (req, res) => {
-  // Never probe all HLS streams on serverless cold starts (zero wasted origin bandwidth)
-  const [{ map, activeDomain }, hlsMap, cdnDir, wideHealthy, matchoraChMap, ondemandData] = await Promise.all([
-    syncLiveDirectory(),
-    syncFamelackHls(),
-    syncCdnLiveDirectory(),
-    syncWideIptvHealth(),
-    syncMatchoraChannels(),
-    syncOndemandStreams()
-  ]);
-  const channels = VERIFIED_CHANNELS.map(ch => {
-    const exactId = resolveExactChannelId(ch, map);
-    const hlsItems = findMatchingHlsList(ch, hlsMap);
-    return {
-      id: exactId,
-      slug: ch.slug,
-      name: ch.name,
-      category: ch.category,
-      logo: `/api/logo/${ch.slug}.svg`,
-      realLogo: REAL_CHANNEL_LOGOS[ch.slug] ? `${TV_LOGO_CDN}${REAL_CHANNEL_LOGOS[ch.slug]}` : `/api/logo/${ch.slug}.svg`,
-      links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, cdnDir, wideHealthy, matchoraChMap, ondemandData?.by247Name || null)
-    };
+  const sendChannelsCached = (jsonStr, etag) => {
+    setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
+    res.setHeader('ETag', etag);
+    if (req.headers['if-none-match'] === etag) {
+      return res.status(304).end();
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.send(jsonStr);
+  };
+
+  if (channelsResponseCache.jsonStr && (Date.now() - channelsResponseCache.updatedAt) < CHANNELS_CACHE_TTL_MS) {
+    return sendChannelsCached(channelsResponseCache.jsonStr, channelsResponseCache.etag);
+  }
+
+  const cachedEntry = await coalesceInFlight('api:channels:build', async () => {
+    if (channelsResponseCache.jsonStr && (Date.now() - channelsResponseCache.updatedAt) < CHANNELS_CACHE_TTL_MS) {
+      return channelsResponseCache;
+    }
+    const kvCached = await withDeadline(kvGet('channels-cache-v1'), null, 500);
+    if (kvCached && kvCached.jsonStr && kvCached.etag && (Date.now() - Number(kvCached.updatedAt || 0)) < CHANNELS_CACHE_TTL_MS) {
+      channelsResponseCache = kvCached;
+      return channelsResponseCache;
+    }
+
+    await withDeadline(sourceHealthMgr.hydrateFromRedis(), 0, 700);
+
+    // Never probe all HLS streams on serverless cold starts (zero wasted origin bandwidth)
+    const [{ map, activeDomain }, hlsMap, cdnDir, wideHealthy, matchoraChMap, ondemandData] = await Promise.all([
+      withDeadline(syncLiveDirectory(), { map: liveDirectoryCache.map || {}, activeDomain: liveDirectoryCache.activeDomain || DL_MIRRORS[0] }, 3500),
+      withDeadline(syncFamelackHls(), famelackHlsCache.streams || {}, 3500),
+      withDeadline(syncCdnLiveDirectory(), cdnLiveDirCache, 3500),
+      withDeadline(syncWideIptvHealth(), wideIptvHealthCache.ok || false, 3500),
+      withDeadline(syncMatchoraChannels(), matchoraChannelsCache.byLowerName || {}, 3500),
+      withDeadline(syncOndemandStreams(), ondemandStreamsCache, 3500)
+    ]);
+    const channels = VERIFIED_CHANNELS.map(ch => {
+      const exactId = resolveExactChannelId(ch, map);
+      const hlsItems = findMatchingHlsList(ch, hlsMap);
+      return {
+        id: exactId,
+        slug: ch.slug,
+        name: ch.name,
+        category: ch.category,
+        logo: `/api/logo/${ch.slug}.svg`,
+        realLogo: REAL_CHANNEL_LOGOS[ch.slug] ? `${TV_LOGO_CDN}${REAL_CHANNEL_LOGOS[ch.slug]}` : `/api/logo/${ch.slug}.svg`,
+        links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, cdnDir, wideHealthy, matchoraChMap, ondemandData?.by247Name || null)
+      };
+    });
+    const jsonStr = JSON.stringify({ activeDomain, mirrors: DL_MIRRORS, streamHealth: streamHealthState, channels });
+    const etag = `"ch-${crypto.createHash('sha1').update(jsonStr).digest('hex').slice(0, 16)}"`;
+    const entry = { updatedAt: Date.now(), jsonStr, etag };
+    channelsResponseCache = entry;
+    Promise.resolve().then(() => kvSet('channels-cache-v1', entry)).catch(() => null);
+    return entry;
   });
-  setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
-  res.json({ activeDomain, mirrors: DL_MIRRORS, streamHealth: streamHealthState, channels });
+
+  return sendChannelsCached(cachedEntry.jsonStr, cachedEntry.etag);
 });
 
 app.get('/api/stream-health', async (req, res) => {
@@ -4844,22 +4889,43 @@ async function fetchEspnScoreboards() {
   });
 }
 
+let sportsResponseCache = { updatedAt: 0, events: [], staleEvents: [] };
+const SPORTS_CACHE_TTL_MS = 45 * 1000;
+
 app.get('/api/sports', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
-  const withDeadline = (p, fallback, ms = 6000) => Promise.race([
-    Promise.resolve(p).catch(() => fallback),
-    new Promise(r => setTimeout(() => r(fallback), ms))
-  ]);
-  const [{ map, activeDomain }, hlsMap, sportsSched, espnLeagues, cdnDir, cdnSports, matchoraLive, ondemandData] = await Promise.all([
-    withDeadline(syncLiveDirectory(), { map: liveDirectoryCache.map || {}, activeDomain: liveDirectoryCache.activeDomain || DL_MIRRORS[0] }, 5000),
-    withDeadline(syncFamelackHls(), {}, 5000),
-    withDeadline(syncSportsGameSchedule(), sportsScheduleCache, 5000),
-    withDeadline(fetchEspnScoreboards(), espnScoreboardsCache.leagues || [], 9500),
-    withDeadline(syncCdnLiveDirectory(), cdnLiveDirCache, 5000),
-    withDeadline(syncCdnLiveSports(), cdnLiveSportsCache.events || [], 5000),
-    withDeadline(syncMatchoraLive(), matchoraLiveCache.events || [], 4500),
-    withDeadline(syncOndemandStreams(), ondemandStreamsCache, 4500)
-  ]);
+  const now = Date.now();
+  if (sportsResponseCache.events.length > 0 && (now - sportsResponseCache.updatedAt) < SPORTS_CACHE_TTL_MS) {
+    return res.json({ events: sportsResponseCache.events });
+  }
+
+  let redisStaleEvents = [];
+  const rawRedisSports = await withDeadline(upstashRedisCmd(['GET', 'sports-cache-v1']), null, 700);
+  if (typeof rawRedisSports === 'string' && rawRedisSports) {
+    try {
+      const parsed = JSON.parse(rawRedisSports);
+      if (Array.isArray(parsed?.events) && parsed.events.length > 0) {
+        if ((now - Number(parsed.updatedAt || 0)) < SPORTS_CACHE_TTL_MS) {
+          sportsResponseCache = { updatedAt: Number(parsed.updatedAt || now), events: parsed.events, staleEvents: parsed.events };
+          return res.json({ events: parsed.events });
+        }
+        redisStaleEvents = parsed.events;
+      }
+    } catch (_) {}
+  }
+
+  const events = await coalesceInFlight('api:sports:build', async () => {
+    await withDeadline(sourceHealthMgr.hydrateFromRedis(), 0, 700);
+    const [{ map, activeDomain }, hlsMap, sportsSched, espnLeagues, cdnDir, cdnSports, matchoraLive, ondemandData] = await Promise.all([
+      withDeadline(syncLiveDirectory(), { map: liveDirectoryCache.map || {}, activeDomain: liveDirectoryCache.activeDomain || DL_MIRRORS[0] }, 5000),
+      withDeadline(syncFamelackHls(), famelackHlsCache.streams || {}, 5000),
+      withDeadline(syncSportsGameSchedule(), sportsScheduleCache, 5000),
+      withDeadline(fetchEspnScoreboards(), espnScoreboardsCache.leagues || [], 9500),
+      withDeadline(syncCdnLiveDirectory(), cdnLiveDirCache, 5000),
+      withDeadline(syncCdnLiveSports(), cdnLiveSportsCache.events || [], 5000),
+      withDeadline(syncMatchoraLive(), matchoraLiveCache.events || [], 4500),
+      withDeadline(syncOndemandStreams(), ondemandStreamsCache, 4500)
+    ]);
 
   const espnCh = getChannelBySlug('espn');
   const tntCh = getChannelBySlug('tnt');
@@ -5041,7 +5107,19 @@ app.get('/api/sports', async (req, res) => {
   const stateRank = (e) => (e.isLive ? 0 : e.isFinal ? 2 : 1);
   liveEvents.sort((a, b) => stateRank(a) - stateRank(b));
 
-  return res.json({ events: liveEvents });
+    if (liveEvents.length > 0) {
+      sportsResponseCache = { updatedAt: Date.now(), events: liveEvents, staleEvents: liveEvents };
+      Promise.resolve()
+        .then(() => upstashRedisCmd(['SET', 'sports-cache-v1', JSON.stringify({ updatedAt: Date.now(), events: liveEvents }), 'EX', 300]))
+        .catch(() => null);
+      return liveEvents;
+    }
+    return sportsResponseCache.staleEvents.length > 0
+      ? sportsResponseCache.staleEvents
+      : (redisStaleEvents.length > 0 ? redisStaleEvents : []);
+  });
+
+  return res.json({ events });
 });
 
 // Verified TV Show Seeds with 100% live-verified TVMaze, TMDB, IMDb, and Trailer IDs (zero 429 drops, zero wrong-show matches)
@@ -5458,6 +5536,7 @@ app.get('/api/episodes', async (req, res) => {
 
 // Unified Search: Queries IMDb + TVMaze in parallel, MERGES metadata (mazeId + imdbId + tmdbId), and ranks exact matches first
 app.get('/api/search-shows', async (req, res) => {
+  res.setHeader('Cache-Control', 'private, max-age=60');
   const q = (req.query.q || '').trim();
   if (!q) return res.json({ results: [] });
 
@@ -5717,11 +5796,24 @@ app.get('/api/vod-links', async (req, res) => {
     setApiCacheControl(res, 'public, max-age=120, s-maxage=300', 60);
     return res.json(cachedVod);
   }
+  const rawRedisVod = await withDeadline(upstashRedisCmd(['GET', `vod-links-v1:${vodCacheKey}`]), null, 700);
+  if (typeof rawRedisVod === 'string' && rawRedisVod) {
+    try {
+      const parsedVod = JSON.parse(rawRedisVod);
+      if (Array.isArray(parsedVod?.links) && parsedVod.links.length > 0) {
+        vodLinksCache.set(vodCacheKey, parsedVod);
+        setApiCacheControl(res, 'public, max-age=120, s-maxage=300', 60);
+        return res.json(parsedVod);
+      }
+    } catch (_) {}
+  }
+
+  await withDeadline(sourceHealthMgr.hydrateFromRedis(), 0, 700);
 
   // Rank most reliable VOD engines FIRST (Ad-Free VidRock HLS -> VidLink Pro -> VSEmbed HD -> 2Embed HD -> AutoEmbed HD -> VidSrc Pro; VidFast blocked ERR_BLOCKED_BY_RESPONSE)
   let directVodHlsLinks = [];
   if (cleanTmdb && !isMeteredOriginHost()) {
-    const vrStreams = await getVidRockStreamsCached({ type: isTv ? 'tv' : 'movie', tmdbId: cleanTmdb, season: s, episode: e });
+    const vrStreams = await withDeadline(getVidRockStreamsCached({ type: isTv ? 'tv' : 'movie', tmdbId: cleanTmdb, season: s, episode: e }), [], 1800);
     directVodHlsLinks = vrStreams.map(st => {
       const vodHlsUrl = `/api/vod-hls?type=${isTv ? 'tv' : 'movie'}&tmdbId=${cleanTmdb}${isTv ? `&season=${s}&episode=${e}` : ''}&srv=${encodeURIComponent(st.server)}`;
       return {
@@ -5782,9 +5874,10 @@ app.get('/api/vod-links', async (req, res) => {
         ] : [])
       ])];
 
-  // Probe candidate embed sources so dead/404/empty sources are hidden from the user
+  // Probe candidate embed sources in parallel, capped at 1800ms so cold Workers never stall
   const DEAD_EMBED_RE = /(?:video\s+(?:not\s+found|is\s+unavailable)|media\s+(?:unavailable|not\s+found)|404\s+not\s+found|this\s+file\s+(?:no\s+longer\s+exists|was\s+deleted)|content\s+has\s+been\s+removed|no\s+sources?\s+found|we\s+are\s+unable\s+to\s+find|sorry,\s+we\s+couldn'?t\s+find)/i;
-  const probeResults = await Promise.all(candidateLinks.map(async (link) => {
+  const fallbackProbeResults = candidateLinks.map(link => ({ link, status: link.isHls ? 'verified' : 'unknown' }));
+  const probeResults = await withDeadline(Promise.all(candidateLinks.map(async (link) => {
     if (link.isHls) return { link, status: 'verified' };
     try {
       const r = await extractors.safeFetch(link.url, {
@@ -5796,7 +5889,7 @@ app.get('/api/vod-links', async (req, res) => {
           'Sec-Fetch-Mode': 'navigate',
           'Sec-Fetch-Site': 'cross-site'
         },
-        timeoutMs: 2200,
+        timeoutMs: 1800,
         maxRedirects: 2,
         isBlockedPrivateHost
       });
@@ -5814,7 +5907,7 @@ app.get('/api/vod-links', async (req, res) => {
     } catch (_) {
       return { link, status: 'unknown' };
     }
-  }));
+  })), fallbackProbeResults, 1800);
 
   const verifiedLinks = probeResults.filter(x => x.status === 'verified').map(x => x.link);
   const fallbackLinks = probeResults.filter(x => x.status === 'unknown').map(x => x.link);
@@ -5824,13 +5917,13 @@ app.get('/api/vod-links', async (req, res) => {
   if (links.length && !links[0]?.isHls) {
     const addonUrl = String(req.query.addon || req.headers['x-fubu-stremio-addon'] || process.env.FUBU_STREMIO_ADDON || '').trim();
     if (addonUrl && cleanImdb) {
-      const stremioStreams = await stremioDebrid.resolveStreams({
+      const stremioStreams = await withDeadline(stremioDebrid.resolveStreams({
         addonUrl,
         type: cleanType,
         imdbId: cleanImdb,
         season: cleanSeason,
         episode: cleanEp
-      }).catch(() => []);
+      }), [], 1800);
       if (stremioStreams.length) {
         links = [...stremioStreams, ...links];
       }
@@ -5839,7 +5932,7 @@ app.get('/api/vod-links', async (req, res) => {
   if (links.length && !links[0]?.isHls) {
     const firstEmbed = links.find(l => l?.url && !l.isHls);
     if (firstEmbed) {
-      const extracted = await nativeExtractor.extractDirectStream(firstEmbed.url, { timeoutMs: 2200 }).catch(() => null);
+      const extracted = await withDeadline(nativeExtractor.extractDirectStream(firstEmbed.url, { timeoutMs: 1800 }), null, 1800);
       if (extracted?.url) {
         const proxied = extracted.type === 'hls' ? `/api/hls-proxy?url=${encodeURIComponent(extracted.url)}` : extracted.url;
         links = [{
@@ -5858,7 +5951,12 @@ app.get('/api/vod-links', async (req, res) => {
   links = sourceHealthMgr.rankLinks(links);
 
   const payload = { links, resolvedIds: { tmdbId: cleanTmdb, imdbId: cleanImdb, mazeId: verifiedSeed?.mazeId || cleanMaze } };
-  if (links.length) vodLinksCache.set(vodCacheKey, payload);
+  if (links.length) {
+    vodLinksCache.set(vodCacheKey, payload);
+    Promise.resolve()
+      .then(() => upstashRedisCmd(['SET', `vod-links-v1:${vodCacheKey}`, JSON.stringify(payload), 'EX', 600]))
+      .catch(() => null);
+  }
   setApiCacheControl(res, 'public, max-age=120, s-maxage=300', 60);
   res.json(payload);
 });
@@ -6736,6 +6834,7 @@ async function resolveCastPlaylistToSession({ rawUrl, req, hostUrl }) {
     isLive,
     playlistTemplate: templateLines.join('\n'),
     segUrls,
+    segBaseOffset: 0,
     keyUrls,
     expiresAt: Date.now() + 2 * 60 * 60 * 1000
   };
@@ -6751,7 +6850,7 @@ app.get('/api/cast-hls/:token/playlist.m3u8', async (req, res) => {
   const host = req.headers['x-forwarded-host'] || req.headers.host || '';
   const origin = host ? `${proto}://${host}` : '';
 
-  // For live streams, refresh segment list from mediaPlaylistUrl so live edge stays fresh
+  // For live streams, refresh segment list from mediaPlaylistUrl using a rolling window so in-flight segment fetches never 404
   if (sess.isLive && sess.mediaPlaylistUrl) {
     try {
       const r = await extractors.safeFetch(sess.mediaPlaylistUrl, { headers: sess.headers, timeoutMs: 6000, maxRedirects: 2, isBlockedPrivateHost });
@@ -6759,8 +6858,9 @@ app.get('/api/cast-hls/:token/playlist.m3u8', async (req, res) => {
         const txt = await readBoundedText(r, 1024 * 1024);
         if (txt.trimStart().startsWith('#EXTM3U')) {
           const base = new URL(r.finalUrl || sess.mediaPlaylistUrl);
-          sess.segUrls = [];
-          sess.keyUrls = [];
+          if (!Array.isArray(sess.segUrls)) sess.segUrls = [];
+          if (!Number.isInteger(sess.segBaseOffset) || sess.segBaseOffset < 0) sess.segBaseOffset = 0;
+          if (!Array.isArray(sess.keyUrls)) sess.keyUrls = [];
           const out = [];
           for (const line of txt.split(/\r?\n/)) {
             const tr = line.trim();
@@ -6770,7 +6870,9 @@ app.get('/api/cast-hls/:token/playlist.m3u8', async (req, res) => {
               if (/URI="([^"]+)"/i.test(tr)) {
                 out.push(tr.replace(/URI="([^"]+)"/gi, (_m, u) => {
                   try {
-                    const kIdx = sess.keyUrls.push(new URL(u, base).href) - 1;
+                    const absKey = new URL(u, base).href;
+                    let kIdx = sess.keyUrls.indexOf(absKey);
+                    if (kIdx === -1) kIdx = sess.keyUrls.push(absKey) - 1;
                     return `URI="${origin}/api/cast-hls/${sess.token}/key/${kIdx}"`;
                   } catch (_) { return `URI="${u}"`; }
                 }));
@@ -6780,10 +6882,18 @@ app.get('/api/cast-hls/:token/playlist.m3u8', async (req, res) => {
             try {
               const abs = new URL(tr, base).href;
               if (isAdTrackerUrl(abs)) continue;
-              const sIdx = sess.segUrls.push(abs) - 1;
+              let localIdx = sess.segUrls.indexOf(abs);
+              if (localIdx === -1) localIdx = sess.segUrls.push(abs) - 1;
+              const sIdx = sess.segBaseOffset + localIdx;
               const ext = /\.m4s(\?|$)/i.test(abs) ? 'm4s' : 'ts';
               out.push(`${origin}/api/cast-hls/${sess.token}/seg/${sIdx}.${ext}`);
             } catch (_) { out.push(line); }
+          }
+          const MAX_SEG_WINDOW = 60;
+          if (sess.segUrls.length > MAX_SEG_WINDOW) {
+            const drop = sess.segUrls.length - MAX_SEG_WINDOW;
+            sess.segUrls.splice(0, drop);
+            sess.segBaseOffset += drop;
           }
           await saveCastSession(sess.token, sess);
           res.setHeader('Content-Type', 'application/x-mpegURL; charset=utf-8');
@@ -6805,7 +6915,9 @@ app.get('/api/cast-hls/:token/seg/:segFile', async (req, res) => {
   const sess = await loadCastSession(String(req.params.token || ''));
   if (!sess) return res.status(404).send('Cast session expired');
   const idx = parseInt(String(req.params.segFile || '').split('.')[0], 10);
-  const segUrl = Number.isInteger(idx) && idx >= 0 ? sess.segUrls?.[idx] : '';
+  const baseOffset = Number.isInteger(sess.segBaseOffset) && sess.segBaseOffset >= 0 ? sess.segBaseOffset : 0;
+  const localIdx = idx - baseOffset;
+  const segUrl = (Number.isInteger(idx) && localIdx >= 0 && localIdx < (sess.segUrls?.length || 0)) ? sess.segUrls[localIdx] : '';
   if (!segUrl) return res.status(404).send('Segment not found');
   try {
     const hdrs = { ...sess.headers };
@@ -6819,28 +6931,36 @@ app.get('/api/cast-hls/:token/seg/:segFile', async (req, res) => {
     }
     if (!up.ok && up.status !== 206) {
       try { await up.body?.cancel(); } catch (_) {}
-      // On Oracle VM, fall back to /usr/bin/curl when CDNs return 403 to Node undici (avoids launching 600MB Chromium per segment)
-      if (up.status === 403 && !IS_CF_WORKER && !isBlockedPrivateHost(new URL(segUrl).hostname)) {
-        const { execFile } = require('child_process');
-        const tryCurl = (withRef) => new Promise((resolve) => {
-          const args = ['-sS', '--max-redirs', '0', '--proto', '=http,https', '--max-time', '12', '-A', extractors.DEFAULT_UA];
-          if (withRef && hdrs.Referer) args.push('-H', `Referer: ${hdrs.Referer}`);
-          if (withRef && hdrs.Cookie) args.push('-H', `Cookie: ${hdrs.Cookie}`);
-          args.push(segUrl);
-          execFile('/usr/bin/curl', args, { encoding: 'buffer', maxBuffer: 15 * 1024 * 1024 }, (err, stdout) => {
-            if (!err && stdout && stdout.length > 512 && stdout[0] !== 0x3c) return resolve(stdout);
-            resolve(null);
+      // On Oracle VM, fall back to /usr/bin/curl with DNS-pinned --resolve when CDNs return 403 to Node undici
+      const parsedSegUrl = new URL(segUrl);
+      if (up.status === 403 && !IS_CF_WORKER && !isBlockedPrivateHost(parsedSegUrl.hostname)) {
+        const dnsPromises = require('dns').promises;
+        const resolved = await dnsPromises.lookup(parsedSegUrl.hostname, { all: false }).catch(() => null);
+        const pinnedIp = resolved?.address || '';
+        if (pinnedIp && !isBlockedPrivateHost(pinnedIp)) {
+          const port = parsedSegUrl.port || (parsedSegUrl.protocol === 'https:' ? '443' : '80');
+          const resolveArg = `${parsedSegUrl.hostname}:${port}:${pinnedIp}`;
+          const { execFile } = require('child_process');
+          const tryCurl = (withRef) => new Promise((resolve) => {
+            const args = ['-sS', '--max-redirs', '0', '--proto', '=http,https', '--max-time', '12', '--resolve', resolveArg, '-A', extractors.DEFAULT_UA];
+            if (withRef && hdrs.Referer) args.push('-H', `Referer: ${hdrs.Referer}`);
+            if (withRef && hdrs.Cookie) args.push('-H', `Cookie: ${hdrs.Cookie}`);
+            args.push(segUrl);
+            execFile('/usr/bin/curl', args, { encoding: 'buffer', maxBuffer: 15 * 1024 * 1024 }, (err, stdout) => {
+              if (!err && stdout && stdout.length > 512 && stdout[0] !== 0x3c) return resolve(stdout);
+              resolve(null);
+            });
           });
-        });
-        const buf = (await tryCurl(true)) || (await tryCurl(false));
-        if (buf) {
-          const ct = /\.m4s$/i.test(String(req.params.segFile)) ? 'video/iso.segment' : 'video/mp2t';
-          res.status(200);
-          res.setHeader('Content-Type', ct);
-          res.setHeader('Content-Length', String(buf.length));
-          res.setHeader('Accept-Ranges', 'bytes');
-          setApiCacheControl(res, 'public, max-age=60, s-maxage=60', 30);
-          return res.send(buf);
+          const buf = (await tryCurl(true)) || (await tryCurl(false));
+          if (buf) {
+            const ct = /\.m4s$/i.test(String(req.params.segFile)) ? 'video/iso.segment' : 'video/mp2t';
+            res.status(200);
+            res.setHeader('Content-Type', ct);
+            res.setHeader('Content-Length', String(buf.length));
+            res.setHeader('Accept-Ranges', 'bytes');
+            setApiCacheControl(res, 'public, max-age=60, s-maxage=60', 30);
+            return res.send(buf);
+          }
         }
       }
       return res.status(up.status).send(`Upstream HTTP ${up.status}`);
@@ -8082,7 +8202,7 @@ app.get('/api/img-proxy', async (req, res) => {
     });
     if (!r.ok) return res.status(r.status).send('Upstream error');
     const ct = r.headers.get('content-type') || 'image/jpeg';
-    const buf = Buffer.from(await r.arrayBuffer());
+    const buf = await readBoundedBuffer(r, 5 * 1024 * 1024);
     res.setHeader('Content-Type', ct);
     res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800');
     res.send(buf);
