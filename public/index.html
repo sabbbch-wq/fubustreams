@@ -259,7 +259,7 @@
       padding: 1.25rem;
       box-shadow: 0 24px 64px rgba(0,0,0,0.85);
     }
-    body.leanback-mode #playerMorePopover { top: auto !important; bottom: 6.5rem !important; right: 3rem !important; max-height: 60vh; overflow-y: auto; }
+    body.leanback-mode #playerMorePopover { left: auto !important; top: auto !important; bottom: 6.5rem !important; right: 3rem !important; width: 22rem !important; border-radius: 1rem !important; max-height: 60vh; overflow-y: auto; }
     body.leanback-mode #serverLinksContainer { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 0.65rem !important; }
     #tvLeftRail {
       position: fixed; top: 0; left: 0; bottom: 0; width: 14.25rem; z-index: 45;
@@ -1072,12 +1072,14 @@
               <button id="tvPlayerMouseBtn" onclick="if(window.setTvCursor)window.setTvCursor(true)" class="tv-only px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Toggle TV Mouse">Mouse</button>
               <button id="castToTvPlayerBtn" onclick="castCurrentStreamToTv()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Cast">Cast</button>
               <button id="playerFullscreenBtn" onclick="fullscreenPlayer()" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#ededed] font-medium" title="Fullscreen (F)">Fullscreen</button>
-              <button id="playerMoreBtn" onclick="const pop=document.getElementById('playerMorePopover');if(pop){const open=pop.classList.toggle('hidden');if(!open)setTimeout(()=>document.getElementById('closePlayerMoreBtn')?.focus({preventScroll:true}),30);}" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Player options" aria-label="More options">•••</button>
+              <button id="playerMoreBtn" onclick="togglePlayerMoreMenu()" aria-expanded="false" aria-controls="playerMorePopover" class="px-2.5 h-7 rounded-md bg-[#19191b] border border-white/[0.08] hover:bg-[#232325] text-[#a1a1a6] hover:text-[#ededed] font-medium" title="Player options" aria-label="More options">•••</button>
 
-              <div id="playerMorePopover" class="hidden absolute left-0 sm:left-auto sm:right-0 top-11 sm:top-9 z-40 w-72 max-w-[calc(100vw-2rem)] p-3 rounded-xl surface-bar border border-white/[0.12] shadow-2xl space-y-2.5">
+              <div id="playerMoreBackdrop" onclick="togglePlayerMoreMenu(false)" class="hidden fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] sm:hidden"></div>
+              <div id="playerMorePopover" role="dialog" aria-modal="true" aria-label="Player options" class="hidden fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-full sm:right-0 sm:mb-2 z-50 w-full sm:w-80 max-h-[75vh] overflow-y-auto p-4 sm:p-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-3 rounded-t-2xl sm:rounded-xl bg-[#161618]/95 backdrop-blur-xl border-t sm:border border-white/[0.12] shadow-2xl space-y-3">
+                <div class="w-10 h-1 rounded-full bg-white/20 mx-auto sm:hidden"></div>
                 <div class="flex items-center justify-between pb-1.5 border-b border-white/[0.08]">
-                  <span class="text-[11px] font-medium text-[#85858b]">Options</span>
-                  <button type="button" id="closePlayerMoreBtn" onclick="document.getElementById('playerMorePopover')?.classList.add('hidden')" class="px-2 h-7 rounded-md bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] text-xs font-medium" aria-label="Close options">Close</button>
+                  <span class="text-xs font-semibold text-[#ededed]">Player options</span>
+                  <button type="button" id="closePlayerMoreBtn" onclick="togglePlayerMoreMenu(false)" class="px-2.5 h-7 rounded-md bg-[#232325] hover:bg-[#2d2d30] text-[#ededed] text-xs font-medium" aria-label="Close options">Close</button>
                 </div>
                 <div class="space-y-1">
                   <div class="text-[10px] font-semibold uppercase tracking-wider text-[#85858b]">Playback</div>
@@ -1134,7 +1136,7 @@
               <button id="tvOsdPlayBtn" type="button" onclick="togglePlayPause(); updateTvPlayOverlay(); tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#ededed] text-[#0f0f10] hover:bg-white font-semibold text-sm inline-flex items-center gap-2">Play / Pause</button>
               <button id="tvOsdSourcesBtn" type="button" onclick="toggleTvSourcesDrawer()" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Sources</button>
               <button id="tvOsdFsBtn" type="button" onclick="fullscreenPlayer(); tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Fullscreen</button>
-              <button id="tvOsdMoreBtn" type="button" onclick="const pop=document.getElementById('playerMorePopover');if(pop){const closed=pop.classList.toggle('hidden');if(!closed)document.getElementById('closePlayerMoreBtn')?.focus({preventScroll:true});} tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">More</button>
+              <button id="tvOsdMoreBtn" type="button" aria-expanded="false" aria-controls="playerMorePopover" onclick="togglePlayerMoreMenu(); tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">More</button>
               <button id="tvOsdMouseBtn" type="button" onclick="window.toggleTvCursor && window.toggleTvCursor(); tvWakeOsd();" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Mouse</button>
               <button id="tvOsdCastBtn" type="button" onclick="handleTvOsdCastOrNext()" class="px-4 h-11 rounded-xl bg-[#19191b]/95 border border-white/15 hover:bg-[#2a2a2e] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Cast</button>
               <button id="tvOsdBackBtn" type="button" onclick="closePlayer()" class="px-4 h-11 rounded-xl bg-[#e5484d]/20 border border-[#e5484d]/40 hover:bg-[#e5484d] text-[#ededed] font-medium text-sm inline-flex items-center gap-2">Back</button>
@@ -9538,12 +9540,37 @@
         }
       };
     })();
+    function togglePlayerMoreMenu(force) {
+      const pop = document.getElementById('playerMorePopover');
+      const backdrop = document.getElementById('playerMoreBackdrop');
+      const btn = document.getElementById('playerMoreBtn');
+      const tvBtn = document.getElementById('tvOsdMoreBtn');
+      if (!pop) return;
+      const shouldOpen = typeof force === 'boolean' ? force : pop.classList.contains('hidden');
+      pop.classList.toggle('hidden', !shouldOpen);
+      backdrop?.classList.toggle('hidden', !shouldOpen);
+      btn?.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      tvBtn?.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      if (shouldOpen) {
+        setTimeout(() => document.getElementById('closePlayerMoreBtn')?.focus({ preventScroll: true }), 30);
+      } else if (document.activeElement && pop.contains(document.activeElement)) {
+        (state.leanbackMode ? tvBtn : btn)?.focus?.({ preventScroll: true });
+      }
+    }
     document.addEventListener('pointerdown', (e) => {
       const pop = document.getElementById('playerMorePopover');
-      if (pop && !pop.classList.contains('hidden') && !e.target?.closest?.('#playerMorePopover, #playerMoreBtn')) {
-        pop.classList.add('hidden');
+      if (pop && !pop.classList.contains('hidden') && !e.target?.closest?.('#playerMorePopover, #playerMoreBtn, #tvOsdMoreBtn')) {
+        togglePlayerMoreMenu(false);
       }
     }, { passive: true });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const pop = document.getElementById('playerMorePopover');
+        if (pop && !pop.classList.contains('hidden')) {
+          togglePlayerMoreMenu(false);
+        }
+      }
+    });
     if ((state.leanbackMode || IS_SMART_TV_WEBVIEW) && !state.tvReceiverActive) {
       startTvReceiverMode(true);
     }
