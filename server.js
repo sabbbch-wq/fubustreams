@@ -2697,11 +2697,12 @@ app.get('/api/hls-proxy', async (req, res) => {
         const rewritten = outLines.join('\n');
 
         const outBuf = Buffer.from(rewritten, 'utf8');
+        const manifestTtlMs = /jmp2\.uk/i.test(targetUrl) ? 8000 : 2500;
         hlsSegmentCache.set(cacheKey, {
           buf: outBuf,
           contentType: 'application/vnd.apple.mpegurl; charset=utf-8',
-          cacheControl: 'public, max-age=2, s-maxage=2'
-        }, { ttl: 2500 });
+          cacheControl: `public, max-age=${Math.round(manifestTtlMs / 1000)}, s-maxage=${Math.round(manifestTtlMs / 1000)}`
+        }, { ttl: manifestTtlMs });
         res.setHeader('X-Fubu-Cache', 'MISS');
         res.setHeader('X-Fubu-Origin-Offload', extProxy ? 'EXTERNAL-WORKER' : 'MANIFEST-ONLY');
         res.setHeader('X-Fubu-Ads-Stripped', String(strippedAdSegs));
@@ -3785,8 +3786,8 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
     });
   });
 
-  // 1b. Server-extracted Ad-Free Direct HLS (enabled only on local/residential LAN when wideiptv is healthy — wideiptv blocks Cloudflare Worker egress & burns metered origin bandwidth)
-  const wideSlug = (!IS_CF_WORKER && !isMeteredOriginHost() && wideHealthy) ? WIDEIPTV_CHANNEL_SLUGS[channelObj.slug] : null;
+  // 1b. Server-extracted Ad-Free Direct HLS (enabled on zero-cap origins when wideiptv is healthy; disabled only on metered Vercel/Render)
+  const wideSlug = (!isMeteredOriginHost() && wideHealthy) ? WIDEIPTV_CHANNEL_SLUGS[channelObj.slug] : null;
   if (wideSlug) {
     const cleanUrl = `/api/clean-hls?p=wideiptv&slug=${encodeURIComponent(wideSlug)}`;
     links.push({
