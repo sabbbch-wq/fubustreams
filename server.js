@@ -16,6 +16,9 @@ const extractors = require('./lib/extractors');
 const { createSourceHealthManager } = require('./lib/source-health');
 const { createNativeExtractor } = require('./lib/native-extractor');
 const { createEpgCache } = require('./lib/epg-cache');
+const { createUnifiedSearch } = require('./lib/unified-search');
+const { createStremioDebridResolver } = require('./lib/stremio-debrid');
+const { createCacheWarmer } = require('./lib/cache-warmer');
 const IS_CF_WORKER = Boolean(typeof navigator !== 'undefined' && navigator?.userAgent === 'Cloudflare-Workers');
 let vercelBlob = null;
 if (!IS_CF_WORKER) {
@@ -5563,6 +5566,21 @@ app.get('/api/vod-links', async (req, res) => {
     ? [...verifiedLinks, ...fallbackLinks.slice(0, 2)]
     : (fallbackLinks.length ? fallbackLinks : candidateLinks.slice(0, 2));
   if (links.length && !links[0]?.isHls) {
+    const addonUrl = String(req.query.addon || req.headers['x-fubu-stremio-addon'] || process.env.FUBU_STREMIO_ADDON || '').trim();
+    if (addonUrl && cleanImdb) {
+      const stremioStreams = await stremioDebrid.resolveStreams({
+        addonUrl,
+        type: cleanType,
+        imdbId: cleanImdb,
+        season: cleanSeason,
+        episode: cleanEp
+      }).catch(() => []);
+      if (stremioStreams.length) {
+        links = [...stremioStreams, ...links];
+      }
+    }
+  }
+  if (links.length && !links[0]?.isHls) {
     const firstEmbed = links.find(l => l?.url && !l.isHls);
     if (firstEmbed) {
       const extracted = await nativeExtractor.extractDirectStream(firstEmbed.url, { timeoutMs: 2200 }).catch(() => null);
@@ -7776,6 +7794,58 @@ app.post('/api/admin/send-invite-email', async (req, res) => {
   res.json(result);
 });
 
+app.get('/api/search-instant', (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.json({ items: [], stats: unifiedSearch.stats() });
+  if (unifiedSearch.stats().count === 0) {
+    unifiedSearch.buildIndex({
+      channels: VERIFIED_CHANNELS,
+      sports: [],
+      catalog: typeof VERIFIED_MOVIES !== 'undefined' ? VERIFIED_MOVIES : []
+    });
+  }
+  setApiCacheControl(res, 'public, max-age=30, s-maxage=60', 30);
+  res.json({ items: unifiedSearch.search(q, 24), stats: unifiedSearch.stats() });
+});
+
+app.get('/api/img-proxy', async (req, res) => {
+  const rawUrl = String(req.query.url || '').trim();
+  if (!/^https?:\/\//i.test(rawUrl)) return res.status(400).send('Invalid url');
+  let u;
+  try { u = new URL(rawUrl); } catch (_) { return res.status(400).send('Malformed url'); }
+  if (isBlockedPrivateHost(u.hostname)) return res.status(403).send('Forbidden host');
+  try {
+    const r = await extractors.safeFetch(u.href, {
+      headers: { 'User-Agent': extractors.DEFAULT_UA, Accept: 'image/webp,image/avif,image/*,*/*;q=0.8' },
+      timeoutMs: 4500,
+      maxRedirects: 2,
+      isBlockedPrivateHost
+    });
+    if (!r.ok) return res.status(r.status).send('Upstream error');
+    const ct = r.headers.get('content-type') || 'image/jpeg';
+    const buf = Buffer.from(await r.arrayBuffer());
+    res.setHeader('Content-Type', ct);
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800');
+    res.send(buf);
+  } catch (_) {
+    res.status(502).send('Image proxy error');
+  }
+});
+
+app.get('/api/profiles', async (req, res) => {
+  const name = ['Main', 'Sports', 'Kids'].includes(String(req.query.name || '')) ? String(req.query.name) : 'Main';
+  const profile = await kvGet(`profile-${name}`).catch(() => null);
+  res.json({ ok: true, name, profile: profile || { name, favorites: [], continueWatching: [] } });
+});
+
+app.post('/api/profiles', requireSameOriginMutation, async (req, res) => {
+  const name = ['Main', 'Sports', 'Kids'].includes(String(req.body?.name || '')) ? String(req.body.name) : 'Main';
+  const favorites = Array.isArray(req.body?.favorites) ? req.body.favorites.slice(0, 200) : [];
+  const continueWatching = Array.isArray(req.body?.continueWatching) ? req.body.continueWatching.slice(0, 50) : [];
+  const storage = await kvSet(`profile-${name}`, { name, favorites, continueWatching, updatedAt: Date.now() });
+  res.json({ ok: true, name, storage });
+});
+
 app.get('/api/admin/diagnostics', (req, res) => {
   if (!isAdminAuthorized(req)) return res.status(401).json({ error: 'Unauthorized' });
   res.json({
@@ -7831,8 +7901,25 @@ const nativeExtractor = createNativeExtractor({
   defaultUa: extractors.DEFAULT_UA
 });
 const epgCache = createEpgCache({ upstashRedisCmd, maxEntries: 100, defaultTtlSec: 120 });
+const unifiedSearch = createUnifiedSearch({ upstashRedisCmd });
+const stremioDebrid = createStremioDebridResolver({
+  safeFetch: extractors.safeFetch,
+  isBlockedPrivateHost,
+  defaultUa: extractors.DEFAULT_UA
+});
+const cacheWarmer = createCacheWarmer({
+  port: PORT,
+  isServerless: Boolean(IS_CF_WORKER || process.env.VERCEL || process.env.RENDER),
+  reportSentryError
+});
 
 if (require.main === module) {
+  unifiedSearch.buildIndex({
+    channels: VERIFIED_CHANNELS,
+    sports: [],
+    catalog: typeof VERIFIED_MOVIES !== 'undefined' ? VERIFIED_MOVIES : []
+  });
+  cacheWarmer.start(15000, 10 * 60 * 1000);
   sourceHealthMgr.startBackgroundProbe(async () => {
     const hlsMap = await syncFamelackHls().catch(() => ({}));
     return Object.values(hlsMap).flat().map(x => x?.url).filter(Boolean).slice(0, 80);

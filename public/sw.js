@@ -3,6 +3,11 @@ const SHELL_ASSETS = [
   '/',
   '/manifest.json',
   '/ts-ad-detector.js',
+  '/js/profile-sync.js',
+  '/js/tv-bridge.js',
+  '/js/ui-polish.js',
+  '/js/player-engine.js',
+  '/js/platform-features.js',
   '/icon-192.png',
   '/icon-512.png',
   '/icon.svg'
@@ -32,8 +37,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Workbox-style Stale-While-Revalidate for crisp vector channel logos (/api/logo/*.svg)
-  if (url.pathname.startsWith('/api/logo/')) {
+  // Workbox-style Stale-While-Revalidate for crisp vector channel logos (/api/logo/*.svg) & modular JS (/js/*.js)
+  if (url.pathname.startsWith('/api/logo/') || url.pathname.startsWith('/js/')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req);

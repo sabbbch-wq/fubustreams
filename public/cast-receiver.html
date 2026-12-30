@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Fubustreams Cast Receiver</title>
+  <style>
+    html, body, video { margin: 0; padding: 0; width: 100%; height: 100%; background: #0a0a0c; overflow: hidden; }
+    #status { position: fixed; bottom: 24px; left: 24px; color: #ededed; font-family: sans-serif; font-size: 14px; background: rgba(20,20,21,.82); padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); }
+  </style>
+  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
+</head>
+<body>
+  <cast-media-player id="castPlayer"></cast-media-player>
+  <div id="status">Fubustreams Receiver Ready</div>
+  <script>
+    (function () {
+      if (!window.cast || !cast.framework) return;
+      const context = cast.framework.CastReceiverContext.getInstance();
+      const playerManager = context.getPlayerManager();
+      const statusEl = document.getElementById('status');
+
+      playerManager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, (loadRequestData) => {
+        const title = loadRequestData?.media?.metadata?.title || 'Fubustreams';
+        statusEl.textContent = 'Loading ' + title + '...';
+        setTimeout(() => { statusEl.style.opacity = '0'; }, 3500);
+        return loadRequestData;
+      });
+
+      const playbackConfig = new cast.framework.PlaybackConfig();
+      playbackConfig.autoResumeDuration = 5;
+      playbackConfig.shakaConfig = {
+        streaming: {
+          retryParameters: { maxAttempts: 4, baseDelay: 800, backoffFactor: 1.8 }
+        }
+      };
+      context.start({ playbackConfig, disableIdleTimeout: false });
+    })();
+  </script>
+</body>
+</html>
