@@ -555,18 +555,60 @@ function isAdminAuthorized(req) {
   return false;
 }
 
-function signCastStreamToken(ttlMs = 4 * 3600 * 1000) {
+function getCastScopeKey(pathname, queryObj = {}) {
+  const p = String(pathname || '').replace(/^\/api/, '');
+  if (p === '/hls-proxy') {
+    const rawUrl = typeof queryObj.url === 'string' ? queryObj.url.trim() : '';
+    const parsed = extractors.parseStreamInput(rawUrl);
+    return parsed.url ? `hls:${parsed.url}` : '';
+  }
+  if (p === '/clean-hls') {
+    const provider = String(queryObj.p || '').trim().toLowerCase();
+    const slug = String(queryObj.slug || '').trim();
+    const name = String(queryObj.n || '').trim();
+    const code = String(queryObj.c || '').trim();
+    const d = queryObj.d === '1' ? '1' : '0';
+    const id = String(queryObj.id || '').trim();
+    return provider ? `clean:${provider}:${slug}:${name}:${code}:${d}:${id}` : '';
+  }
+  if (p === '/vod-hls') {
+    const type = queryObj.type === 'tv' ? 'tv' : 'movie';
+    const tmdbId = /^\d+$/.test(String(queryObj.tmdbId || '')) ? String(queryObj.tmdbId) : '';
+    const season = Math.max(1, Number(queryObj.season) || 1);
+    const episode = Math.max(1, Number(queryObj.episode) || 1);
+    const srv = String(queryObj.srv || 'Nova').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24).toLowerCase();
+    return tmdbId ? `vod:${type}:${tmdbId}:${season}:${episode}:${srv}` : '';
+  }
+  return '';
+}
+
+function getCastScopeFromPath(rawApiUrl) {
+  try {
+    const u = new URL(String(rawApiUrl || ''), 'https://fubustreams.local');
+    return getCastScopeKey(u.pathname, Object.fromEntries(u.searchParams));
+  } catch (_) {
+    return '';
+  }
+}
+
+function signCastStreamToken(scopeKey, ttlMs = 4 * 3600 * 1000) {
+  const scope = String(scopeKey || '').trim();
+  if (!scope) return '';
   const exp = Date.now() + ttlMs;
-  const sig = crypto.createHmac('sha256', getAccessSecret()).update(`cast:${exp}`).digest('base64url');
+  const scopeHash = crypto.createHash('sha256').update(scope).digest('base64url').slice(0, 24);
+  const sig = crypto.createHmac('sha256', getAccessSecret()).update(`cast:${exp}:${scopeHash}`).digest('base64url');
   return `${exp}.${sig}`;
 }
 
-function verifyCastStreamToken(rawToken) {
+function verifyCastStreamToken(rawToken, scopeKey) {
+  const scope = String(scopeKey || '').trim();
+  if (!scope) return false;
   const parts = String(rawToken || '').trim().split('.');
   if (parts.length !== 2) return false;
   const exp = Number(parts[0]);
   if (!Number.isFinite(exp) || Date.now() > exp) return false;
-  const expected = crypto.createHmac('sha256', getAccessSecret()).update(`cast:${exp}`).digest('base64url');
+  const scopeHash = crypto.createHash('sha256').update(scope).digest('base64url').slice(0, 24);
+  const expected = crypto.createHmac('sha256', getAccessSecret()).update(`cast:${exp}:${scopeHash}`).digest('base64url');
   return timingSafeStrEqual(parts[1], expected);
 }
 
@@ -585,7 +627,7 @@ async function requireBetaAccess(req, res, next) {
   if (p === '/cast/extract-hls' && getAdminKey() && req.headers['x-fubu-sniff-key'] && timingSafeEqualStr(String(req.headers['x-fubu-sniff-key']), getAdminKey())) {
     return next();
   }
-  if ((p === '/hls-proxy' || p === '/clean-hls' || p === '/vod-hls') && req.query?.ct && verifyCastStreamToken(req.query.ct)) {
+  if ((p === '/hls-proxy' || p === '/clean-hls' || p === '/vod-hls') && req.query?.ct && verifyCastStreamToken(req.query.ct, getCastScopeKey(p, req.query))) {
     return next();
   }
   if (!isAccessGateEnabled()) return next();
@@ -2416,8 +2458,8 @@ app.get('/api/hls-proxy', async (req, res) => {
   );
   const encodedHeaderStr = extractors.encodeHeaderParam(customHeaders);
   const headerParam = encodedHeaderStr ? `&h=${encodeURIComponent(encodedHeaderStr)}` : '';
-  const rawCt = typeof req.query.ct === 'string' && verifyCastStreamToken(req.query.ct) ? req.query.ct.trim() : '';
-  const ctParam = rawCt ? `&ct=${encodeURIComponent(rawCt)}` : '';
+  const rawCt = typeof req.query.ct === 'string' && verifyCastStreamToken(req.query.ct, `hls:${targetUrl}`) ? req.query.ct.trim() : '';
+  const ctQueryFor = (childAbsUrl) => rawCt ? `&ct=${encodeURIComponent(signCastStreamToken(`hls:${childAbsUrl}`))}` : '';
 
   const isHttpsOrigin = Boolean(IS_CF_WORKER || process.env.VERCEL || process.env.RENDER || req.secure || req.headers['x-forwarded-proto'] === 'https');
   const meteredOrigin = isMeteredOriginHost();
@@ -2562,7 +2604,7 @@ app.get('/api/hls-proxy', async (req, res) => {
           // Signed Cast streams or disguised image/web segments (.jpg/.png/.html) MUST bridge through hls-proxy so Chromecast receives video/mp2t
           if (rawCt || /\.(jpg|jpeg|png|webp|gif|html|css|js)(\?|$)/i.test(absUrl)) {
             if (rawCt || (!meteredOrigin && cbManifestFlag)) {
-              return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
+              return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctQueryFor(absUrl)}`;
             }
           }
           // Propagate Referer/CORS segment bridge ONLY on unlimited Cloudflare Workers or local LAN (never on metered origins)
@@ -2570,13 +2612,13 @@ app.get('/api/hls-proxy', async (req, res) => {
             try {
               const segHost = new URL(absUrl).hostname;
               if (/(^|\.)(cdnlivetv\.tv|hdm1\.net|planetaryodyssey\.xyz|ngcloud\.app)$/i.test(segHost)) {
-                return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
+                return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctQueryFor(absUrl)}`;
               }
             } catch (_) {}
           }
           // HTTPS pages & Smart TV WebViews block plain http:// XHR segments/keys as Mixed Content -> bridge on unlimited Edge/local
           if (!meteredOrigin && (isHttpsOrigin || req.query.mc === '1') && /^http:\/\//i.test(absUrl)) {
-            return `${castOriginPrefix}/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctParam}`;
+            return `${castOriginPrefix}/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${headerParam}${ctQueryFor(absUrl)}`;
           }
           return absUrl;
         };
@@ -2621,7 +2663,7 @@ app.get('/api/hls-proxy', async (req, res) => {
                 const abs = new URL(uri, base).href;
                 const isSubPlaylist = /\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs);
                 if (isSubPlaylist) {
-                  return `URI="${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}${ctParam}"`;
+                  return `URI="${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}${ctQueryFor(abs)}"`;
                 }
                 const directDest = mapMediaSegmentUrl(abs);
                 return `URI="${directDest}"`;
@@ -2648,7 +2690,7 @@ app.get('/api/hls-proxy', async (req, res) => {
             const isSubPlaylist = wasVariant || (/\.m3u8?(\?|$)/i.test(abs) && !isBinaryMediaSegmentUrl(abs));
             if (isSubPlaylist) {
               // Lightweight text sub-playlist (1-4 KB) stays on manifest rewriter
-              outLines.push(`${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}${ctParam}`);
+              outLines.push(`${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(abs)}${headerParam}${extParam}${cbParam}${ctQueryFor(abs)}`);
             } else {
               // HTTPS media segments -> DIRECT client-to-CDN (0 Vercel bytes); plain http:// on HTTPS -> Mixed-Content HTTPS bridge
               outLines.push(mapMediaSegmentUrl(abs));
@@ -3258,24 +3300,24 @@ app.get('/api/clean-hls', async (req, res) => {
     const meteredOrigin = isMeteredOriginHost();
     const serverExtProxy = getServerExternalProxy();
 
-    const rawCt = typeof req.query.ct === 'string' && verifyCastStreamToken(req.query.ct) ? req.query.ct.trim() : '';
-    const ctParam = rawCt ? `&ct=${encodeURIComponent(rawCt)}` : '';
+    const rawCt = typeof req.query.ct === 'string' && verifyCastStreamToken(req.query.ct, getCastScopeKey('/clean-hls', req.query)) ? req.query.ct.trim() : '';
+    const ctQueryFor = (childAbsUrl) => rawCt ? `&ct=${encodeURIComponent(signCastStreamToken(`hls:${childAbsUrl}`))}` : '';
     const reqProto = req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0].trim() : (isHttpsOrigin ? 'https' : 'http');
     const reqHost = req.headers['x-forwarded-host'] || req.headers.host || '';
     const castOriginPrefix = (rawCt && reqHost) ? `${reqProto}://${reqHost}` : '';
 
     const rewriteLineUrl = (absUrl, isPlaylist) => {
       if (isPlaylist) {
-        return `${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(absUrl)}${hdrParam}${target.needsCorsBridge ? '&cb=1' : ''}${ctParam}`;
+        return `${castOriginPrefix}/api/hls-proxy?url=${encodeURIComponent(absUrl)}${hdrParam}${target.needsCorsBridge ? '&cb=1' : ''}${ctQueryFor(absUrl)}`;
       }
       if (serverExtProxy) {
         return formatExternalProxyUrl(serverExtProxy, absUrl);
       }
       if (rawCt || (target.needsCorsBridge && !meteredOrigin)) {
-        return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctParam}`;
+        return `${castOriginPrefix}/api/hls-proxy?cb=1&seg=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctQueryFor(absUrl)}`;
       }
       if (!meteredOrigin && isHttpsOrigin && /^http:\/\//i.test(absUrl)) {
-        return `${castOriginPrefix}/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctParam}`;
+        return `${castOriginPrefix}/api/hls-proxy?mc=1&url=${encodeURIComponent(absUrl)}${hdrParam}${ctQueryFor(absUrl)}`;
       }
       return absUrl;
     };
@@ -3680,6 +3722,8 @@ function findMatchingHlsList(channelObj, hlsMap) {
 app.get('/api/stream-frame', async (req, res) => {
   applyStreamProxyCorsHeaders(res, { stripCsp: false });
   res.setHeader('X-Fubu-Shield-Version', '2.0');
+  // Force an opaque sandboxed origin (no allow-same-origin) on both success and error responses so third-party embed scripts can NEVER access Fubustreams cookies, localStorage, or /api/admin/*
+  res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-presentation');
   const targetUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
   if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
     return res.status(400).send('Invalid stream URL');
@@ -3703,8 +3747,6 @@ app.get('/api/stream-frame', async (req, res) => {
     if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
     const rawHtml = await readBoundedText(upstream, 2 * 1024 * 1024);
     const { html, strippedCount } = cleanStreamHtml(rawHtml, origin);
-    // Force an opaque sandboxed origin (no allow-same-origin) so third-party embed scripts can NEVER access Fubustreams cookies, localStorage, or /api/admin/*
-    res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-presentation');
     res.setHeader('X-Fubu-Ads-Stripped', String(strippedCount));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
@@ -5604,8 +5646,8 @@ app.get('/api/vod-hls', async (req, res) => {
       Origin: 'https://vidrock.net'
     }));
     const needsCb = true;
-    const rawCt = typeof req.query?.ct === 'string' && verifyCastStreamToken(req.query.ct) ? req.query.ct.trim() : '';
-    const ctParam = rawCt ? `&ct=${encodeURIComponent(rawCt)}` : '';
+    const rawCt = typeof req.query?.ct === 'string' && verifyCastStreamToken(req.query.ct, getCastScopeKey('/vod-hls', req.query)) ? req.query.ct.trim() : '';
+    const ctParam = rawCt ? `&ct=${encodeURIComponent(signCastStreamToken(`hls:${match.url}`))}` : '';
     return res.redirect(302, `/api/hls-proxy?url=${encodeURIComponent(match.url)}&h=${hdrParam}${needsCb ? '&cb=1' : ''}${ctParam}`);
   } catch (err) {
     return res.status(503).send('Ad-free VOD stream unavailable');
@@ -6780,7 +6822,7 @@ app.get('/api/cast-hls/:token/seg/:segFile', async (req, res) => {
       if (up.status === 403 && !IS_CF_WORKER && !isBlockedPrivateHost(new URL(segUrl).hostname)) {
         const { execFile } = require('child_process');
         const tryCurl = (withRef) => new Promise((resolve) => {
-          const args = ['-sS', '-L', '--max-time', '12', '-A', extractors.DEFAULT_UA];
+          const args = ['-sS', '--max-redirs', '0', '--proto', '=http,https', '--max-time', '12', '-A', extractors.DEFAULT_UA];
           if (withRef && hdrs.Referer) args.push('-H', `Referer: ${hdrs.Referer}`);
           if (withRef && hdrs.Cookie) args.push('-H', `Cookie: ${hdrs.Cookie}`);
           args.push(segUrl);
@@ -6850,8 +6892,8 @@ app.post('/api/cast/sign-url', async (req, res) => {
       return res.json({ ok: true, signedUrl: resolved.signedUrl });
     }
   } catch (_) {}
-  const ct = signCastStreamToken();
   if (/^\/api\/(clean-hls|hls-proxy|vod-hls)\b/i.test(rawUrl)) {
+    const ct = signCastStreamToken(getCastScopeFromPath(rawUrl));
     const sep = rawUrl.includes('?') ? '&' : '?';
     return res.json({ ok: true, signedUrl: `${rawUrl}${sep}ct=${encodeURIComponent(ct)}&ext=.m3u8` });
   }
@@ -6984,7 +7026,6 @@ async function sniffStreamWithBrowser(targetUrl) {
 
 app.post('/api/cast/extract-hls', async (req, res) => {
   const urls = Array.isArray(req.body?.urls) ? req.body.urls.slice(0, 6) : [];
-  const ct = signCastStreamToken();
 
   // Allow workers.dev (which cannot run Chromium) to delegate headless sniffing to Oracle VM via shared admin key
   if (IS_CF_WORKER && req.headers['x-fubu-sniff-relay'] !== '1' && getAdminKey()) {
@@ -7011,9 +7052,10 @@ app.post('/api/cast/extract-hls', async (req, res) => {
             const hdrParam = encodeURIComponent(extractors.encodeHeaderParam(hdrObj));
             const proxiedRaw = `/api/hls-proxy?cb=1&url=${encodeURIComponent(rd.rawStream.url)}&h=${hdrParam}`;
             const sess = await resolveCastPlaylistToSession({ rawUrl: proxiedRaw, req }).catch(() => null);
+            const scopedCt = signCastStreamToken(`hls:${rd.rawStream.url}`);
             return res.json({
               ok: true,
-              signedUrl: sess?.signedUrl || `${proxiedRaw}&ct=${encodeURIComponent(ct)}&ext=.m3u8`,
+              signedUrl: sess?.signedUrl || `${proxiedRaw}&ct=${encodeURIComponent(scopedCt)}&ext=.m3u8`,
               extractedFrom: rd.extractedFrom || 'oracle-sniffer'
             });
           }
@@ -7064,9 +7106,10 @@ app.post('/api/cast/extract-hls', async (req, res) => {
         const hdrParam = encodeURIComponent(extractors.encodeHeaderParam({ Referer: nativeHit.referer || `${origin}/`, Origin: origin }));
         const proxiedRaw = `/api/hls-proxy?cb=1&url=${encodeURIComponent(nativeHit.url)}&h=${hdrParam}`;
         const sess = await resolveCastPlaylistToSession({ rawUrl: proxiedRaw, req }).catch(() => null);
+        const scopedCt = signCastStreamToken(`hls:${nativeHit.url}`);
         return res.json({
           ok: true,
-          signedUrl: sess?.signedUrl || `${proxiedRaw}&ct=${encodeURIComponent(ct)}&ext=.m3u8`,
+          signedUrl: sess?.signedUrl || `${proxiedRaw}&ct=${encodeURIComponent(scopedCt)}&ext=.m3u8`,
           extractedFrom: 'native-extractor'
         });
       }
@@ -7108,9 +7151,10 @@ app.post('/api/cast/extract-hls', async (req, res) => {
         }));
         const rawProxy = `/api/hls-proxy?cb=1&url=${encodeURIComponent(found)}&h=${hdrParam}`;
         const sess = await resolveCastPlaylistToSession({ rawUrl: rawProxy, req }).catch(() => null);
+        const scopedCt = signCastStreamToken(`hls:${found}`);
         return res.json({
           ok: true,
-          signedUrl: sess?.signedUrl || `${rawProxy}&ct=${encodeURIComponent(ct)}&ext=.m3u8`,
+          signedUrl: sess?.signedUrl || `${rawProxy}&ct=${encodeURIComponent(scopedCt)}&ext=.m3u8`,
           rawStream: { url: found, referer: refererUsed, origin: new URL(refererUsed).origin },
           extractedFrom: targetUrl
         });
@@ -7135,9 +7179,10 @@ app.post('/api/cast/extract-hls', async (req, res) => {
         const hdrParam = encodeURIComponent(extractors.encodeHeaderParam(hdrObj));
         const rawProxy = `/api/hls-proxy?cb=1&url=${encodeURIComponent(sniffed.url)}&h=${hdrParam}`;
         const sess = await resolveCastPlaylistToSession({ rawUrl: rawProxy, req }).catch(() => null);
+        const scopedCt = signCastStreamToken(`hls:${sniffed.url}`);
         return res.json({
           ok: true,
-          signedUrl: sess?.signedUrl || `${rawProxy}&ct=${encodeURIComponent(ct)}&ext=.m3u8`,
+          signedUrl: sess?.signedUrl || `${rawProxy}&ct=${encodeURIComponent(scopedCt)}&ext=.m3u8`,
           rawStream: sniffed,
           extractedFrom: targetUrl
         });
