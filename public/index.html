@@ -5056,9 +5056,16 @@
         season: String(season),
         episode: String(episode)
       });
-      const res = await fetch(`/api/vod-links?${qs.toString()}`);
+      let res = await fetch(`/api/vod-links?${qs.toString()}`);
       if (reqId !== vodPlaySeq) return;
-      const data = await res.json().catch(() => ({ links: [] }));
+      let data = await res.json().catch(() => ({ links: [] }));
+      if ((!res.ok || !data.links?.length) && res.status !== 400 && res.status !== 401) {
+        await new Promise(r => setTimeout(r, 600));
+        if (reqId !== vodPlaySeq) return;
+        res = await fetch(`/api/vod-links?${qs.toString()}`);
+        if (reqId !== vodPlaySeq) return;
+        data = await res.json().catch(() => ({ links: [] }));
+      }
       if (reqId !== vodPlaySeq) return;
       if (!res.ok || !data.links?.length) {
         setStreamStatus('No VOD sources found for this title yet.', false);

@@ -5047,6 +5047,7 @@ app.get('/api/sports', async (req, res) => {
 // Verified TV Show Seeds with 100% live-verified TVMaze, TMDB, IMDb, and Trailer IDs (zero 429 drops, zero wrong-show matches)
 const SHOW_SEEDS = [
   { query: 'The Game', year: 2006, mazeId: 333, tmdbId: '211', imdbId: 'tt0772137', network: 'BET', country: 'USA' },
+  { query: 'The Game', year: 2021, mazeId: 59231, tmdbId: '138233', imdbId: 'tt4057998', network: 'Paramount+', country: 'USA' },
   { query: 'Abbott Elementary', year: 2021, mazeId: 55350, tmdbId: '125935', imdbId: 'tt14218830', network: 'ABC', country: 'USA', trailerId: 'l4lP8roLz3I' },
   { query: 'Power Book II: Ghost', year: 2020, mazeId: 43170, tmdbId: '97890', imdbId: 'tt10732104', network: 'STARZ', country: 'USA', trailerId: '66vDSStg8GA' },
   { query: 'Snowfall', year: 2017, mazeId: 2415, tmdbId: '71694', imdbId: 'tt6439752', network: 'FX', country: 'USA', trailerId: '0yCoLNmhJWM' },
@@ -5599,7 +5600,7 @@ async function resolveTmdbFromCinemeta(imdbId, isTv) {
   const key = `${isTv ? 'tv' : 'movie'}:${imdbId}`;
   if (imdbToTmdbCache.has(key)) return imdbToTmdbCache.get(key);
   const metaType = isTv ? 'series' : 'movie';
-  const data = await fetchJsonWithRetry(`https://v3-cinemeta.strem.io/meta/${metaType}/${encodeURIComponent(imdbId)}.json`, { timeoutMs: 3500, retries: 0 });
+  const data = await fetchJsonWithRetry(`https://v3-cinemeta.strem.io/meta/${metaType}/${encodeURIComponent(imdbId)}.json`, { timeoutMs: 4500, retries: 1 });
   const tmdb = data?.meta?.moviedb_id ? String(data.meta.moviedb_id) : '';
   if (/^\d+$/.test(tmdb)) {
     imdbToTmdbCache.set(key, tmdb);
