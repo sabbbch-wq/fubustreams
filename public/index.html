@@ -6462,33 +6462,6 @@
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Profiles &amp; Stremio Addon</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Switch Watchlist/Continue Watching profiles or add an optional Stremio addon URL for direct 4K VOD.</div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  ${['Main', 'Sports', 'Kids'].map(pName => `<button onclick="window.FubuPlatform?.switchProfile?.('${pName}').then(() => renderView())" class="px-2.5 py-1 rounded-lg text-xs font-medium ${(window.FubuPlatform?.getActiveProfile?.() || 'Main') === pName ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6] hover:text-white'}">${pName}</button>`).join('')}
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <input id="stremioAddonInput" type="url" value="${escapeHtml(window.FubuPlatform?.getStremioAddonUrl?.() || '')}" placeholder="https://your-stremio-addon/manifest.json" class="flex-1 min-w-[200px] bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                <button onclick="window.FubuPlatform?.setStremioAddonUrl?.(document.getElementById('stremioAddonInput')?.value || ''); showToast('Addon URL saved', 2000)" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Save</button>
-              </div>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
-                </div>
-                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
-              </div>
-              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div>
                 <div class="font-medium text-sm text-[#ededed]">Favorite teams &amp; alerts</div>
                 <p class="text-xs text-[#85858b] mt-0.5">${state.gameAlerts.length} active reminders • Notifications: ${'Notification' in window ? Notification.permission : 'unsupported'}</p>
@@ -6513,33 +6486,6 @@
                 <div class="text-xs text-[#85858b]">Larger logos, text, and remote focus rings for TV screens</div>
               </div>
               <button id="settingsLeanbackBtn" onclick="toggleLeanbackMode()" class="px-4 py-2 rounded-lg text-xs font-medium ${state.leanbackMode ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6]'}">${state.leanbackMode ? 'On' : 'Off'}</button>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Profiles &amp; Stremio Addon</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Switch Watchlist/Continue Watching profiles or add an optional Stremio addon URL for direct 4K VOD.</div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  ${['Main', 'Sports', 'Kids'].map(pName => `<button onclick="window.FubuPlatform?.switchProfile?.('${pName}').then(() => renderView())" class="px-2.5 py-1 rounded-lg text-xs font-medium ${(window.FubuPlatform?.getActiveProfile?.() || 'Main') === pName ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6] hover:text-white'}">${pName}</button>`).join('')}
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <input id="stremioAddonInput" type="url" value="${escapeHtml(window.FubuPlatform?.getStremioAddonUrl?.() || '')}" placeholder="https://your-stremio-addon/manifest.json" class="flex-1 min-w-[200px] bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                <button onclick="window.FubuPlatform?.setStremioAddonUrl?.(document.getElementById('stremioAddonInput')?.value || ''); showToast('Addon URL saved', 2000)" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Save</button>
-              </div>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
-                </div>
-                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
-              </div>
-              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
@@ -6605,33 +6551,6 @@
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div class="font-medium text-sm text-[#ededed]">Profiles &amp; Stremio Addon</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Switch Watchlist/Continue Watching profiles or add an optional Stremio addon URL for direct 4K VOD.</div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  ${['Main', 'Sports', 'Kids'].map(pName => `<button onclick="window.FubuPlatform?.switchProfile?.('${pName}').then(() => renderView())" class="px-2.5 py-1 rounded-lg text-xs font-medium ${(window.FubuPlatform?.getActiveProfile?.() || 'Main') === pName ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6] hover:text-white'}">${pName}</button>`).join('')}
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <input id="stremioAddonInput" type="url" value="${escapeHtml(window.FubuPlatform?.getStremioAddonUrl?.() || '')}" placeholder="https://your-stremio-addon/manifest.json" class="flex-1 min-w-[200px] bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                <button onclick="window.FubuPlatform?.setStremioAddonUrl?.(document.getElementById('stremioAddonInput')?.value || ''); showToast('Addon URL saved', 2000)" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Save</button>
-              </div>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
-                </div>
-                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
-              </div>
-              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
                   <div class="font-medium text-sm text-[#ededed]">Cloud sync</div>
                   <p class="text-xs text-[#85858b] mt-0.5">Sync favorites (${state.favorites.length}), history (${state.continueWatching.length}), and channels across devices with a 6-digit PIN</p>
                 </div>
@@ -6690,33 +6609,6 @@
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Profiles &amp; Stremio Addon</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Switch Watchlist/Continue Watching profiles or add an optional Stremio addon URL for direct 4K VOD.</div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  ${['Main', 'Sports', 'Kids'].map(pName => `<button onclick="window.FubuPlatform?.switchProfile?.('${pName}').then(() => renderView())" class="px-2.5 py-1 rounded-lg text-xs font-medium ${(window.FubuPlatform?.getActiveProfile?.() || 'Main') === pName ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6] hover:text-white'}">${pName}</button>`).join('')}
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <input id="stremioAddonInput" type="url" value="${escapeHtml(window.FubuPlatform?.getStremioAddonUrl?.() || '')}" placeholder="https://your-stremio-addon/manifest.json" class="flex-1 min-w-[200px] bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                <button onclick="window.FubuPlatform?.setStremioAddonUrl?.(document.getElementById('stremioAddonInput')?.value || ''); showToast('Addon URL saved', 2000)" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Save</button>
-              </div>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
-                </div>
-                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
-              </div>
-              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
               <div>
                 <div class="font-medium text-sm text-[#ededed]">Stream quality</div>
                 <div class="text-xs text-[#85858b]">Limit maximum video resolution to reduce data usage</div>
@@ -6749,33 +6641,6 @@
                   class="px-4 py-2 rounded-lg btn-primary text-xs font-medium">Save</button>
                 ${state.externalProxy ? `<button onclick="state.externalProxy='';localStorage.removeItem('fubu_external_proxy');showToast('Stream proxy cleared');renderView()" class="px-3 py-2 rounded-lg bg-[#232325] hover:bg-rose-600 text-xs font-medium">Clear</button>` : ''}
               </div>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Profiles &amp; Stremio Addon</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Switch Watchlist/Continue Watching profiles or add an optional Stremio addon URL for direct 4K VOD.</div>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  ${['Main', 'Sports', 'Kids'].map(pName => `<button onclick="window.FubuPlatform?.switchProfile?.('${pName}').then(() => renderView())" class="px-2.5 py-1 rounded-lg text-xs font-medium ${(window.FubuPlatform?.getActiveProfile?.() || 'Main') === pName ? 'btn-primary' : 'bg-[#232325] text-[#a1a1a6] hover:text-white'}">${pName}</button>`).join('')}
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <input id="stremioAddonInput" type="url" value="${escapeHtml(window.FubuPlatform?.getStremioAddonUrl?.() || '')}" placeholder="https://your-stremio-addon/manifest.json" class="flex-1 min-w-[200px] bg-[#232325] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white" />
-                <button onclick="window.FubuPlatform?.setStremioAddonUrl?.(document.getElementById('stremioAddonInput')?.value || ''); showToast('Addon URL saved', 2000)" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Save</button>
-              </div>
-            </div>
-
-            <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="font-medium text-sm text-[#ededed]">Cross-device auto-sync (Phone ↔ TV)</div>
-                  <div class="text-xs text-[#85858b] mt-0.5">Scan once on another device to share Continue Watching, Favorites &amp; Watched Episodes via Upstash Redis.</div>
-                </div>
-                <button onclick="window.FubuProfileSync?.pushSync?.().then(() => showToast('Profile synced', 2000))" class="px-3 py-1.5 rounded-lg bg-[#232325] hover:bg-[#2d2d30] text-xs font-medium text-[#ededed]">Sync now</button>
-              </div>
-              ${window.FubuProfileSync?.getPairingQrUrl?.() ? `<div class="flex items-center gap-3 pt-1"><img src="${escapeHtml(window.FubuProfileSync.getPairingQrUrl())}" alt="Sync QR" class="w-20 h-20 rounded-lg bg-white p-1 shrink-0" /><span class="text-[11px] text-[#a1a1a6]">Open your phone camera and scan to link this profile automatically.</span></div>` : ''}
             </div>
 
             <div class="p-4 rounded-xl bg-[#19191b] border border-white/[0.08] space-y-3">
