@@ -2063,7 +2063,8 @@ const AD_TRACKER_DOMAINS = [
   'effectivegatecpm.com', 'onclicka.com', 'xstats.st', 'betteradsystem.com',
   'pubfuture.com', 'tsyndicate.net', 'dolohen.com', 'wpadmngr.com', 'jads.co', 'a-ads.com',
   'palledanswer.com', 'propu.sh', 'alwingulla.com', 'glimtors.net', 'ouphouch.com',
-  'al5sm.com', 'rtmark.net', '255md.com', 'clearonclick.com', 'boredflix.to', 'prudycrest.cfd'
+  'al5sm.com', 'rtmark.net', '255md.com', 'clearonclick.com', 'boredflix.to', 'prudycrest.cfd',
+  'bugworttonga.com', 'fritsimoons.cyou', 'veuveatar.cyou', 'wheeshtnitch.qpon', 'stallonbeleaptdolor.cyou', 'furanswinded.cyou', 'couponmoto.us', 'baseswiki.org'
 ];
 
 const AD_DOMAIN_REGEX = new RegExp(
@@ -2861,6 +2862,66 @@ async function syncCdnLiveDirectory() {
 
 let matchoraLiveCache = { updatedAt: 0, events: [] };
 let matchoraChannelsCache = { updatedAt: 0, byLowerName: {} };
+let ondemandStreamsCache = { updatedAt: 0, events: [], by247Name: {} };
+
+async function syncOndemandStreams() {
+  const now = Date.now();
+  if (now - ondemandStreamsCache.updatedAt < 90 * 1000 && ondemandStreamsCache.events.length > 0) {
+    return ondemandStreamsCache;
+  }
+  return coalesceInFlight('syncOndemandStreams', async () => {
+    try {
+      const r = await extractors.safeFetch('https://ondemand.st/papi/api/streams', {
+        headers: { 'User-Agent': extractors.DEFAULT_UA, Accept: 'application/json' },
+        timeoutMs: 4500,
+        maxRedirects: 2,
+        isBlockedPrivateHost
+      });
+      if (!r.ok) return ondemandStreamsCache;
+      const data = JSON.parse(await readBoundedText(r, 3 * 1024 * 1024));
+      if (data?.success && Array.isArray(data.streams)) {
+        const events = [];
+        const by247Name = {};
+        for (const cat of data.streams) {
+          for (const st of (cat?.streams || [])) {
+            if (!st || !st.id) continue;
+            if (cat.category === '24/7-streams' || st.always_live === 1) {
+              const key = String(st.name || '').trim().toLowerCase();
+              const embedUrl = st.sources?.[0]?.embed || st.embed;
+              if (key && embedUrl && !by247Name[key]) {
+                by247Name[key] = { name: st.name, url: embedUrl, sources: st.sources || [] };
+              }
+            } else {
+              events.push({ ...st, _cat: cat.category });
+            }
+          }
+        }
+        ondemandStreamsCache = { updatedAt: now, events, by247Name };
+      }
+    } catch (_) {}
+    return ondemandStreamsCache;
+  });
+}
+
+function matchOndemandSportsEvent(espnId, awayName, awayFull, homeName, homeFull, ondemandEvents = []) {
+  if (!Array.isArray(ondemandEvents) || !ondemandEvents.length) return null;
+  const cleanId = String(espnId || '').trim();
+  if (cleanId) {
+    const byId = ondemandEvents.find(e => e.id === `m${cleanId}` || e.id === cleanId);
+    if (byId) return byId;
+  }
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const tokens = (s) => norm(s).split(' ').filter(w => w.length >= 3);
+  const aToks = new Set([...tokens(awayName), ...tokens(awayFull)]);
+  const hToks = new Set([...tokens(homeName), ...tokens(homeFull)]);
+  for (const ev of ondemandEvents) {
+    const evName = norm(ev.name || '');
+    const awayHit = [...aToks].some(t => evName.includes(t));
+    const homeHit = [...hToks].some(t => evName.includes(t));
+    if (awayHit && homeHit) return ev;
+  }
+  return null;
+}
 
 async function syncMatchoraLive() {
   const now = Date.now();
@@ -3660,7 +3721,7 @@ app.get('/api/stream-frame', async (req, res) => {
 });
 
 // Multi-Source Link Builder: Health-Ranked Proxied HLS + Server-Extracted Ad-Free HLS + Active DaddyLive Mirrors
-function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdnDir = null, wideHealthy = true, matchoraChMap = null) {
+function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdnDir = null, wideHealthy = true, matchoraChMap = null, ondemand247Map = null) {
   const links = [];
   const rankedHls = rankHlsItemsByHealth(hlsItems);
   const targetHlsUrls = rankedHls.map(h => h.directCdn ? h.url : `/api/hls-proxy?url=${encodeURIComponent(h.url)}`);
@@ -3773,6 +3834,21 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
       iframeUrl: matchoraCh.url,
       directUrl: matchoraCh.url,
       domainGroup: 'matchora',
+      sourceType: 'embed'
+    });
+  }
+
+  const odCh = ondemand247Map && (
+    ondemand247Map[String(channelObj.name || '').trim().toLowerCase()] ||
+    (channelObj.aliases || []).map(a => ondemand247Map[String(a).trim().toLowerCase()]).find(Boolean)
+  );
+  if (odCh?.url && !links.some(l => l.url === odCh.url)) {
+    links.push({
+      label: `${channelObj.name} OnDemand HD`,
+      url: odCh.url,
+      iframeUrl: odCh.url,
+      directUrl: odCh.url,
+      domainGroup: 'ondemand',
       sourceType: 'embed'
     });
   }
@@ -3927,12 +4003,13 @@ const REAL_CHANNEL_LOGOS = {
 
 app.get('/api/channels', async (req, res) => {
   // Never probe all HLS streams on serverless cold starts (zero wasted origin bandwidth)
-  const [{ map, activeDomain }, hlsMap, cdnDir, wideHealthy, matchoraChMap] = await Promise.all([
+  const [{ map, activeDomain }, hlsMap, cdnDir, wideHealthy, matchoraChMap, ondemandData] = await Promise.all([
     syncLiveDirectory(),
     syncFamelackHls(),
     syncCdnLiveDirectory(),
     syncWideIptvHealth(),
-    syncMatchoraChannels()
+    syncMatchoraChannels(),
+    syncOndemandStreams()
   ]);
   const channels = VERIFIED_CHANNELS.map(ch => {
     const exactId = resolveExactChannelId(ch, map);
@@ -3944,7 +4021,7 @@ app.get('/api/channels', async (req, res) => {
       category: ch.category,
       logo: `/api/logo/${ch.slug}.svg`,
       realLogo: REAL_CHANNEL_LOGOS[ch.slug] ? `${TV_LOGO_CDN}${REAL_CHANNEL_LOGOS[ch.slug]}` : `/api/logo/${ch.slug}.svg`,
-      links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, cdnDir, wideHealthy, matchoraChMap)
+      links: buildChannelLinks(ch, exactId, activeDomain, hlsItems, cdnDir, wideHealthy, matchoraChMap, ondemandData?.by247Name || null)
     };
   });
   setApiCacheControl(res, 'public, max-age=30, s-maxage=60, stale-while-revalidate=300', 30);
@@ -4414,7 +4491,7 @@ function scoreSportsChannel(ch) {
 // Build exact per-game links:
 // 1. Exact-Network Direct HLS + Server-Extracted Ad-Free HLS (.m3u8) -> 2. SportsOnline Exact Match
 // -> 3. Turnstile-Free Cast HD + Mirror HD Game Feeds -> 4. All Servers + Ad-Scrubbed Frame
-function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], sportsonlineMatch = null, hlsMap = {}, broadcastStr = '', isLive = true, cdnDir = null, cdnSportsMatch = null, matchoraMatch = null) {
+function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, embedBase, hlsItems = [], sportsonlineMatch = null, hlsMap = {}, broadcastStr = '', isLive = true, cdnDir = null, cdnSportsMatch = null, matchoraMatch = null, ondemandMatch = null) {
   const primaryMirror = activeDomain || DL_MIRRORS[0];
   const links = [];
   const seenUrls = new Set();
@@ -4516,6 +4593,25 @@ function buildSportsGameLinks(matchedSchedule, targetCh, exactId, activeDomain, 
         sourceType: 'hls',
         gameSpecific: true
       });
+    }
+
+    // 1d-bis. OnDemand.st Live Sports Feeds (1080p DAMITV HLS embeds matched by ESPN ID or teams)
+    if (ondemandMatch) {
+      const odSources = Array.isArray(ondemandMatch.sources) && ondemandMatch.sources.length
+        ? [...ondemandMatch.sources].sort((a, b) => ((b.hd ? 1 : 0) - (a.hd ? 1 : 0)))
+        : (ondemandMatch.embed ? [{ name: 'Server 1', embed: ondemandMatch.embed, hd: 1 }] : []);
+      for (const os of odSources.slice(0, 4)) {
+        if (!os?.embed) continue;
+        pushLink({
+          label: `OnDemand ${os.hd ? 'HD' : 'SD'} (${String(os.name || 'Live').slice(0, 24)})`,
+          url: os.embed,
+          iframeUrl: os.embed,
+          directUrl: os.embed,
+          domainGroup: 'ondemand',
+          sourceType: 'embed',
+          gameSpecific: true
+        });
+      }
     }
 
     // 1e. Matchora Live Sports Backup Feeds (playing & non-dead embeds; works even when DaddyLive embeds fail)
@@ -4712,14 +4808,15 @@ app.get('/api/sports', async (req, res) => {
     Promise.resolve(p).catch(() => fallback),
     new Promise(r => setTimeout(() => r(fallback), ms))
   ]);
-  const [{ map, activeDomain }, hlsMap, sportsSched, espnLeagues, cdnDir, cdnSports, matchoraLive] = await Promise.all([
+  const [{ map, activeDomain }, hlsMap, sportsSched, espnLeagues, cdnDir, cdnSports, matchoraLive, ondemandData] = await Promise.all([
     withDeadline(syncLiveDirectory(), { map: liveDirectoryCache.map || {}, activeDomain: liveDirectoryCache.activeDomain || DL_MIRRORS[0] }, 5000),
     withDeadline(syncFamelackHls(), {}, 5000),
     withDeadline(syncSportsGameSchedule(), sportsScheduleCache, 5000),
     withDeadline(fetchEspnScoreboards(), espnScoreboardsCache.leagues || [], 9500),
     withDeadline(syncCdnLiveDirectory(), cdnLiveDirCache, 5000),
     withDeadline(syncCdnLiveSports(), cdnLiveSportsCache.events || [], 5000),
-    withDeadline(syncMatchoraLive(), matchoraLiveCache.events || [], 4500)
+    withDeadline(syncMatchoraLive(), matchoraLiveCache.events || [], 4500),
+    withDeadline(syncOndemandStreams(), ondemandStreamsCache, 4500)
   ]);
 
   const espnCh = getChannelBySlug('espn');
@@ -4757,6 +4854,7 @@ app.get('/api/sports', async (req, res) => {
       const soMatch = matchSportsScheduleEvent(lg.sport, awayName, awayFull, homeName, homeFull, sportsSched.sportsonline);
       const cdnEvMatch = matchCdnLiveSportsEvent(awayName, awayFull, homeName, homeFull, cdnSports);
       const matchoraEvMatch = matchMatchoraSportsEvent(awayName, awayFull, homeName, homeFull, matchoraLive);
+      const ondemandEvMatch = matchOndemandSportsEvent(ev.id, awayName, awayFull, homeName, homeFull, ondemandData?.events || []);
       const gameStreamInfo = buildSportsGameLinks(
         matchedSched,
         targetCh,
@@ -4770,7 +4868,8 @@ app.get('/api/sports', async (req, res) => {
         statusState === 'in',
         cdnDir,
         cdnEvMatch,
-        matchoraEvMatch
+        matchoraEvMatch,
+        ondemandEvMatch
       );
 
       const periodNum = Number(ev.status?.period || 0);
