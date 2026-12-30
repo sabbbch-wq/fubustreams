@@ -1100,9 +1100,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['disney channel', 'disney channel usa'],
     m3uKeys: ['disney channel'],
     verifiedHls: [
-      { label: 'Disney Channel HD (Direct HLS)', url: 'http://15.204.246.24:8080/DisneyHD/index.m3u8' },
-      { label: 'Family Kids HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_STARZ_FAMILY/index.m3u8' },
-      { label: 'Pluto Kids Classics (HLS)', url: 'https://jmp2.uk/plu-609e7e423e9173000706a681.m3u8' }
+      { label: 'Disney Channel HD (Direct HLS)', url: 'http://15.204.246.24:8080/DisneyHD/index.m3u8' }
     ]
   },
   {
@@ -1110,19 +1108,14 @@ const VERIFIED_CHANNELS = [
     badge: 'DXD', color: '#65a30d', accent: '#1e293b',
     aliases: ['disney xd', 'disney xd usa'],
     m3uKeys: ['disney xd'],
-    verifiedHls: [
-      { label: 'Pluto Kids Classics (Direct HLS)', url: 'https://jmp2.uk/plu-609e7e423e9173000706a681.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '652', slug: 'disneyjr', name: 'Disney Junior', category: 'Kids & Family',
     badge: 'DISNEY JR', color: '#db2777', accent: '#fbbf24',
     aliases: ['disney jr', 'disney junior'],
     m3uKeys: ['disney junior', 'disney jr'],
-    verifiedHls: [
-      { label: 'TVOKids Live HD (Direct HLS)', url: 'https://fastly.live.brightcove.com/6369851620112/us-east-1/15364602001/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJob3N0IjoicGZncmlmLmVncmVzcy50N2M3emwiLCJhY2NvdW50X2lkIjoiMTUzNjQ2MDIwMDEiLCJlaG4iOiJmYXN0bHkubGl2ZS5icmlnaHRjb3ZlLmNvbSIsImlzcyI6ImJsaXZlLXBsYXliYWNrLXNvdXJjZS1hcGkiLCJzdWIiOiJwYXRobWFwdG9rZW4iLCJhdWQiOlsiMTUzNjQ2MDIwMDEiXSwianRpIjoiNjM2OTg1MTYyMDExMiJ9.zRE6fD9JwdbNLUIK5zgvlTAvXCQ3HeeE5p0yH0Pd3-Q/playlist-hls.m3u8' },
-      { label: 'Family Zone HD (Backup HLS)', url: 'http://23.237.104.106:8080/USA_SHOWTIME_FAMILY/index.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '339', slug: 'cartoonnetwork', name: 'Cartoon Network', category: 'Kids & Family',
@@ -1150,8 +1143,7 @@ const VERIFIED_CHANNELS = [
     m3uKeys: ['nicktoons'],
     verifiedHls: [
       { label: 'Nicktoons US/CA HD (Direct HLS)', url: 'https://jmp2.uk/plu-654ca7f92c1d3300086b608c.m3u8' },
-      { label: 'Nicktoons Live HD (Backup HLS)', url: 'https://stmv2.srvif.com/nicktoons/nicktoons/playlist.m3u8' },
-      { label: 'Cartoon Cartoons HD (HLS Fallback)', url: 'https://cartooncartoons.thatsoretro.com/hls/stream.m3u8' }
+      { label: 'Nicktoons Live HD (Backup HLS)', url: 'https://stmv2.srvif.com/nicktoons/nicktoons/playlist.m3u8' }
     ]
   },
   {
@@ -1161,8 +1153,7 @@ const VERIFIED_CHANNELS = [
     m3uKeys: ['adult swim'],
     verifiedHls: [
       { label: 'Adult Swim West (Direct HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023185/aswest/noslate/VIDEO_1_5128000.m3u8' },
-      { label: 'Adult Swim East (Backup HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023183/aseast/noslate/VIDEO_1_5128000.m3u8' },
-      { label: 'Cartoon Network US (HLS Fallback)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023160/tooneast/noslate/VIDEO_3_1928000.m3u8' }
+      { label: 'Adult Swim East (Backup HLS)', url: 'https://turnerlive.warnermediacdn.com/hls/live/2023183/aseast/noslate/VIDEO_1_5128000.m3u8' }
     ]
   },
 
@@ -1184,8 +1175,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['hgtv', 'hgtv usa'],
     m3uKeys: ['hgtv'],
     verifiedHls: [
-      { label: 'HGTV Live 1080p (Direct HLS)', url: 'https://mediapackage-sky-hgtv-source.fullscreen.nz/index.m3u8' },
-      { label: 'Hallmark Lifestyle (Backup HLS)', url: 'https://dbrb49pjoymg4.cloudfront.net/v1/master/3fec3e5cac39a52b2132f9c66c83dae043dc17d4/prod_default_xumo-ams-aws/master.m3u8?ads.xumo_channelId=99991709' }
+      { label: 'HGTV Live 1080p (Direct HLS)', url: 'https://mediapackage-sky-hgtv-source.fullscreen.nz/index.m3u8' }
     ]
   },
   {
@@ -1201,11 +1191,8 @@ const VERIFIED_CHANNELS = [
     id: '324', slug: 'id', name: 'ID (Investigation Discovery)', category: 'Crime & Docs',
     badge: 'ID', color: '#1e293b', accent: '#ef4444',
     aliases: ['investigation discovery (id usa)', 'investigation discovery', 'id channel'],
-    m3uKeys: ['crime + investigation', 'pluto tv investigation', 'investigation discovery'],
-    verifiedHls: [
-      { label: 'Crime + Investigation US (HLS)', url: 'http://23.237.104.106:8080/USA_CRIME_INVESTIGATION/index.m3u8' },
-      { label: 'Pluto Investigation (Backup HLS)', url: 'https://jmp2.uk/plu-63808dc806aa4700075f319a.m3u8' }
-    ]
+    m3uKeys: ['investigation discovery'],
+    verifiedHls: []
   },
   {
     id: '320', slug: 'hallmark', name: 'Hallmark Channel', category: 'Movies & Drama',
@@ -1213,8 +1200,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['the hallmark channel', 'hallmark', 'hallmark channel'],
     m3uKeys: ['hallmark movies & more', 'hallmark'],
     verifiedHls: [
-      { label: 'Hallmark Movies & More 1080p (HLS)', url: 'https://dbrb49pjoymg4.cloudfront.net/v1/master/3fec3e5cac39a52b2132f9c66c83dae043dc17d4/prod_default_xumo-ams-aws/master.m3u8?ads.xumo_channelId=99991709' },
-      { label: 'Paramount Movie Channel (Backup)', url: 'https://jmp2.uk/plu-5cb0cae7a461406ffe3f5213.m3u8' }
+      { label: 'Hallmark Movies & More 1080p (HLS)', url: 'https://dbrb49pjoymg4.cloudfront.net/v1/master/3fec3e5cac39a52b2132f9c66c83dae043dc17d4/prod_default_xumo-ams-aws/master.m3u8?ads.xumo_channelId=99991709' }
     ]
   },
   {
@@ -1247,8 +1233,7 @@ const VERIFIED_CHANNELS = [
     aliases: ['cnbc usa', 'cnbc'],
     m3uKeys: ['cnbc europe', 'cnbc'],
     verifiedHls: [
-      { label: 'CNBC Europe HD (Direct HLS)', url: 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/cnbc_europe/live.livx/playlist.m3u8' },
-      { label: 'Bloomberg TV US (Backup HLS)', url: 'http://23.237.104.106:8080/USA_BLOOMBERG/index.m3u8' }
+      { label: 'CNBC Europe HD (Direct HLS)', url: 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/cnbc_europe/live.livx/playlist.m3u8' }
     ]
   },
   {
@@ -1426,7 +1411,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['ici radio-canada tele', 'ici tele montreal', 'radio-canada', 'cbft'],
     m3uKeys: [],
     verifiedHls: [
-      { label: 'ICI Télé Montréal HD (Direct HLS)', url: 'https://rcavlive.akamaized.net/hls/live/696615/xcancbft/master.m3u8', exactNetwork: true }
+      { label: 'ICI Télé Montréal HD (Direct CDN HLS)', url: 'https://rcavlive.akamaized.net/hls/live/696615/xcancbft/master.m3u8', exactNetwork: true, directCdn: true },
+      { label: 'ICI Télé Montréal HD (Proxied HLS Backup)', url: 'https://rcavlive.akamaized.net/hls/live/696615/xcancbft/master.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -1435,7 +1421,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['ici rdi', 'rdi', 'radio-canada rdi'],
     m3uKeys: [],
     verifiedHls: [
-      { label: 'ICI RDI Canada (Direct CDN HLS)', url: 'https://rcavlive.akamaized.net/hls/live/704026/canrdi/master.m3u8', exactNetwork: true, directCdn: true }
+      { label: 'ICI RDI Canada (Direct CDN HLS)', url: 'https://rcavlive.akamaized.net/hls/live/704026/canrdi/master.m3u8', exactNetwork: true, directCdn: true },
+      { label: 'ICI RDI Canada (Proxied HLS Backup)', url: 'https://rcavlive.akamaized.net/hls/live/704026/canrdi/master.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -1444,7 +1431,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['tva montreal', 'tva quebec', 'tva cftm', 'tva'],
     m3uKeys: [],
     verifiedHls: [
-      { label: 'TVA Montréal HD (Direct CDN HLS)', url: 'https://tvalive-dai01.akamaized.net/Content/HLS/Live/channel(575b93c5-be31-ee34-6285-14620fd14048)/index.m3u8', exactNetwork: true, directCdn: true }
+      { label: 'TVA Montréal HD (Direct CDN HLS)', url: 'https://tvalive-dai01.akamaized.net/Content/HLS/Live/channel(575b93c5-be31-ee34-6285-14620fd14048)/index.m3u8', exactNetwork: true, directCdn: true },
+      { label: 'TVA Montréal HD (Proxied HLS Backup)', url: 'https://tvalive-dai01.akamaized.net/Content/HLS/Live/channel(575b93c5-be31-ee34-6285-14620fd14048)/index.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -1453,7 +1441,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['lcn', 'tva nouvelles', 'lcn quebec'],
     m3uKeys: [],
     verifiedHls: [
-      { label: 'LCN Nouvelles HD (Direct CDN HLS)', url: 'https://tvalive.akamaized.net/hls/live/2014213/tvan01/tvan01.m3u8', exactNetwork: true, directCdn: true }
+      { label: 'LCN Nouvelles HD (Direct CDN HLS)', url: 'https://tvalive.akamaized.net/hls/live/2014213/tvan01/tvan01.m3u8', exactNetwork: true, directCdn: true },
+      { label: 'LCN Nouvelles HD (Proxied HLS Backup)', url: 'https://tvalive.akamaized.net/hls/live/2014213/tvan01/tvan01.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -1485,7 +1474,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['savoir media', 'savoir média', 'canal savoir', 'cftu'],
     m3uKeys: [],
     verifiedHls: [
-      { label: 'Savoir média Montréal (Direct HLS)', url: 'https://hls.savoir.media/live/stream.m3u8', exactNetwork: true }
+      { label: 'Savoir média Montréal (Direct CDN HLS)', url: 'https://hls.savoir.media/live/stream.m3u8', exactNetwork: true, directCdn: true },
+      { label: 'Savoir média Montréal (Proxied HLS Backup)', url: 'https://hls.savoir.media/live/stream.m3u8', exactNetwork: true }
     ]
   },
   {
@@ -1494,7 +1484,8 @@ const VERIFIED_CHANNELS = [
     aliases: ['ici montreal', 'ici television montreal', 'cfhd'],
     m3uKeys: [],
     verifiedHls: [
-      { label: 'ICI Télévision Montréal HD (Direct HLS)', url: 'https://amdici.akamaized.net/hls/live/873426/ICI-Live-Stream/master.m3u8', exactNetwork: true }
+      { label: 'ICI Télévision Montréal HD (Direct CDN HLS)', url: 'https://amdici.akamaized.net/hls/live/873426/ICI-Live-Stream/master.m3u8', exactNetwork: true, directCdn: true },
+      { label: 'ICI Télévision Montréal HD (Proxied HLS Backup)', url: 'https://amdici.akamaized.net/hls/live/873426/ICI-Live-Stream/master.m3u8', exactNetwork: true }
     ]
   },
 
@@ -3899,7 +3890,15 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
     });
   }
 
-  return sourceHealthMgr.rankLinks(links);
+  const seenUrls = new Set();
+  const dedupedLinks = links.filter(l => {
+    const key = String(l?.url || '').trim();
+    if (!key || seenUrls.has(key)) return false;
+    seenUrls.add(key);
+    return true;
+  });
+
+  return sourceHealthMgr.rankLinks(dedupedLinks);
 }
 
 // Verified 90/90 official broadcast network logos from tv-logo/tv-logos via jsDelivr CDN (with /api/logo/:slug.svg fallback)
