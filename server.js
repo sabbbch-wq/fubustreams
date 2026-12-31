@@ -940,9 +940,7 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPN', color: '#dc2626', accent: '#991b1b',
     aliases: ['espn usa', 'espn hd', 'espn'],
     m3uKeys: ['espn', 'espn 1'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '45', slug: 'espn2', name: 'ESPN 2', category: 'Sports',
@@ -958,9 +956,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TNT', color: '#e11d48', accent: '#881337',
     aliases: ['tnt usa', 'tnt'],
     m3uKeys: ['tnt usa'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '404', slug: 'nbatv', name: 'NBA TV', category: 'Sports',
@@ -976,81 +972,63 @@ const VERIFIED_CHANNELS = [
     badge: 'TSN 1', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn1', 'tsn 1'],
     m3uKeys: ['tsn 1', 'tsn1'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '112', slug: 'tsn2', name: 'TSN 2', category: 'Sports',
     badge: 'TSN 2', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn2', 'tsn 2'],
     m3uKeys: ['tsn 2', 'tsn2'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '113', slug: 'tsn3', name: 'TSN 3', category: 'Sports',
     badge: 'TSN 3', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn3', 'tsn 3'],
     m3uKeys: ['tsn 3', 'tsn3'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '114', slug: 'tsn4', name: 'TSN 4', category: 'Sports',
     badge: 'TSN 4', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn4', 'tsn 4'],
     m3uKeys: ['tsn 4', 'tsn4'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '115', slug: 'tsn5', name: 'TSN 5', category: 'Sports',
     badge: 'TSN 5', color: '#dc2626', accent: '#1e293b',
     aliases: ['tsn5', 'tsn 5'],
     m3uKeys: ['tsn 5', 'tsn5'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '406', slug: 'sportsnet', name: 'Sportsnet Ontario', category: 'Sports',
     badge: 'SN ONT', color: '#2563eb', accent: '#f59e0b',
     aliases: ['sportsnet ontario', 'sportsnet', 'sn ontario'],
     m3uKeys: ['sportsnet ontario', 'sportsnet'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '411', slug: 'sportsnet1', name: 'Sportsnet One', category: 'Sports',
     badge: 'SN ONE', color: '#1d4ed8', accent: '#fbbf24',
     aliases: ['sportsnet one', 'sn1'],
     m3uKeys: ['sportsnet one'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '409', slug: 'sportsnet360', name: 'Sportsnet 360', category: 'Sports',
     badge: 'SN 360', color: '#1e40af', accent: '#ef4444',
     aliases: ['sportsnet 360', 'sn360'],
     m3uKeys: ['sportsnet 360'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '38', slug: 'skysports', name: 'Sky Sports Main Event', category: 'Sports',
     badge: 'SKY ME', color: '#0284c7', accent: '#dc2626',
     aliases: ['sky sports main event', 'sky sports'],
     m3uKeys: ['sky sports main event', 'sky sports'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '39', slug: 'fs1', name: 'FS1 (Fox Sports 1)', category: 'Sports',
@@ -1066,18 +1044,14 @@ const VERIFIED_CHANNELS = [
     badge: 'YES', color: '#1d4ed8', accent: '#38bdf8',
     aliases: ['yes network usa', 'yes network'],
     m3uKeys: ['yes network'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '765', slug: 'msg', name: 'MSG Network', category: 'Sports',
     badge: 'MSG', color: '#2563eb', accent: '#f97316',
     aliases: ['msg usa', 'msg network', 'msg'],
     m3uKeys: ['msg'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Major Broadcast Networks
@@ -1116,9 +1090,7 @@ const VERIFIED_CHANNELS = [
     badge: 'FOX', color: '#0f172a', accent: '#3b82f6',
     aliases: ['fox usa', 'wnyw'],
     m3uKeys: ['fox usa', 'fox 4 live'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Kids & Family
@@ -1136,18 +1108,14 @@ const VERIFIED_CHANNELS = [
     badge: 'DXD', color: '#65a30d', accent: '#1e293b',
     aliases: ['disney xd', 'disney xd usa'],
     m3uKeys: ['disney xd'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '652', slug: 'disneyjr', name: 'Disney Junior', category: 'Kids & Family',
     badge: 'DISNEY JR', color: '#db2777', accent: '#fbbf24',
     aliases: ['disney jr', 'disney junior'],
     m3uKeys: ['disney junior', 'disney jr'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '339', slug: 'cartoonnetwork', name: 'Cartoon Network', category: 'Kids & Family',
@@ -1224,9 +1192,7 @@ const VERIFIED_CHANNELS = [
     badge: 'ID', color: '#1e293b', accent: '#ef4444',
     aliases: ['investigation discovery (id usa)', 'investigation discovery', 'id channel'],
     m3uKeys: ['investigation discovery'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '320', slug: 'hallmark', name: 'Hallmark Channel', category: 'Movies & Drama',
@@ -1252,18 +1218,14 @@ const VERIFIED_CHANNELS = [
     badge: 'HBO', color: '#18181b', accent: '#6366f1',
     aliases: ['hbo usa', 'hbo'],
     m3uKeys: ['hbo'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '345', slug: 'cnn', name: 'CNN', category: 'News',
     badge: 'CNN', color: '#dc2626', accent: '#7f1d1d',
     aliases: ['cnn usa', 'cnn'],
     m3uKeys: ['cnn'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '309', slug: 'cnbc', name: 'CNBC', category: 'News',
@@ -1292,81 +1254,63 @@ const VERIFIED_CHANNELS = [
     badge: 'ESPN+', color: '#b91c1c', accent: '#f59e0b',
     aliases: ['espn deportes', 'espn+', 'espn plus'],
     m3uKeys: ['espn deportes', 'espn+'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '316', slug: 'espnu', name: 'ESPN U', category: 'Sports',
     badge: 'ESPNU', color: '#991b1b', accent: '#ef4444',
     aliases: ['espnu usa', 'espnu', 'espn u'],
     m3uKeys: ['espnu', 'espn u'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '288', slug: 'espnews', name: 'ESPN News', category: 'Sports',
     badge: 'ESPNEWS', color: '#dc2626', accent: '#1e293b',
     aliases: ['espnews', 'espn news'],
     m3uKeys: ['espnews', 'espn news'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '758', slug: 'fs2', name: 'FS2 (Fox Sports 2)', category: 'Sports',
     badge: 'FS2', color: '#1d4ed8', accent: '#0284c7',
     aliases: ['fox sports 2 usa', 'fs2 usa', 'fs2', 'fox sports 2'],
     m3uKeys: [],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '405', slug: 'nflnet', name: 'NFL Network', category: 'Sports',
     badge: 'NFL NET', color: '#1e3a8a', accent: '#dc2626',
     aliases: ['nfl network', 'nfl network usa'],
     m3uKeys: ['nfl network'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '667', slug: 'nflredzone', name: 'NFL RedZone', category: 'Sports',
     badge: 'REDZONE', color: '#dc2626', accent: '#facc15',
     aliases: ['nfl redzone', 'redzone'],
     m3uKeys: ['nfl redzone', 'redzone'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '399', slug: 'mlbnet', name: 'MLB Network', category: 'Sports',
     badge: 'MLB NET', color: '#1e3a8a', accent: '#e11d48',
     aliases: ['mlb network usa', 'mlb network'],
     m3uKeys: ['mlb network'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '663', slug: 'nhlnet', name: 'NHL Network', category: 'Sports',
     badge: 'NHL NET', color: '#0f172a', accent: '#38bdf8',
     aliases: ['nhl network usa', 'nhl network'],
     m3uKeys: ['nhl network'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '308', slug: 'cbssn', name: 'CBS Sports Network', category: 'Sports',
     badge: 'CBSSN', color: '#1e40af', accent: '#06b6d4',
     aliases: ['cbs sports network (cbssn)', 'cbs sports network', 'cbssn'],
     m3uKeys: ['cbs sports network'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '318', slug: 'golf', name: 'Golf Channel', category: 'Sports',
@@ -1382,63 +1326,49 @@ const VERIFIED_CHANNELS = [
     badge: 'TENNIS', color: '#65a30d', accent: '#0ea5e9',
     aliases: ['tennis channel', 'tennis channel usa'],
     m3uKeys: ['tennis channel'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '408', slug: 'sn-east', name: 'Sportsnet East', category: 'Sports',
     badge: 'SN EAST', color: '#0369a1', accent: '#ef4444',
     aliases: ['sportsnet east'],
     m3uKeys: ['sportsnet east'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '407', slug: 'sn-west', name: 'Sportsnet West', category: 'Sports',
     badge: 'SN WEST', color: '#1d4ed8', accent: '#f97316',
     aliases: ['sportsnet west'],
     m3uKeys: ['sportsnet west'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '762', slug: 'nesn', name: 'NESN', category: 'Sports',
     badge: 'NESN', color: '#1e3a8a', accent: '#dc2626',
     aliases: ['nesn usa', 'nesn'],
     m3uKeys: ['nesn'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '754', slug: 'nbcs-boston', name: 'NBC Sports Boston', category: 'Sports',
     badge: 'NBCS BOS', color: '#166534', accent: '#facc15',
     aliases: ['nbc sports boston', 'nbcs boston'],
     m3uKeys: ['nbc sports boston'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '753', slug: 'nbcs-bayarea', name: 'NBC Sports Bay Area', category: 'Sports',
     badge: 'NBCS BAY', color: '#1d4ed8', accent: '#facc15',
     aliases: ['nbc sports bay area', 'nbcs bay area'],
     m3uKeys: ['nbc sports bay area'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '982', slug: 'spectrum-la', name: 'Spectrum SportsNet', category: 'Sports',
     badge: 'SPECTRUM', color: '#581c87', accent: '#facc15',
     aliases: ['spectrum sportsnet usa', 'spectrum sportsnet la', 'spectrum sportsnet'],
     m3uKeys: ['spectrum sportsnet'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Montreal & Quebec Channels (14 total with RDS/TVA Sports + 10 newly added Montreal/Quebec networks)
@@ -1447,45 +1377,35 @@ const VERIFIED_CHANNELS = [
     badge: 'RDS', color: '#b91c1c', accent: '#1e3a8a',
     aliases: ['rds ca', 'rds'],
     m3uKeys: ['rds ca', 'rds'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '840', slug: 'rds2', name: 'RDS 2', category: 'Quebec',
     badge: 'RDS 2', color: '#991b1b', accent: '#0284c7',
     aliases: ['rds 2 ca', 'rds 2', 'rds2'],
     m3uKeys: ['rds 2'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '841', slug: 'rdsinfo', name: 'RDS Info', category: 'Quebec',
     badge: 'RDS INFO', color: '#b91c1c', accent: '#38bdf8',
     aliases: ['rds info ca', 'rds info'],
     m3uKeys: ['rds info'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '833', slug: 'tvasports', name: 'TVA Sports', category: 'Quebec',
     badge: 'TVA SP', color: '#0369a1', accent: '#38bdf8',
     aliases: ['tva sports', 'tva sports 1'],
     m3uKeys: ['tva sports'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '834', slug: 'tvasports2', name: 'TVA Sports 2', category: 'Quebec',
     badge: 'TVA SP 2', color: '#075985', accent: '#06b6d4',
     aliases: ['tva sports 2'],
     m3uKeys: ['tva sports 2'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '', slug: 'icitele', name: 'ICI Télé Montréal', category: 'Quebec',
@@ -1532,9 +1452,7 @@ const VERIFIED_CHANNELS = [
     badge: 'NOOVO', color: '#18181b', accent: '#a855f7',
     aliases: ['noovo ca', 'noovo', 'noovo montreal', 'cfjp'],
     m3uKeys: [],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '836', slug: 'globalmontreal', name: 'Global Montreal', category: 'Quebec',
@@ -1550,9 +1468,7 @@ const VERIFIED_CHANNELS = [
     badge: 'CITYTV MTL', color: '#0369a1', accent: '#f97316',
     aliases: ['citytv', 'citytv montreal', 'citytv ca', 'cjnt'],
     m3uKeys: [],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '', slug: 'savoirmedia', name: 'Savoir média', category: 'Quebec',
@@ -1581,18 +1497,14 @@ const VERIFIED_CHANNELS = [
     badge: 'CBC', color: '#dc2626', accent: '#f97316',
     aliases: ['cbc ca', 'cbc canada', 'cbc'],
     m3uKeys: ['cbc'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '602', slug: 'ctv', name: 'CTV Canada', category: 'Canada',
     badge: 'CTV', color: '#1d4ed8', accent: '#10b981',
     aliases: ['ctv canada', 'ctv ca', 'ctv'],
     m3uKeys: ['ctv canada'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Expanded News
@@ -1601,18 +1513,14 @@ const VERIFIED_CHANNELS = [
     badge: 'MSNBC', color: '#1e3a8a', accent: '#06b6d4',
     aliases: ['msnbc', 'msnbc usa', 'ms now'],
     m3uKeys: ['msnbc'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '349', slug: 'bbcnews', name: 'BBC News', category: 'News',
     badge: 'BBC NEWS', color: '#991b1b', accent: '#1e293b',
     aliases: ['bbc news channel hd', 'bbc news', 'bbc world news'],
     m3uKeys: ['bbc news'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '', slug: 'bloomberg', name: 'Bloomberg TV', category: 'News',
@@ -1629,9 +1537,7 @@ const VERIFIED_CHANNELS = [
     badge: 'SKY NEWS', color: '#b91c1c', accent: '#0284c7',
     aliases: ['sky news uk', 'sky news'],
     m3uKeys: ['sky news'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Broadcast & Entertainment
@@ -1640,54 +1546,42 @@ const VERIFIED_CHANNELS = [
     badge: 'THE CW', color: '#15803d', accent: '#22c55e',
     aliases: ['cw usa', 'the cw'],
     m3uKeys: ['the cw', 'cw usa'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '317', slug: 'fx', name: 'FX', category: 'Entertainment',
     badge: 'FX', color: '#111827', accent: '#f59e0b',
     aliases: ['fx usa', 'fx'],
     m3uKeys: ['fx usa'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '298', slug: 'fxx', name: 'FXX', category: 'Entertainment',
     badge: 'FXX', color: '#18181b', accent: '#ef4444',
     aliases: ['fxx usa', 'fxx'],
     m3uKeys: ['fxx'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '343', slug: 'usa', name: 'USA Network', category: 'Entertainment',
     badge: 'USA', color: '#1e3a8a', accent: '#ef4444',
     aliases: ['usa network', 'usa network usa'],
     m3uKeys: ['usa network'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '307', slug: 'bravo', name: 'Bravo', category: 'Entertainment',
     badge: 'BRAVO', color: '#0284c7', accent: '#38bdf8',
     aliases: ['bravo usa', 'bravo'],
     m3uKeys: ['bravo usa'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '373', slug: 'syfy', name: 'Syfy', category: 'Entertainment',
     badge: 'SYFY', color: '#4c1d95', accent: '#a855f7',
     aliases: ['syfy usa', 'syfy'],
     m3uKeys: ['syfy'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '310', slug: 'comedycentral', name: 'Comedy Central', category: 'Entertainment',
@@ -1714,36 +1608,28 @@ const VERIFIED_CHANNELS = [
     badge: 'A&E', color: '#1e293b', accent: '#06b6d4',
     aliases: ['a&e usa', 'a&e'],
     m3uKeys: [],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '336', slug: 'tbs', name: 'TBS', category: 'Entertainment',
     badge: 'TBS', color: '#0284c7', accent: '#ec4899',
     aliases: ['tbs usa', 'tbs'],
     m3uKeys: ['tbs usa'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '341', slug: 'trutv', name: 'truTV', category: 'Entertainment',
     badge: 'TRUTV', color: '#059669', accent: '#10b981',
     aliases: ['trutv usa', 'trutv'],
     m3uKeys: [],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '326', slug: 'lifetime', name: 'Lifetime', category: 'Entertainment',
     badge: 'LIFETIME', color: '#be185d', accent: '#f472b6',
     aliases: ['lifetime network', 'lifetime usa', 'lifetime'],
     m3uKeys: [],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Lifestyle & Docs
@@ -1752,9 +1638,7 @@ const VERIFIED_CHANNELS = [
     badge: 'TLC', color: '#dc2626', accent: '#f43f5e',
     aliases: ['tlc', 'tlc usa'],
     m3uKeys: ['tlc usa'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '313', slug: 'discovery', name: 'Discovery Channel', category: 'Lifestyle',
@@ -1770,27 +1654,21 @@ const VERIFIED_CHANNELS = [
     badge: 'HISTORY', color: '#b45309', accent: '#f59e0b',
     aliases: ['history usa', 'history channel', 'history'],
     m3uKeys: ['history channel'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '328', slug: 'natgeo', name: 'National Geographic', category: 'Lifestyle',
     badge: 'NAT GEO', color: '#ca8a04', accent: '#eab308',
     aliases: ['national geographic (ngc)', 'national geographic', 'nat geo'],
     m3uKeys: ['national geographic'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '304', slug: 'animalplanet', name: 'Animal Planet', category: 'Lifestyle',
     badge: 'ANIMAL PL', color: '#15803d', accent: '#4ade80',
     aliases: ['animal planet', 'animal planet usa'],
     m3uKeys: ['animal planet'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
 
   // Movies & Premium
@@ -1799,18 +1677,14 @@ const VERIFIED_CHANNELS = [
     badge: 'HBO 2', color: '#1e1b4b', accent: '#818cf8',
     aliases: ['hbo2 usa', 'hbo 2', 'hbo2'],
     m3uKeys: ['hbo 2', 'hbo2'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '333', slug: 'showtime', name: 'Showtime', category: 'Movies & Drama',
     badge: 'SHOWTIME', color: '#b91c1c', accent: '#111827',
     aliases: ['showtime usa', 'showtime'],
     m3uKeys: ['showtime'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '335', slug: 'starz', name: 'Starz', category: 'Movies & Drama',
@@ -1849,9 +1723,7 @@ const VERIFIED_CHANNELS = [
     badge: 'NICK JR', color: '#ea580c', accent: '#38bdf8',
     aliases: ['nick jr', 'nick jr.', 'nick jr usa'],
     m3uKeys: ['nick jr'],
-    verifiedHls: [
-      { label: 'Golf Channel HD (Direct HLS)', url: 'https://dash4.antik.sk/live/test_golf_channel/playlist.m3u8' }
-    ]
+    verifiedHls: []
   },
   {
     id: '371', slug: 'mtv', name: 'MTV', category: 'Music',
