@@ -3455,7 +3455,7 @@ app.get('/api/hls-player', (req, res) => {
 
         watchdog = setTimeout(() => {
           if (v.readyState < 2) nextSource();
-        }, 8000);
+        }, 5000);
 
         v.onplaying = () => {
           clearTimeout(watchdog);
@@ -3484,8 +3484,8 @@ app.get('/api/hls-player', (req, res) => {
             maxBufferLength: 12,
             maxMaxBufferLength: 24,
             maxBufferHole: 0.5,
-            manifestLoadingTimeOut: isAndroidWebView ? 12000 : 8000,
-            manifestLoadingMaxRetry: 2,
+            manifestLoadingTimeOut: isAndroidWebView ? 10000 : 5000,
+            manifestLoadingMaxRetry: 1,
             fragLoadingTimeOut: isAndroidWebView ? 15000 : 10000,
             fragLoadingMaxRetry: 2,
             xhrSetup: (xhr, reqUrl) => {
@@ -3509,6 +3509,11 @@ app.get('/api/hls-player', (req, res) => {
           });
           hls.on(Hls.Events.ERROR, (_, data) => {
             if (!data.fatal) return;
+            const httpCode = Number(data.response?.code || 0);
+            if ((data.details === 'manifestLoadError' && httpCode >= 400) || data.details === 'manifestIncompatibleCodecsError' || data.details === 'bufferAddCodecError') {
+              nextSource();
+              return;
+            }
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries < 2) {
               netRetries++;
               setStatus('Recovering network (' + netRetries + '/2)...', false);
@@ -3816,10 +3821,12 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
     });
   }
 
-  // 2. Active DaddyLive embeds — prefer Turnstile-free /cast/ primary player before /stream/ and watch.php
+  // 2. Active DaddyLive embeds — prefer Turnstile-free /cast/ primary player, /player/ for Ad-Scrubbed Frame (avoids chaosdie.net 403 in opaque sandbox), plus /casting/, /stream/, and watch.php
   if (exactId) {
     const primaryMirror = activeDomain || DL_MIRRORS[0];
     const dlCastPlayer = `${primaryMirror}/cast/stream-${exactId}.php`;
+    const dlPlayerEmbed = `${primaryMirror}/player/stream-${exactId}.php`;
+    const dlCastingEmbed = `${primaryMirror}/casting/stream-${exactId}.php`;
     const dlStreamPlayer = `${primaryMirror}/stream/stream-${exactId}.php`;
     const dlWatchPrimary = `${primaryMirror}/watch.php?id=${exactId}`;
 
@@ -3831,15 +3838,24 @@ function buildChannelLinks(channelObj, exactId, activeDomain, hlsItems = [], cdn
         directUrl: dlCastPlayer,
         domainGroup: 'daddylive',
         sourceType: 'embed',
-        fallbackDomains: [dlCastPlayer, dlStreamPlayer, dlWatchPrimary]
+        fallbackDomains: [dlCastPlayer, dlPlayerEmbed, dlCastingEmbed, dlStreamPlayer, dlWatchPrimary]
       },
       {
         label: 'Ad-Scrubbed Frame',
-        url: `/api/stream-frame?url=${encodeURIComponent(dlCastPlayer)}`,
-        iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlCastPlayer)}`,
-        directUrl: dlCastPlayer,
+        url: `/api/stream-frame?url=${encodeURIComponent(dlPlayerEmbed)}`,
+        iframeUrl: `/api/stream-frame?url=${encodeURIComponent(dlPlayerEmbed)}`,
+        directUrl: dlPlayerEmbed,
         isProxy: true,
         sourceType: 'scrubbed'
+      },
+      {
+        label: `${channelObj.name || 'Live'} Player Mirror`,
+        url: dlPlayerEmbed,
+        iframeUrl: dlPlayerEmbed,
+        directUrl: dlPlayerEmbed,
+        domainGroup: 'daddylive',
+        sourceType: 'embed',
+        fallbackDomains: [dlPlayerEmbed, dlCastingEmbed, dlStreamPlayer]
       },
       {
         label: `${channelObj.name || 'Live'} Backup Player`,

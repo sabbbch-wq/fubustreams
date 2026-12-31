@@ -5709,12 +5709,12 @@
           }
         };
 
-        // 6.5-second self-healing startup watchdog: auto-failover if playback hasn't actually started
+        // 4.5-second self-healing startup watchdog: auto-failover if playback hasn't actually started
         failoverTimer = setTimeout(() => {
           if (!playbackStarted && state.currentStream === cur && cur.activeIdx === idx) {
             triggerFailover(cur, idx, 'Stream timed out');
           }
-        }, 6500);
+        }, 4500);
 
         if (linkObj.isMpegTs) {
           const bootMpegTs = () => {
@@ -5757,9 +5757,9 @@
                 maxMaxBufferLength: 30,
                 maxBufferHole: 0.5,
                 nudgeOffset: 0.15,
-                manifestLoadingTimeOut: IS_SMART_TV_WEBVIEW ? 12000 : 8000,
-                manifestLoadingMaxRetry: 2,
-                levelLoadingTimeOut: IS_SMART_TV_WEBVIEW ? 12000 : 8000,
+                manifestLoadingTimeOut: IS_SMART_TV_WEBVIEW ? 10000 : 5000,
+                manifestLoadingMaxRetry: 1,
+                levelLoadingTimeOut: IS_SMART_TV_WEBVIEW ? 10000 : 5000,
                 fragLoadingTimeOut: IS_SMART_TV_WEBVIEW ? 15000 : 10000,
                 fragLoadingMaxRetry: 3,
                 xhrSetup: (xhr, reqUrl) => {
