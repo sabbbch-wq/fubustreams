@@ -5472,7 +5472,7 @@ async function resolveTvmazeShowWithEpisodes({ mazeId, imdbId, title, year }) {
     }
     const showData = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${resolvedMazeId}?embed=episodes`, { timeoutMs: 6500, retries: 2 });
     if (showData) {
-      const payload = buildEpisodesPayload(showData);
+      const payload = await enrichEpisodesWithCinemeta(buildEpisodesPayload(showData), cleanImdb);
       episodesCache.set(String(showData.id), { updatedAt: Date.now(), payload });
       return payload;
     }
@@ -5486,11 +5486,14 @@ async function resolveTvmazeShowWithEpisodes({ mazeId, imdbId, title, year }) {
       if (cached && Date.now() - cached.updatedAt < 30 * 60 * 1000) return cached.payload;
       const showData = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${lookedUp.id}?embed=episodes`, { timeoutMs: 6500, retries: 2 });
       if (showData) {
-        const payload = buildEpisodesPayload(showData);
+        const payload = await enrichEpisodesWithCinemeta(buildEpisodesPayload(showData), cleanImdb);
         episodesCache.set(String(showData.id), { updatedAt: Date.now(), payload });
         return payload;
       }
     }
+    // Cinemeta-only fallback if TVMaze has no record for this IMDb ID
+    const cinemetaOnly = await enrichEpisodesWithCinemeta({ episodes: [], seasons: [], show: null }, cleanImdb);
+    if (cinemetaOnly.episodes.length) return cinemetaOnly;
   }
 
   // 4. Title + year ranked search fallback
@@ -5509,7 +5512,7 @@ async function resolveTvmazeShowWithEpisodes({ mazeId, imdbId, title, year }) {
         if (cached && Date.now() - cached.updatedAt < 30 * 60 * 1000) return cached.payload;
         const showData = await fetchJsonWithRetry(`https://api.tvmaze.com/shows/${best.id}?embed=episodes`, { timeoutMs: 6500, retries: 2 });
         if (showData) {
-          const payload = buildEpisodesPayload(showData);
+          const payload = await enrichEpisodesWithCinemeta(buildEpisodesPayload(showData), cleanImdb);
           episodesCache.set(String(showData.id), { updatedAt: Date.now(), payload });
           return payload;
         }
@@ -5518,6 +5521,69 @@ async function resolveTvmazeShowWithEpisodes({ mazeId, imdbId, title, year }) {
   }
 
   return { episodes: [], seasons: [], show: null };
+}
+
+async function enrichEpisodesWithCinemeta(payload, fallbackImdb = '') {
+  const imdbId = payload?.show?.imdbId || fallbackImdb || '';
+  if (!imdbId || !String(imdbId).startsWith('tt')) return payload;
+  try {
+    const data = await fetchJsonWithRetry(`https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(imdbId)}.json`, { timeoutMs: 3500, retries: 0 });
+    const meta = data?.meta;
+    if (!meta) return payload;
+    const tmdb = meta.moviedb_id ? String(meta.moviedb_id) : '';
+    if (/^\d+$/.test(tmdb)) {
+      imdbToTmdbCache.set(`tv:${imdbId}`, tmdb);
+      if (payload.show && !payload.show.tmdbId) payload.show.tmdbId = tmdb;
+    }
+    if (!payload.show && meta.name) {
+      payload.show = {
+        id: imdbId,
+        tmdbId: /^\d+$/.test(tmdb) ? tmdb : '',
+        mazeId: '',
+        imdbId,
+        type: 'tv',
+        title: meta.name,
+        year: Number(String(meta.releaseInfo || meta.year || '').slice(0, 4)) || 2024,
+        rating: meta.imdbRating ? `${Math.min(99, Math.round(Number(meta.imdbRating) * 10))}%` : '86%',
+        ageRating: 'TV-14',
+        genres: Array.isArray(meta.genres) && meta.genres.length ? meta.genres.slice(0, 3) : ['Series'],
+        country: 'USA',
+        network: 'TV',
+        cast: Array.isArray(meta.cast) && meta.cast.length ? meta.cast.slice(0, 4) : ['Featured Cast'],
+        creator: 'Featured',
+        poster: meta.poster || '',
+        backdrop: meta.background || meta.poster || '',
+        desc: meta.description || ''
+      };
+    }
+    const videos = Array.isArray(meta.videos) ? meta.videos : [];
+    if (!videos.length) return payload;
+    const existing = new Set((payload.episodes || []).map(e => `${e.season}:${e.number}`));
+    const merged = [...(payload.episodes || [])];
+    const fallbackImg = payload?.show?.backdrop || payload?.show?.poster || meta.background || meta.poster || '';
+    for (const v of videos) {
+      const s = Number(v?.season);
+      const n = Number(v?.episode ?? v?.number);
+      if (!Number.isInteger(s) || s < 1 || !Number.isInteger(n) || n < 1) continue;
+      if (existing.has(`${s}:${n}`)) continue;
+      existing.add(`${s}:${n}`);
+      merged.push({
+        season: s,
+        number: n,
+        name: v.title || v.name || `Episode ${n}`,
+        runtime: payload?.show?.runtime || 30,
+        airdate: v.released ? String(v.released).slice(0, 10) : '',
+        image: v.thumbnail || fallbackImg,
+        summary: v.overview || 'Episode description unavailable.'
+      });
+    }
+    if (merged.length > (payload.episodes || []).length) {
+      merged.sort((a, b) => a.season - b.season || a.number - b.number);
+      payload.episodes = merged;
+      payload.seasons = [...new Set(merged.map(e => e.season))].sort((a, b) => a - b);
+    }
+  } catch (_) {}
+  return payload;
 }
 
 function buildEpisodesPayload(showData) {
