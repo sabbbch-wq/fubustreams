@@ -5346,6 +5346,54 @@ function mergeDedupCatalogItems(...lists) {
   return out;
 }
 
+const NETWORK_POPULAR_ORDER = ['Netflix', 'HBO / Max', 'Apple TV+', 'Paramount+', 'Disney+', 'Peacock', 'Prime Video', 'FX / Hulu', 'ABC', 'CBS', 'NBC', 'FOX', 'BET', 'STARZ', 'AMC'];
+
+function normalizeCatalogNetworkName(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s || /^(tv|trending series|top cinema|featured)$/i.test(s)) return '';
+  if (/^netflix/i.test(s)) return 'Netflix';
+  if (/^(hbo|max)\b/i.test(s)) return 'HBO / Max';
+  if (/^apple tv/i.test(s)) return 'Apple TV+';
+  if (/^(paramount\+|showtime)/i.test(s)) return 'Paramount+';
+  if (/^disney\+/i.test(s)) return 'Disney+';
+  if (/^peacock/i.test(s)) return 'Peacock';
+  if (/^(amazon|prime video)/i.test(s)) return 'Prime Video';
+  if (/^(fx|fxx|hulu)/i.test(s)) return 'FX / Hulu';
+  if (/^abc$/i.test(s)) return 'ABC';
+  if (/^cbs$/i.test(s)) return 'CBS';
+  if (/^nbc$/i.test(s)) return 'NBC';
+  if (/^fox$/i.test(s)) return 'FOX';
+  if (/^bet\b/i.test(s)) return 'BET';
+  if (/^starz/i.test(s)) return 'STARZ';
+  if (/^amc$/i.test(s)) return 'AMC';
+  return s;
+}
+
+async function fetchLiveNetworkPopularShows() {
+  const urls = [
+    'https://api.tvmaze.com/schedule/web',
+    'https://api.tvmaze.com/schedule?country=US'
+  ];
+  const byMazeId = new Map();
+  await Promise.all(urls.map(async (u) => {
+    const rows = await fetchJsonWithRetry(u, { timeoutMs: 3000, retries: 0 });
+    if (!Array.isArray(rows)) return;
+    for (const ep of rows) {
+      const show = ep?._embedded?.show || ep?.show;
+      if (!show?.id || !show?.name || !show?.image) continue;
+      const rawNet = show.webChannel?.name || show.network?.name || '';
+      const normNet = normalizeCatalogNetworkName(rawNet);
+      if (!normNet) continue;
+      if (byMazeId.has(show.id)) continue;
+      const formatted = formatTvmazeShow(show, null);
+      formatted.network = normNet;
+      formatted.popularityScore = (Number(show.weight) || 40) * 10 + Math.round((Number(show.rating?.average) || 7) * 15);
+      byMazeId.set(show.id, formatted);
+    }
+  }));
+  return [...byMazeId.values()];
+}
+
 // Dynamic live trending Top 10 + rich zero-bloat catalog (live Cinemeta charts + curated seeds, 2h TTL + coalesced)
 app.get('/api/catalog', async (req, res) => {
   setApiCacheControl(res, 'public, max-age=60, s-maxage=120, stale-while-revalidate=600', 60);
@@ -5356,10 +5404,11 @@ app.get('/api/catalog', async (req, res) => {
   }
 
   const payload = await coalesceInFlight('catalog-hydrate', async () => {
-    // 1. Fetch LIVE Top 50 Movies + LIVE Top 50 Series right now in parallel (~220-600ms total!)
-    const [liveMovies, liveSeries] = await Promise.all([
+    // 1. Fetch LIVE Top 50 Movies + LIVE Top 50 Series + Live Network Schedule Popularity in parallel
+    const [liveMovies, liveSeries, liveNetworkShows] = await Promise.all([
       fetchLiveCinemetaCatalog('movie', { skip: 0 }),
-      fetchLiveCinemetaCatalog('tv', { skip: 0 })
+      fetchLiveCinemetaCatalog('tv', { skip: 0 }),
+      fetchLiveNetworkPopularShows().catch(() => [])
     ]);
 
     // 2. Hydrate curated classic SHOW_SEEDS (fast-pathed on Cloudflare Workers to preserve subrequest & 10ms CPU budgets)
@@ -5406,10 +5455,29 @@ app.get('/api/catalog', async (req, res) => {
       if (top10All.length < 10 && top10Series[i]) top10All.push(top10Series[i]);
     }
 
-    // Put live trending movies & series first, then curated classics/verified movies (deduplicated cleanly)
-    const items = mergeDedupCatalogItems(liveMovies, liveSeries, VERIFIED_MOVIES, hydratedShows);
+    // Put live trending movies & series first, then live network schedule hits, then curated classics (deduplicated cleanly)
+    const items = mergeDedupCatalogItems(liveMovies, liveSeries, liveNetworkShows, VERIFIED_MOVIES, hydratedShows);
     const moviesCount = items.filter(i => i.type === 'movie').length;
     const tvCount = items.filter(i => i.type === 'tv').length;
+
+    // Build Popular by Network map ranked by live trendingRank + TVMaze popularityScore
+    const networkBuckets = {};
+    for (const item of items) {
+      if (item.type !== 'tv') continue;
+      const net = normalizeCatalogNetworkName(item.network);
+      if (!net) continue;
+      if (!networkBuckets[net]) networkBuckets[net] = [];
+      networkBuckets[net].push({ ...item, network: net });
+    }
+    const networkPopular = {};
+    const orderedNets = [
+      ...NETWORK_POPULAR_ORDER.filter(n => networkBuckets[n]?.length),
+      ...Object.keys(networkBuckets).filter(n => !NETWORK_POPULAR_ORDER.includes(n) && networkBuckets[n].length >= 2)
+    ];
+    for (const net of orderedNets) {
+      networkBuckets[net].sort((a, b) => ((a.trendingRank || 9999) - (b.trendingRank || 9999)) || ((b.popularityScore || 0) - (a.popularityScore || 0)));
+      networkPopular[net] = networkBuckets[net].slice(0, 12);
+    }
 
     const resultPayload = {
       items,
@@ -5418,6 +5486,7 @@ app.get('/api/catalog', async (req, res) => {
         movie: top10Movies,
         tv: top10Series
       },
+      networkPopular,
       trendingSource: liveMovies.length || liveSeries.length ? 'Live Charts (Trakt / TMDB / IMDb)' : 'Curated Fallback',
       counts: { total: items.length, movies: moviesCount, tv: tvCount },
       hasMore: { movie: true, tv: true }
@@ -7923,6 +7992,8 @@ app.get('/api/epg', async (req, res) => {
   const startLabel = formatClock(new Date(slotStartMs), userTimeZone);
   const nextLabel = formatClock(new Date(slotStartMs + slotMs), userTimeZone);
   const laterLabel = formatClock(new Date(slotStartMs + slotMs * 2), userTimeZone);
+  const slot3Label = formatClock(new Date(slotStartMs + slotMs * 3), userTimeZone);
+  const slot4Label = formatClock(new Date(slotStartMs + slotMs * 4), userTimeZone);
 
   const customXmltvUrl = String(req.query.xmltv || '').trim();
   const epgCacheKey = !customXmltvUrl ? `${userTimeZone}:${slotStartMs}` : '';
@@ -7964,8 +8035,8 @@ app.get('/api/epg', async (req, res) => {
   }
 
   let realLiveMatchedCount = 0;
-  // Only match real TVMaze/XMLTV upcoming programs within the next 2 hours so 5:00 AM slots never jump ahead to 10:00 AM
-  const maxUpcomingWindowMs = 2 * 60 * 60 * 1000;
+  // Match real TVMaze/XMLTV upcoming programs within the next 4 hours for rich per-time-slot guide
+  const maxUpcomingWindowMs = 4 * 60 * 60 * 1000;
   const epg = {};
   for (const ch of VERIFIED_CHANNELS) {
     const baseNow = resolveDaypartProgram(ch, hourIndex, nowDayOfWeek);
@@ -8010,6 +8081,58 @@ app.get('/api/epg', async (req, res) => {
 
     if (liveGame?.isLive) source = 'espn';
 
+    const baseSlot3 = resolveDaypartProgram(ch, (hourIndex + 3) % 24, getDayOfWeekInTimeZone(new Date(slotStartMs + slotMs * 3), userTimeZone));
+    const baseSlot4 = resolveDaypartProgram(ch, (hourIndex + 4) % 24, getDayOfWeekInTimeZone(new Date(slotStartMs + slotMs * 4), userTimeZone));
+    const slot3Prog = upcomingProgs[2] || null;
+    const slot4Prog = upcomingProgs[3] || null;
+    const timeline = [
+      {
+        slotLabel: stTime,
+        startTime: stTime,
+        endTime: nxTime,
+        title: liveGame ? `LIVE: ${liveGame.title}` : (currentProg ? currentProg.title : baseNow),
+        desc: liveGame ? liveGame.detail : (currentProg?.desc || ''),
+        isLive: Boolean(liveGame?.isLive),
+        isReal: Boolean(liveGame || currentProg)
+      },
+      {
+        slotLabel: nxTime,
+        startTime: nxTime,
+        endTime: ltTime,
+        title: nextProg ? nextProg.title : baseNext,
+        desc: nextProg?.desc || '',
+        isLive: false,
+        isReal: Boolean(nextProg)
+      },
+      {
+        slotLabel: ltTime,
+        startTime: ltTime,
+        endTime: slot3Prog ? formatClock(new Date(slot3Prog.startMs), userTimeZone) : slot3Label,
+        title: laterProg ? laterProg.title : baseLater,
+        desc: laterProg?.desc || '',
+        isLive: false,
+        isReal: Boolean(laterProg)
+      },
+      {
+        slotLabel: slot3Prog ? formatClock(new Date(slot3Prog.startMs), userTimeZone) : slot3Label,
+        startTime: slot3Prog ? formatClock(new Date(slot3Prog.startMs), userTimeZone) : slot3Label,
+        endTime: slot4Prog ? formatClock(new Date(slot4Prog.startMs), userTimeZone) : slot4Label,
+        title: slot3Prog ? slot3Prog.title : baseSlot3,
+        desc: slot3Prog?.desc || '',
+        isLive: false,
+        isReal: Boolean(slot3Prog)
+      },
+      {
+        slotLabel: slot4Prog ? formatClock(new Date(slot4Prog.startMs), userTimeZone) : slot4Label,
+        startTime: slot4Prog ? formatClock(new Date(slot4Prog.startMs), userTimeZone) : slot4Label,
+        endTime: formatClock(new Date(slotStartMs + slotMs * 5), userTimeZone),
+        title: slot4Prog ? slot4Prog.title : baseSlot4,
+        desc: slot4Prog?.desc || '',
+        isLive: false,
+        isReal: Boolean(slot4Prog)
+      }
+    ];
+
     epg[ch.slug] = {
       slug: ch.slug,
       name: ch.name,
@@ -8025,6 +8148,7 @@ app.get('/api/epg', async (req, res) => {
       progressPct: progPct,
       remainingMins: remMins,
       isLiveGame: Boolean(liveGame?.isLive),
+      timeline,
       source
     };
   }
@@ -8043,6 +8167,7 @@ app.get('/api/epg', async (req, res) => {
     updatedAt: now.toISOString(),
     timeZone: userTimeZone,
     slots: [startLabel, nextLabel, laterLabel],
+    extendedSlots: [startLabel, nextLabel, laterLabel, slot3Label, slot4Label],
     progressPct: defaultProgressPct,
     remainingMins: defaultRemainingMins,
     realScheduleMatched: realLiveMatchedCount,

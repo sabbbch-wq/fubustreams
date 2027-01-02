@@ -1363,6 +1363,10 @@
       detailError: '',
       detailSimilar: [],
       epg: {},
+      epgExtendedSlots: null,
+      epgSlotFilter: 'all',
+      epgLiveOnly: false,
+      networkPopular: {},
       spotlightIdx: 0,
       spotlightPreviewActive: false,
       theaterMode: false,
@@ -6729,102 +6733,163 @@
       if (state.view === 'tvguide') {
         const fmtLocalHour = (d) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
         const nowFloor = Math.floor(Date.now() / 3600000) * 3600000;
-        const slots = Array.isArray(state.epgSlots) && state.epgSlots.length === 3
-          ? state.epgSlots
-          : [fmtLocalHour(new Date(nowFloor)), fmtLocalHour(new Date(nowFloor + 3600000)), fmtLocalHour(new Date(nowFloor + 7200000))];
-        const cats = ['All', ...new Set(state.channels.map(c =>c.category))];
+        const fallbackExtSlots = [0, 1, 2, 3, 4].map(h => fmtLocalHour(new Date(nowFloor + h * 3600000)));
+        const extSlots = Array.isArray(state.epgExtendedSlots) && state.epgExtendedSlots.length >= 4
+          ? state.epgExtendedSlots
+          : (Array.isArray(state.epgSlots) && state.epgSlots.length === 3
+              ? [...state.epgSlots, fallbackExtSlots[3], fallbackExtSlots[4]]
+              : fallbackExtSlots);
+        const cats = ['All', ...new Set(state.channels.map(c => c.category))];
         const qGuide = String(state.epgSearch || '').trim().toLowerCase();
-        const filteredCh = state.channels.filter(c =>
-          (state.epgCategory === 'All' || c.category === state.epgCategory) &&
-          (!qGuide || c.name.toLowerCase().includes(qGuide) || (state.epg[c.slug]?.now || '').toLowerCase().includes(qGuide))
-        );
+        const slotFilter = state.epgSlotFilter || 'all';
+        const visibleSlotIndices = slotFilter === 'all' ? [0, 1, 2, 3, 4] : [Math.max(0, Math.min(4, Number(slotFilter) || 0))];
+        const filteredCh = state.channels.filter(c => {
+          if (state.epgCategory !== 'All' && c.category !== state.epgCategory) return false;
+          const epgObj = state.epg[c.slug];
+          if (state.epgLiveOnly && !epgObj?.isLiveGame) return false;
+          if (!qGuide) return true;
+          const inTimeline = Array.isArray(epgObj?.timeline) && epgObj.timeline.some(t => (t.title || '').toLowerCase().includes(qGuide));
+          return c.name.toLowerCase().includes(qGuide) || (epgObj?.now || '').toLowerCase().includes(qGuide) || (epgObj?.next || '').toLowerCase().includes(qGuide) || inTimeline;
+        });
+        const buildFallbackTimeline = (ch, epgInfo) => [
+          { slotLabel: extSlots[0], startTime: epgInfo.startTime || extSlots[0], endTime: epgInfo.nextTime || extSlots[1], title: epgInfo.now, desc: epgInfo.desc || '', isLive: Boolean(epgInfo.isLiveGame), isReal: epgInfo.source && epgInfo.source !== 'lineup' },
+          { slotLabel: extSlots[1], startTime: epgInfo.nextTime || extSlots[1], endTime: epgInfo.laterTime || extSlots[2], title: epgInfo.next, desc: '', isLive: false, isReal: epgInfo.source && epgInfo.source !== 'lineup' },
+          { slotLabel: extSlots[2], startTime: epgInfo.laterTime || extSlots[2], endTime: extSlots[3], title: epgInfo.later, desc: '', isLive: false, isReal: epgInfo.source && epgInfo.source !== 'lineup' },
+          { slotLabel: extSlots[3], startTime: extSlots[3], endTime: extSlots[4], title: `${ch.name} Evening Lineup`, desc: '', isLive: false, isReal: false },
+          { slotLabel: extSlots[4], startTime: extSlots[4], endTime: fmtLocalHour(new Date(nowFloor + 5 * 3600000)), title: `${ch.name} Late Broadcast`, desc: '', isLive: false, isReal: false }
+        ];
 
         main.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <h1 class="text-2xl font-semibold text-[#ededed]">TV Guide</h1>
+              <div class="flex items-center gap-3">
+                <h1 class="text-2xl font-semibold text-[#ededed]">TV Guide</h1>
+                <span class="px-2 py-0.5 rounded-md bg-[#19191b] border border-white/[0.08] text-[11px] font-mono text-[#85858b] tabular-nums">${filteredCh.length} channels</span>
+              </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <input id="tvGuideFilterInput" type="text" value="${escapeHtml(state.epgSearch || '')}" oninput="onGuideSearchInput(this.value)" placeholder="Filter guide..." aria-label="Filter TV guide" class="h-8 w-36 sm:w-44 px-2.5 rounded-lg bg-[#19191b] border border-white/[0.08] text-xs text-[#ededed] placeholder-[#85858b]" />
-                ${cats.map(c => `<button data-cat="${escapeHtml(c)}" onclick="state.epgCategory=this.dataset.cat;window.FubuUiPolish?.saveGuideCategory?.(this.dataset.cat);renderView()" class="px-3 h-8 rounded-lg text-xs font-medium border ${state.epgCategory===c?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${escapeHtml(c)}</button>`).join('')}
+                <input id="tvGuideFilterInput" type="text" value="${escapeHtml(state.epgSearch || '')}" oninput="onGuideSearchInput(this.value)" placeholder="Filter channels or shows..." aria-label="Filter TV guide" class="h-8 w-40 sm:w-48 px-2.5 rounded-lg bg-[#19191b] border border-white/[0.08] text-xs text-[#ededed] placeholder-[#85858b]" />
+                <button onclick="state.epgLiveOnly=!state.epgLiveOnly;renderView()" class="px-3 h-8 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 ${state.epgLiveOnly?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}"><span class="on-air-dot"></span><span>Live sports</span></button>
               </div>
             </div>
 
-            <!-- Mobile stacked schedule cards (< 768px) -->
+            <!-- Category & Per-Time-Slot Jump Bars -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                ${cats.map(c => `<button data-cat="${escapeHtml(c)}" onclick="state.epgCategory=this.dataset.cat;window.FubuUiPolish?.saveGuideCategory?.(this.dataset.cat);renderView()" class="shrink-0 px-3 h-8 rounded-lg text-xs font-medium border ${state.epgCategory===c?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${escapeHtml(c)}</button>`).join('')}
+              </div>
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
+                <span class="text-[11px] font-mono text-[#85858b] shrink-0 mr-0.5">Time:</span>
+                <button onclick="state.epgSlotFilter='all';renderView()" class="shrink-0 px-2.5 h-7 rounded-md text-[11px] font-mono border ${slotFilter==='all'?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">All slots</button>
+                ${extSlots.map((sl, si) => `<button onclick="state.epgSlotFilter='${si}';renderView()" class="shrink-0 px-2.5 h-7 rounded-md text-[11px] font-mono border ${String(slotFilter)===String(si)?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}">${si === 0 ? 'On now' : escapeHtml(sl)}</button>`).join('')}
+              </div>
+            </div>
+
+            <!-- Mobile stacked schedule cards with horizontal per-time-slot scroller (< 768px) -->
             <div class="md:hidden space-y-2.5">
               ${filteredCh.map(ch => {
                 const globalIdx = state.channels.findIndex(x => x.slug === ch.slug);
                 const epgInfo = state.epg[ch.slug] || { now: `Live ${ch.category} Broadcast`, next: `${ch.name} Prime Coverage`, later: `${ch.name} Late Edition`, progressPct: 45, remainingMins: 33 };
+                const timeline = Array.isArray(epgInfo.timeline) && epgInfo.timeline.length >= 4 ? epgInfo.timeline : buildFallbackTimeline(ch, epgInfo);
+                const primaryLogo = safeImgSrc(ch.realLogo) || ch.logo;
+                const fallbackLogo = ch.logo;
                 return `
-                <button tabindex="0" onclick="playChannelByIndex(${globalIdx})" class="w-full text-left p-3.5 rounded-xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 space-y-2.5">
+                <div tabindex="0" role="button" onclick="playChannelByIndex(${globalIdx})" class="w-full text-left p-3.5 rounded-xl bg-[#19191b] border border-white/[0.08] hover:border-white/20 space-y-2.5 cursor-pointer">
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <span class="text-[#85858b] font-mono text-xs tabular-nums shrink-0">${escapeHtml(ch.id || `#${globalIdx + 1}`)}</span>
-                      <img src="${escapeHtml(ch.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(ch.name)}" class="h-5 w-10 object-contain shrink-0" />
+                      <div class="h-7 w-12 rounded-md bg-[#232325] border border-white/[0.08] px-1 flex items-center justify-center shrink-0">
+                        <img src="${escapeHtml(primaryLogo)}" onerror="this.onerror=null;this.src='${escapeHtml(fallbackLogo)}'" alt="${escapeHtml(ch.name)}" class="max-h-5 max-w-10 object-contain" />
+                      </div>
                       <span class="font-medium text-sm text-[#ededed] truncate">${escapeHtml(ch.name)}</span>
+                      ${epgInfo.isLiveGame ? '<span class="on-air-dot shrink-0"></span>' : ''}
                     </div>
                     <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${Number(epgInfo.remainingMins) || 0}m left</span>
                   </div>
                   <div>
                     <div class="flex items-center gap-2">
-                      ${epgInfo.source && epgInfo.source !== 'lineup' ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] text-[10px] font-mono shrink-0">${epgInfo.source === 'espn' ? 'Live' : 'Guide'}</span>` : ''}
-                      <span class="text-sm font-medium text-[#ededed] truncate">${escapeHtml(epgInfo.now)}</span>
+                      ${epgInfo.isLiveGame ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono shrink-0">LIVE</span>' : (epgInfo.source && epgInfo.source !== 'lineup' ? '<span class="px-1.5 py-0.5 rounded bg-[#232325] text-[#a1a1a6] text-[10px] font-mono shrink-0">Guide</span>' : '')}
+                      <span class="text-sm font-medium text-[#ededed] truncate">${escapeHtml(timeline[0]?.title || epgInfo.now)}</span>
                     </div>
                     <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden mt-2">
                       <div class="h-full bg-[#ededed]" style="width:${Math.max(0, Math.min(100, Number(epgInfo.progressPct) || 0))}%"></div>
                     </div>
                   </div>
-                  <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/[0.06] text-[11px]">
-                    <div class="min-w-0"><span class="text-[#85858b] font-mono">${escapeHtml(slots[1])}</span><div class="text-[#a1a1a6] truncate mt-0.5">${escapeHtml(epgInfo.next)}</div></div>
-                    <div class="min-w-0"><span class="text-[#85858b] font-mono">${escapeHtml(slots[2])}</span><div class="text-[#85858b] truncate mt-0.5">${escapeHtml(epgInfo.later)}</div></div>
+                  <div class="flex gap-2 overflow-x-auto no-scrollbar pt-1.5 border-t border-white/[0.06]">
+                    ${timeline.slice(1).map((slot, sIdx) => `
+                      <div class="shrink-0 w-40 p-2 rounded-lg bg-[#141415] border ${String(slotFilter)===String(sIdx+1)?'border-white/30':'border-white/[0.06]'}">
+                        <div class="text-[10px] font-mono text-[#85858b] truncate">${escapeHtml(slot.startTime)} – ${escapeHtml(slot.endTime)}</div>
+                        <div class="text-[11px] text-[#d4d4d8] font-medium truncate mt-0.5">${escapeHtml(slot.title)}</div>
+                      </div>
+                    `).join('')}
                   </div>
-                </button>`;
+                </div>`;
               }).join('')}
             </div>
 
-            <!-- Desktop EPG grid (>= 768px) -->
+            <!-- Desktop Dynamic Per-Time-Slot EPG Grid (>= 768px) -->
             <div class="hidden md:block overflow-x-auto rounded-xl border border-white/[0.08] bg-[#19191b]">
-              <table class="w-full text-left text-xs">
+              <table class="w-full text-left text-xs border-collapse">
                 <thead class="bg-[#141415] border-b border-white/[0.08] text-[#85858b] font-medium">
                   <tr>
-                    <th class="p-3.5 min-w-[210px] sticky left-0 z-10 bg-[#141415]">Channel</th>
-                    <th class="p-3.5">On now (${escapeHtml(slots[0])})</th>
-                    <th class="p-3.5">Up next (${escapeHtml(slots[1])})</th>
-                    <th class="p-3.5">Later (${escapeHtml(slots[2])})</th>
+                    <th class="p-3.5 min-w-[230px] sticky left-0 z-20 bg-[#141415] border-r border-white/[0.06]">Channel</th>
+                    ${visibleSlotIndices.map((si) => `
+                      <th class="p-3.5 ${si === 0 ? 'min-w-[270px] text-[#ededed]' : 'min-w-[205px]'}">
+                        <div class="flex items-center gap-1.5">
+                          ${si === 0 ? '<span class="on-air-dot"></span><span>On now</span>' : '<span>Up next</span>'}
+                          <span class="font-mono text-[11px] text-[#85858b]">(${escapeHtml(extSlots[si] || '')})</span>
+                        </div>
+                      </th>
+                    `).join('')}
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-white/[0.06]">
                   ${filteredCh.map(ch => {
                     const globalIdx = state.channels.findIndex(x => x.slug === ch.slug);
                     const epgInfo = state.epg[ch.slug] || { now: `Live ${ch.category} Broadcast`, next: `${ch.name} Prime Coverage`, later: `${ch.name} Late Edition`, progressPct: 45, remainingMins: 33 };
+                    const timeline = Array.isArray(epgInfo.timeline) && epgInfo.timeline.length >= 4 ? epgInfo.timeline : buildFallbackTimeline(ch, epgInfo);
+                    const primaryLogo = safeImgSrc(ch.realLogo) || ch.logo;
+                    const fallbackLogo = ch.logo;
                     return `
-                    <tr tabindex="0" role="button" onclick="playChannelByIndex(${globalIdx})" class="group hover:bg-[#232325] cursor-pointer">
-                      <td class="p-3.5 align-middle">
+                    <tr tabindex="0" role="button" onclick="playChannelByIndex(${globalIdx})" class="group hover:bg-[#232325]/90 cursor-pointer">
+                      <td class="p-3.5 align-middle sticky left-0 z-10 bg-[#19191b] group-hover:bg-[#232325] border-r border-white/[0.06]">
                         <div class="flex items-center gap-3">
-                          <span class="text-[#85858b] font-mono tabular-nums w-8 shrink-0">${escapeHtml(ch.id || `#${globalIdx + 1}`)}</span>
-                          <img src="${escapeHtml(ch.logo)}" onerror="this.style.display='none'" alt="${escapeHtml(ch.name)}" class="h-6 w-12 object-contain shrink-0" />
-                          <span class="font-medium text-[#ededed] whitespace-nowrap">${escapeHtml(ch.name)}</span>
-                        </div>
-                      </td>
-                      <td class="p-3.5 min-w-[260px] max-w-[380px] align-middle">
-                        <div class="flex items-center justify-between gap-2">
-                          <div class="flex items-center gap-2 min-w-0">
-                            ${epgInfo.source && epgInfo.source !== 'lineup' ? `<span class="px-1.5 py-0.5 rounded bg-[#232325] border border-white/[0.08] text-[#a1a1a6] text-[10px] font-mono shrink-0">${epgInfo.source === 'espn' ? 'Live' : 'Guide'}</span>` : ''}
-                            <span class="font-medium text-[#ededed] truncate">${escapeHtml(epgInfo.now)}</span>
+                          <span class="text-[#85858b] font-mono tabular-nums w-7 shrink-0">${escapeHtml(ch.id || `#${globalIdx + 1}`)}</span>
+                          <div class="h-8 w-12 rounded-lg bg-[#232325] border border-white/[0.08] px-1.5 flex items-center justify-center shrink-0">
+                            <img src="${escapeHtml(primaryLogo)}" onerror="this.onerror=null;this.src='${escapeHtml(fallbackLogo)}'" alt="${escapeHtml(ch.name)}" class="max-h-5 max-w-10 object-contain" />
                           </div>
-                          <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${Number(epgInfo.remainingMins) || 0}m left</span>
-                        </div>
-                        ${epgInfo.desc ? `<div class="text-[11px] text-[#85858b] line-clamp-1 mt-0.5">${escapeHtml(epgInfo.desc)}</div>` : ''}
-                        <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden mt-1.5">
-                          <div class="h-full bg-[#ededed]" style="width:${Math.max(0, Math.min(100, Number(epgInfo.progressPct) || 0))}%"></div>
-                        </div>
-                      </td>
-                      <td class="p-3.5 text-[#a1a1a6] align-middle max-w-[220px] truncate">${escapeHtml(epgInfo.next)}</td>
-                      <td class="p-3.5 text-[#85858b] align-middle">
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="truncate max-w-[180px]">${escapeHtml(epgInfo.later)}</span>
-                          <span class="opacity-0 group-hover:opacity-100 text-[11px] font-medium text-[#ededed] shrink-0">Watch</span>
+                          <div class="min-w-0">
+                            <div class="font-medium text-[#ededed] whitespace-nowrap truncate max-w-[125px]">${escapeHtml(ch.name)}</div>
+                            <div class="text-[10px] font-mono text-[#85858b] truncate">${escapeHtml(ch.category)}</div>
+                          </div>
                         </div>
                       </td>
+                      ${visibleSlotIndices.map((si) => {
+                        const slot = timeline[si] || timeline[0];
+                        if (si === 0) {
+                          return `
+                          <td class="p-3.5 min-w-[270px] max-w-[360px] align-middle">
+                            <div class="flex items-center justify-between gap-2">
+                              <div class="flex items-center gap-2 min-w-0">
+                                ${epgInfo.isLiveGame ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono shrink-0">Live</span>' : (epgInfo.source && epgInfo.source !== 'lineup' ? '<span class="px-1.5 py-0.5 rounded bg-[#232325] border border-white/[0.08] text-[#a1a1a6] text-[10px] font-mono shrink-0">Guide</span>' : '')}
+                                <span class="font-medium text-[#ededed] truncate">${escapeHtml(slot.title)}</span>
+                              </div>
+                              <span class="font-mono text-[11px] text-[#4cc38a] tabular-nums shrink-0">${Number(epgInfo.remainingMins) || 0}m left</span>
+                            </div>
+                            ${slot.desc ? `<div class="text-[11px] text-[#85858b] line-clamp-1 mt-0.5">${escapeHtml(slot.desc)}</div>` : `<div class="text-[10px] font-mono text-[#85858b] mt-0.5">${escapeHtml(slot.startTime)} – ${escapeHtml(slot.endTime)}</div>`}
+                            <div class="w-full h-1 rounded-full bg-[#232325] overflow-hidden mt-1.5">
+                              <div class="h-full bg-[#ededed]" style="width:${Math.max(0, Math.min(100, Number(epgInfo.progressPct) || 0))}%"></div>
+                            </div>
+                          </td>`;
+                        }
+                        return `
+                        <td class="p-3.5 align-middle max-w-[230px] border-l border-white/[0.04]">
+                          <div class="flex items-center justify-between gap-1.5">
+                            <span class="font-mono text-[10px] text-[#85858b]">${escapeHtml(slot.startTime)} – ${escapeHtml(slot.endTime)}</span>
+                            ${slot.isReal ? '<span class="w-1.5 h-1.5 rounded-full bg-[#4cc38a]/70 shrink-0" title="Verified schedule"></span>' : ''}
+                          </div>
+                          <div class="text-[#d4d4d8] font-medium truncate mt-0.5">${escapeHtml(slot.title)}</div>
+                        </td>`;
+                      }).join('')}
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -7543,8 +7608,30 @@
       const hero = spotlightSlides[state.spotlightIdx] || state.catalog[0];
       if (hero?.id) registerItem(hero);
 
-      const networks = ['All', ...new Set(state.catalog.map(c =>c.network).filter(Boolean))];
-      const filteredNetCatalog = state.selectedNetwork === 'All' ? state.catalog : state.catalog.filter(c =>c.network === state.selectedNetwork);
+      const popMap = state.networkPopular && typeof state.networkPopular === 'object' ? state.networkPopular : {};
+      const popNets = Object.keys(popMap).filter(k => Array.isArray(popMap[k]) && popMap[k].length > 0);
+      const fallbackNets = [...new Set(state.catalog.filter(c => c.type === 'tv' && c.network && !/^(tv|trending series|top cinema|featured)$/i.test(c.network)).map(c => c.network))];
+      const networks = ['All', ...(popNets.length ? popNets : fallbackNets)];
+      if (state.selectedNetwork !== 'All' && !networks.includes(state.selectedNetwork)) state.selectedNetwork = 'All';
+      const allPopularTv = (() => {
+        const merged = [...(state.trending?.tv || []), ...Object.values(popMap).flat(), ...state.catalog.filter(c => c.type === 'tv')];
+        const seen = new Set();
+        return merged.filter(x => {
+          const k = String(x?.id || x?.imdbId || x?.title || '');
+          if (!k || seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+      })();
+      const filteredNetCatalog = state.selectedNetwork === 'All'
+        ? allPopularTv.slice(0, 12)
+        : ((popMap[state.selectedNetwork]?.length ? popMap[state.selectedNetwork] : state.catalog.filter(c => c.network === state.selectedNetwork))).slice(0, 12);
+      filteredNetCatalog.forEach(registerItem);
+      const matchedNetChannelIdx = state.selectedNetwork === 'All' ? -1 : state.channels.findIndex(c => {
+        const cn = String(c.name || '').toLowerCase();
+        const sn = String(state.selectedNetwork || '').toLowerCase().split('/')[0].trim();
+        return sn && (cn === sn || cn.startsWith(sn + ' '));
+      });
       const moviesShelf = state.catalog.filter(c => c.type === 'movie').slice(0, 12);
       const seriesShelf = state.catalog.filter(c => c.type === 'tv').slice(0, 12);
 
@@ -7779,18 +7866,32 @@
           </section>
         ` : ''}
 
-        <section>
+        <section id="popularByNetworkSection">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-            <div class="flex items-center gap-3">
-              <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">By network</h2>
-              <select onchange="state.selectedNetwork=this.value;renderView()" class="h-8 bg-[#19191b] border border-white/[0.08] rounded-lg px-3 text-xs font-medium text-[#ededed]">
-                ${networks.map(n => `<option value="${n}" ${state.selectedNetwork===n?'selected':''}>${n}</option>`).join('')}
-              </select>
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-lg sm:text-xl font-medium text-[#ededed]">Popular on each network</h2>
+              <span class="px-2 py-0.5 rounded-full bg-[#19191b] border border-white/[0.08] text-[10px] font-mono text-[#a1a1a6]">Trending right now</span>
             </div>
-            <button onclick="switchView('series')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">Explore catalog</button>
+            <div class="flex items-center gap-2.5">
+              ${matchedNetChannelIdx >= 0 ? `<button onclick="playChannelByIndex(${matchedNetChannelIdx})" class="px-2.5 h-7 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/25 text-xs font-medium inline-flex items-center gap-1.5"><span class="on-air-dot"></span><span>Watch ${escapeHtml(state.channels[matchedNetChannelIdx].name)} Live</span></button>` : ''}
+              <button onclick="switchView('series')" class="text-xs font-medium text-[#a1a1a6] hover:text-[#ededed] whitespace-nowrap">Explore catalog</button>
+            </div>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3.5">
-            ${(state.selectedNetwork === 'All' ? filteredNetCatalog.slice(0, 12) : filteredNetCatalog).map(item =>renderMediaCard(item)).join('')}
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5">
+            ${networks.map(n => {
+              const count = n === 'All' ? allPopularTv.length : (popMap[n]?.length || state.catalog.filter(c => c.network === n).length);
+              return `<button data-net="${escapeHtml(n)}" onclick="state.selectedNetwork=this.dataset.net;renderView()" class="shrink-0 px-3 h-8 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 ${state.selectedNetwork===n?'nav-active':'border-white/[0.08] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed]'}"><span>${n === 'All' ? 'All popular' : escapeHtml(n)}</span><span class="text-[10px] font-mono opacity-65">${count}</span></button>`;
+            }).join('')}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+            ${filteredNetCatalog.map((item, idx) => {
+              const itemId = registerItem(item);
+              return `
+              <div class="relative group">
+                ${renderMediaCard(item)}
+                <span class="pointer-events-none absolute top-2 left-2 z-10 px-1.5 py-0.5 rounded bg-black/80 border border-white/15 text-[10px] font-mono font-semibold text-[#ededed]">#${idx + 1}</span>
+              </div>`;
+            }).join('')}
           </div>
         </section>
       `;
@@ -8484,6 +8585,7 @@
           state.epg = data.epg;
           state.liveGamesByChannel = data.liveGamesByChannel || {};
           state.epgSlots = Array.isArray(data.slots) && data.slots.length === 3 ? data.slots : null;
+          state.epgExtendedSlots = Array.isArray(data.extendedSlots) ? data.extendedSlots : null;
           state.epgRealMatched = Number(data.realScheduleMatched || 0);
           if (state.miniGuideOpen) renderMiniGuide();
           if (state.currentStream?.kind === 'live' && state.currentStream.slug && state.epg[state.currentStream.slug]) {
@@ -8783,6 +8885,10 @@
             ['all', 'movie', 'tv'].forEach(k => (d.trending[k] || []).forEach(registerItem));
             state.trending = d.trending;
           }
+          if (d.networkPopular && typeof d.networkPopular === 'object') {
+            Object.values(d.networkPopular).flat().forEach(registerItem);
+            state.networkPopular = d.networkPopular;
+          }
           if (state.view === 'home' || state.view === 'movies' || state.view === 'series') renderView();
         }
         return d;
@@ -8820,6 +8926,12 @@
       state.sports = spRes.events || [];
       prevSportsStateMap = new Map(state.sports.map(ev => [String(ev.id), { state: ev.state || (ev.isLive ? 'in' : 'pre'), isLive: ev.isLive }]));
       state.epg = epgRes.epg || {};
+      state.epgSlots = Array.isArray(epgRes.slots) && epgRes.slots.length === 3 ? epgRes.slots : state.epgSlots;
+      state.epgExtendedSlots = Array.isArray(epgRes.extendedSlots) ? epgRes.extendedSlots : state.epgExtendedSlots;
+      if (catRes.networkPopular && typeof catRes.networkPopular === 'object') {
+        Object.values(catRes.networkPopular).flat().forEach(registerItem);
+        state.networkPopular = catRes.networkPopular;
+      }
       state.epgRealMatched = Number(epgRes.realScheduleMatched || 0);
       const baseCatalog = catRes.items || [];
       const baseById = new Map(baseCatalog.map(i => [String(i.id), i]));
