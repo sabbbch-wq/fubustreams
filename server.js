@@ -4092,7 +4092,8 @@ app.get('/api/channels', async (req, res) => {
     if (channelsResponseCache.jsonStr && (Date.now() - channelsResponseCache.updatedAt) < CHANNELS_CACHE_TTL_MS) {
       return channelsResponseCache;
     }
-    const kvCached = await withDeadline(kvGet('channels-cache-v1'), null, 500);
+    const canPersistChannelsCache = !process.env.VERCEL || Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+    const kvCached = canPersistChannelsCache ? await withDeadline(kvGet('channels-cache-v1'), null, 500) : null;
     if (kvCached && kvCached.jsonStr && kvCached.etag && (Date.now() - Number(kvCached.updatedAt || 0)) < CHANNELS_CACHE_TTL_MS) {
       channelsResponseCache = kvCached;
       return channelsResponseCache;
@@ -4126,7 +4127,9 @@ app.get('/api/channels', async (req, res) => {
     const etag = `"ch-${crypto.createHash('sha1').update(jsonStr).digest('hex').slice(0, 16)}"`;
     const entry = { updatedAt: Date.now(), jsonStr, etag };
     channelsResponseCache = entry;
-    await kvSet('channels-cache-v1', entry).catch(() => null);
+    if (canPersistChannelsCache) {
+      await kvSet('channels-cache-v1', entry).catch(() => null);
+    }
     return entry;
   });
 
